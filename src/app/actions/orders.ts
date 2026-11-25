@@ -10,6 +10,7 @@ import { canAccessEventManagement } from '@/lib/auth-utils';
 import { sendEmail, constructTicketConfirmationEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 import { format } from 'date-fns';
+import { refundOrderInternal } from '@/lib/order-refund';
 
 export async function createOrder(data: {
   eventId: string;
@@ -156,50 +157,6 @@ export async function getEventOrders(eventId: string) {
   } catch (error) {
     logger.error('Failed to fetch event orders', error);
     return [];
-  }
-}
-
-/**
- * Refund without an authorization check.
- *
- * Only for trusted server-side callers that have already established the
- * request is legitimate (the signature-verified payment webhook). Everything
- * reachable from the client must go through `refundOrder` instead.
- */
-export async function refundOrderInternal(orderId: string) {
-  try {
-    const order = await db.query.orders.findFirst({
-      where: eq(orders.id, orderId),
-    });
-
-    if (!order) return { success: false, error: 'Order not found' };
-    if (order.status === 'refunded') return { success: false, error: 'Already refunded' };
-
-    await db.transaction(async (tx) => {
-      await tx
-        .update(orders)
-        .set({ status: 'refunded', updatedAt: new Date() })
-        .where(eq(orders.id, orderId));
-
-      await tx
-        .update(tickets)
-        .set({ status: 'cancelled', updatedAt: new Date() })
-        .where(and(
-          eq(tickets.eventId, order.eventId),
-          eq(tickets.userId, order.userId)
-        ));
-
-      await tx
-        .update(events)
-        .set({ registeredCount: sql`GREATEST(${events.registeredCount} - ${order.totalTickets}, 0)` })
-        .where(eq(events.id, order.eventId));
-    });
-
-    revalidatePath('/tickets');
-    return { success: true };
-  } catch (error) {
-    logger.error('Refund failed', error);
-    return { success: false, error: 'Refund failed' };
   }
 }
 
