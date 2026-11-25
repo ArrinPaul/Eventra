@@ -16,19 +16,11 @@ export default function Page() {
     }
   }, []);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-background">
-        <div className="flex flex-col items-center gap-4">
-           <div className="w-10 h-10 rounded-full border-2 border-notion-hairline border-t-notion-primary animate-spin" />
-           <p className="text-body-sm text-notion-ink-muted">Syncing workspace...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Show landing page for guests
-  if (!user) {
+  // Guests (and anyone whose auth check hasn't resolved yet) see the public
+  // landing page immediately — it must never block on Clerk resolving, or a
+  // slow/failed auth check leaves every first-time visitor on a blank spinner
+  // instead of the marketing page.
+  if (loading || !user) {
     return <LandingPage />;
   }
 
