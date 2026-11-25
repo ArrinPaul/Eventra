@@ -19,10 +19,10 @@ import { getEventById, updateEvent } from '@/app/actions/events';
 
 export default function EventEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  
+
   const [event, setEvent] = useState<any>(undefined);
   const [loading, setLoading] = useState(true);
 
@@ -35,7 +35,9 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
     loadEvent();
   }, [id]);
 
-  if (loading) {
+  // Wait for the event fetch AND auth to both resolve — checking ownership
+  // before `user` is populated would flash "Unauthorized" for the real owner.
+  if (loading || authLoading) {
     return (
       <div className="container py-16 flex justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

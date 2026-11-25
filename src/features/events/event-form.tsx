@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useStorage } from '@/lib/storage';
 import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 import type { EventraEvent } from '@/types';
@@ -18,6 +19,7 @@ const formSchema = z.object({
   title: z.string().min(3),
   date: z.string().min(1),
   time: z.string().min(1),
+  endTime: z.string().min(1),
   location: z.string().min(2),
   category: z.enum(['Workshop', 'Talk', 'Panel', 'Tech', 'Networking', 'Social', 'Career']),
   targetAudience: z.enum(['Student', 'Professional', 'Both']),
@@ -40,6 +42,13 @@ function getDateString(event: EventraEvent): string {
   return '';
 }
 
+function getTimeString(value: Date | number | string | undefined): string {
+  if (!value) return '';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toTimeString().slice(0, 5);
+}
+
 function getLocationString(event: EventraEvent): string {
   if (typeof event.location === 'string') return event.location;
   if (typeof event.location?.venue === 'string') return event.location.venue;
@@ -53,6 +62,7 @@ import { Badge } from '@/components/ui/badge';
 export function EventForm({ onSave, event }: EventFormProps) {
   const { user } = useAuth();
   const { uploadFile } = useStorage();
+  const { toast } = useToast();
   const [imageUrl, setImageUrl] = useState<string | null>(event?.imageUrl || null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,16 +70,23 @@ export function EventForm({ onSave, event }: EventFormProps) {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
-    
+
     setUploading(true);
     try {
       const storageId = await uploadFile(file);
       setImageUrl(`/api/storage/${storageId}`);
     } catch (err) {
       console.error('Upload failed:', err);
-      setImageUrl(URL.createObjectURL(file));
+      // A `blob:` URL only lives in this tab — saving it as the event image
+      // would break on the very next reload, so don't persist it.
+      toast({
+        title: 'Image upload failed',
+        description: 'Please try a different image or try again.',
+        variant: 'destructive',
+      });
     } finally {
       setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -81,6 +98,7 @@ export function EventForm({ onSave, event }: EventFormProps) {
         title: event.title,
         date: getDateString(event),
         time: event.time || '',
+        endTime: getTimeString(event.endDate) || '',
         location: getLocationString(event),
         category: (event.category as z.infer<typeof formSchema>['category']) || 'Workshop',
         targetAudience: (event.targetAudience as 'Student' | 'Professional' | 'Both') || 'Both',
@@ -92,6 +110,7 @@ export function EventForm({ onSave, event }: EventFormProps) {
       title: '',
       date: '',
       time: '',
+      endTime: '',
       location: '',
       category: 'Workshop',
       targetAudience: 'Both',
@@ -104,11 +123,18 @@ export function EventForm({ onSave, event }: EventFormProps) {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     const startDate = new Date(values.date + 'T' + values.time);
+    const endDate = new Date(values.date + 'T' + values.endTime);
+    // An end time earlier than the start time on the same calendar date means
+    // the event runs past midnight (e.g. 22:00-01:00) — roll to the next day
+    // rather than silently producing a negative-duration event.
+    if (endDate <= startDate) {
+      endDate.setDate(endDate.getDate() + 1);
+    }
     const eventData: Omit<EventraEvent, 'id'> = {
       title: values.title,
       description: values.description,
       startDate: startDate.getTime(),
-      endDate: startDate.getTime() + 3600000,
+      endDate: endDate.getTime(),
       location: { venue: values.location },
       type: values.type,
       category: values.category,
@@ -175,7 +201,7 @@ export function EventForm({ onSave, event }: EventFormProps) {
                 </FormItem>
               )}/>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <FormField control={form.control} name="date" render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Date</FormLabel>
@@ -185,7 +211,14 @@ export function EventForm({ onSave, event }: EventFormProps) {
                 )}/>
                 <FormField control={form.control} name="time" render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Time</FormLabel>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Start Time</FormLabel>
+                    <FormControl><Input type="time" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}/>
+                <FormField control={form.control} name="endTime" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">End Time</FormLabel>
                     <FormControl><Input type="time" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>

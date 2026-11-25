@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -44,6 +44,7 @@ import { generateEventSummary } from '@/app/actions/event-insights';
 import { registerForEvent, getRegistrationStatus } from '@/app/actions/registrations';
 import { cloneEvent } from '@/app/actions/events';
 import { validateAndApplyPromoCode } from '@/app/actions/promo-codes';
+import { createCheckoutSession } from '@/app/actions/payments';
 import { ExpoHallGrid } from '@/features/sponsors/expo-hall-grid';
 import { MultiTrackAgenda } from '@/features/agenda/multi-track-agenda';
 import { PostEventBanner } from '@/features/feedback/post-event-banner';
@@ -54,6 +55,7 @@ import { SocialShareButton } from '@/components/shared/social-share-button';
 
 export default function EventDetailsClient({ eventId, initialEvent }: { eventId: string, initialEvent: any }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -92,6 +94,38 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     checkStatus();
   }, [eventId, user?.id]);
 
+  // The checkout provider redirects back here with `?payment=success` before
+  // the webhook that actually creates the ticket is guaranteed to have run —
+  // poll briefly for the ticket to appear rather than leaving the page
+  // looking unchanged after a successful payment.
+  useEffect(() => {
+    if (searchParams.get('payment') !== 'success' || !user?.id) return;
+
+    let cancelled = false;
+    toast({ title: 'Payment received', description: 'Confirming your ticket...' });
+
+    (async () => {
+      for (let attempt = 0; attempt < 5 && !cancelled; attempt++) {
+        const res = await getRegistrationStatus(eventId);
+        if (res) {
+          if (!cancelled) {
+            setRegistration(res);
+            setEvent((prev: any) => ({ ...prev, registeredCount: prev.registeredCount + 1 }));
+            toast({ title: 'Ticket confirmed!', description: `Ticket ID: ${res.ticketNumber}` });
+          }
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+      if (!cancelled) {
+        router.replace(`/events/${eventId}`);
+      }
+    })();
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId, user?.id]);
+
   const handleRegister = async (tierId?: string) => {
     if (!user) {
       toast({
@@ -105,6 +139,33 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
 
     setRegistering(true);
     try {
+      // Paid events must go through checkout — registering directly would
+      // hand out a ticket without ever collecting payment.
+      if (event.isPaid && Number(event.price) > 0) {
+        const result = await createCheckoutSession(eventId, tierId, appliedPromo?.code);
+        if (!result.success) {
+          toast({
+            title: 'Checkout Failed',
+            description: (result as any).error || 'Something went wrong',
+            variant: 'destructive'
+          });
+          return;
+        }
+        if ((result as any).checkoutUrl) {
+          window.location.href = (result as any).checkoutUrl;
+          return;
+        }
+        // No checkout URL means a 100%-off promo code issued the ticket directly.
+        toast({
+          title: 'Success!',
+          description: (result as any).ticketNumber ? `Ticket ID: ${(result as any).ticketNumber}` : 'Successfully registered.',
+        });
+        const status = await getRegistrationStatus(eventId);
+        setRegistration(status);
+        setEvent((prev: any) => ({ ...prev, registeredCount: prev.registeredCount + 1 }));
+        return;
+      }
+
       const result = await registerForEvent(eventId, { tierId });
       if (result.success) {
         toast({

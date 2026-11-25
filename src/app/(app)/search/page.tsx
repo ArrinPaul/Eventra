@@ -10,12 +10,17 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { useDebounce } from '@/hooks/use-debounce';
 import { globalSearch } from '@/app/actions/search';
+import { joinCommunity } from '@/app/actions/communities';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/core/utils/utils';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 export default function SearchPage() {
+  const router = useRouter();
+  const { toast } = useToast();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 500);
   const [results, setResults] = useState<{ events: any[], users: any[], communities: any[] }>({
@@ -24,7 +29,27 @@ export default function SearchPage() {
     communities: []
   });
   const [loading, setLoading] = useState(false);
-  
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+
+  const handleJoinCommunity = async (communityId: string) => {
+    setJoiningId(communityId);
+    try {
+      const result: any = await joinCommunity(communityId);
+      if (result?.success) {
+        toast({ title: 'Joined', description: 'You are now a member of this community.' });
+        router.push(`/community/${communityId}`);
+      } else if (result?.message === 'Already a member') {
+        router.push(`/community/${communityId}`);
+      } else {
+        toast({ title: 'Could not join', description: result?.error || result?.message || 'Something went wrong', variant: 'destructive' });
+      }
+    } catch (e) {
+      toast({ title: 'Could not join', variant: 'destructive' });
+    } finally {
+      setJoiningId(null);
+    }
+  };
+
   useEffect(() => {
     if (!debouncedQuery.trim() || debouncedQuery.length < 2) {
       setResults({ events: [], users: [], communities: [] });
@@ -166,17 +191,19 @@ export default function SearchPage() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                      {results.users.map(u => (
-                        <Card key={u.id} className="border-notion-hairline bg-white dark:bg-zinc-950 p-6 rounded-[2rem] hover:shadow-notion-elevated transition-all flex items-center gap-4 group cursor-pointer">
-                           <Avatar className="w-12 h-12 rounded-xl border border-notion-hairline">
-                              <AvatarImage src={u.image} />
-                              <AvatarFallback className="font-black text-xs uppercase">{u.name?.slice(0, 2)}</AvatarFallback>
-                           </Avatar>
-                           <div className="flex-1 min-w-0">
-                              <h3 className="font-bold text-sm text-notion-ink truncate uppercase tracking-tight">{u.name}</h3>
-                              <p className="text-[9px] font-black uppercase tracking-widest text-notion-ink-faint">{u.role}</p>
-                           </div>
-                           <Activity className="w-3 h-3 text-emerald-500 opacity-40" />
-                        </Card>
+                        <Link key={u.id} href={`/profile/${u.id}`} className="block">
+                          <Card className="border-notion-hairline bg-white dark:bg-zinc-950 p-6 rounded-[2rem] hover:shadow-notion-elevated transition-all flex items-center gap-4 group cursor-pointer">
+                             <Avatar className="w-12 h-12 rounded-xl border border-notion-hairline">
+                                <AvatarImage src={u.image} />
+                                <AvatarFallback className="font-black text-xs uppercase">{u.name?.slice(0, 2)}</AvatarFallback>
+                             </Avatar>
+                             <div className="flex-1 min-w-0">
+                                <h3 className="font-bold text-sm text-notion-ink truncate uppercase tracking-tight">{u.name}</h3>
+                                <p className="text-[9px] font-black uppercase tracking-widest text-notion-ink-faint">{u.role}</p>
+                             </div>
+                             <Activity className="w-3 h-3 text-emerald-500 opacity-40" />
+                          </Card>
+                        </Link>
                      ))}
                   </div>
                </section>
@@ -191,17 +218,25 @@ export default function SearchPage() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                      {results.communities.map(c => (
-                        <Card key={c.id} className="border-notion-hairline bg-white dark:bg-zinc-950 p-6 rounded-[2rem] hover:shadow-notion-elevated transition-all flex items-center justify-between group cursor-pointer">
-                           <div className="flex items-center gap-5">
-                              <div className="w-12 h-12 rounded-2xl bg-notion-accent-teal/10 flex items-center justify-center text-notion-accent-teal border border-notion-hairline shadow-sm">
+                        <Card key={c.id} className="border-notion-hairline bg-white dark:bg-zinc-950 p-6 rounded-[2rem] hover:shadow-notion-elevated transition-all flex items-center justify-between group">
+                           <Link href={`/community/${c.id}`} className="flex items-center gap-5 flex-1 min-w-0">
+                              <div className="w-12 h-12 rounded-2xl bg-notion-accent-teal/10 flex items-center justify-center text-notion-accent-teal border border-notion-hairline shadow-sm shrink-0">
                                  <MessageSquare className="w-5 h-5" />
                               </div>
-                              <div className="space-y-1">
-                                 <h3 className="font-bold text-sm text-notion-ink uppercase tracking-tight">{c.name}</h3>
+                              <div className="space-y-1 min-w-0">
+                                 <h3 className="font-bold text-sm text-notion-ink uppercase tracking-tight truncate">{c.name}</h3>
                                  <p className="text-[9px] font-black uppercase tracking-widest text-notion-ink-faint">{c.category} • {c.memberCount} Nodes Connected</p>
                               </div>
-                           </div>
-                           <Button size="sm" variant="ghost" className="rounded-xl font-bold uppercase text-[9px] tracking-widest hover:bg-notion-accent-teal hover:text-white transition-all">Join Mesh</Button>
+                           </Link>
+                           <Button
+                             size="sm"
+                             variant="ghost"
+                             disabled={joiningId === c.id}
+                             onClick={() => handleJoinCommunity(c.id)}
+                             className="rounded-xl font-bold uppercase text-[9px] tracking-widest hover:bg-notion-accent-teal hover:text-white transition-all shrink-0"
+                           >
+                             {joiningId === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Join Mesh'}
+                           </Button>
                         </Card>
                      ))}
                   </div>
