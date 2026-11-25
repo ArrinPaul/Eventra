@@ -31,8 +31,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <ErrorBoundary>
         <Sidebar />
       </ErrorBoundary>
-      <main className="flex-1 ml-[72px] md:ml-[260px] transition-[margin] duration-300 min-w-0">
-        <div className="w-full max-w-[1600px] mx-auto p-6 md:p-10">
+      <main className="flex-1 md:ml-[260px] transition-[margin] duration-300 min-w-0 pt-14 md:pt-0">
+        <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 md:p-10">
           <ErrorBoundary>{children}</ErrorBoundary>
         </div>
       </main>

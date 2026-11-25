@@ -18,11 +18,9 @@ import {
   LayoutDashboard,
   Calendar,
   BarChart3,
-  Users,
   Settings,
   QrCode,
   Ticket,
-  Mail,
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -36,7 +34,13 @@ import {
   Contact2,
   Building2,
   Clock,
+  Menu,
 } from 'lucide-react';
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 
 const sidebarGroups = [
   {
@@ -49,8 +53,7 @@ const sidebarGroups = [
   {
     label: 'Event Management',
     items: [
-      { title: 'My Events', href: '/organizer/events', icon: Calendar },
-      { title: 'Attendees', href: '/organizer/attendees', icon: Users },
+      { title: 'My Events', href: '/events', icon: Calendar },
       { title: 'Agenda Builder', href: '/organizer/agenda', icon: Clock },
       { title: 'Name Badges', href: '/organizer/badges', icon: Contact2 },
       { title: 'Sponsors', href: '/organizer/sponsors', icon: Building2 },
@@ -64,28 +67,118 @@ const sidebarGroups = [
     label: 'Operations',
     items: [
       { title: 'Analytics', href: '/organizer/analytics', icon: BarChart3 },
-      { title: 'Ticketing', href: '/organizer/ticketing', icon: Ticket },
+      { title: 'Ticketing', href: '/ticketing', icon: Ticket },
       { title: 'Promo Codes', href: '/organizer/promos', icon: Tag },
       { title: 'Payouts', href: '/organizer/payouts', icon: DollarSign },
-      { title: 'Comms', href: '/organizer/communications', icon: Mail },
-      { title: 'Settings', href: '/organizer/settings', icon: Settings },
+      { title: 'Settings', href: '/settings', icon: Settings },
     ],
   },
 ];
 
+function OrganizerNavLinks({
+  groups,
+  pathname,
+  collapsed,
+  onNavigate,
+}: {
+  groups: typeof sidebarGroups;
+  pathname: string | null;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <>
+      {groups.map((group, idx) => (
+        <div key={idx} className="flex flex-col gap-2">
+          {!collapsed && (
+            <p className="px-4 mb-2 text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground/50">
+              {group.label}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            {group.items.map((item) => {
+              const isActive = pathname === item.href || (item.href !== '/organizer' && pathname?.startsWith(item.href));
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    'relative flex items-center gap-4 rounded-2xl px-4 py-3.5 text-sm font-bold transition-all duration-300 group overflow-hidden',
+                    isActive
+                      ? 'text-primary bg-primary/5 border-l-4 border-primary'
+                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                    collapsed && 'justify-center px-0'
+                  )}
+                >
+                  <Icon className={cn("w-5 h-5 flex-shrink-0", isActive ? "text-primary" : "")} />
+                  {!collapsed && <span className="text-[11px] uppercase tracking-[0.2em] truncate">{item.title}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function OrganizerSidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
   const groups = React.useMemo(() => sidebarGroups, []);
 
   return (
     <TooltipProvider delayDuration={0}>
+      {/* MOBILE TOP BAR */}
+      <div className="md:hidden fixed top-0 inset-x-0 z-50 h-14 flex items-center justify-between px-4 bg-background/95 backdrop-blur-xl border-b border-border/40">
+        <Link href="/organizer" className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shrink-0">
+            <Logo iconClassName="w-4 h-4 text-primary-foreground" className="gap-0" />
+          </div>
+          <span className="font-display font-bold text-sm tracking-tighter text-foreground">Organizer.</span>
+        </Link>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl">
+              <Menu className="w-5 h-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[280px] p-0 flex flex-col bg-background">
+            <div className="h-20 flex items-center px-6 border-b border-border/40 shrink-0">
+              <Link href="/organizer" className="flex items-center gap-3" onClick={() => setMobileOpen(false)}>
+                <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center shrink-0">
+                  <Logo iconClassName="w-6 h-6 text-primary-foreground" className="gap-0" />
+                </div>
+                <span className="font-display font-bold text-lg tracking-tighter text-foreground">Organizer.</span>
+              </Link>
+            </div>
+            <div className="px-4 py-4">
+              <Button asChild size="lg" className="w-full h-12 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest text-[10px]" onClick={() => setMobileOpen(false)}>
+                <Link href="/events/create">
+                  <Plus className="w-5 h-5 mr-2" />
+                  New Mission
+                </Link>
+              </Button>
+            </div>
+            <ScrollArea className="flex-1 px-4">
+              <nav className="flex flex-col gap-6 pb-10" onClick={() => setMobileOpen(false)}>
+                <OrganizerNavLinks groups={groups} pathname={pathname} collapsed={false} />
+              </nav>
+            </ScrollArea>
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* DESKTOP SIDEBAR */}
       <motion.aside
         initial={false}
         animate={{ width: collapsed ? '80px' : '280px' }}
         className={cn(
-          "fixed left-0 top-0 bottom-0 z-50 bg-background/80 backdrop-blur-xl border-r border-border/40 transition-all duration-300 flex flex-col shadow-2xl",
+          "hidden md:flex fixed left-0 top-0 bottom-0 z-50 bg-background/80 backdrop-blur-xl border-r border-border/40 transition-all duration-300 flex-col shadow-2xl",
         )}
       >
         {/* Header */}
