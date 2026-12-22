@@ -1,5 +1,6 @@
-import { pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, bigserial, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+import type { StageMessage } from '@/lib/stage';
 
 // Custom type for pgvector
 const vector = customType<{ data: number[] }>({
@@ -305,6 +306,28 @@ export const aiRecommendationCache = pgTable('ai_recommendation_cache', {
   cacheKeyIdx: index('ai_recommendation_cache_key_idx').on(table.cacheKey),
   userCacheUnique: uniqueIndex('ai_recommendation_cache_user_key').on(table.userId, table.cacheKey),
 }));
+
+// Live stage chat, reactions and video signals. Rows older than a day are deleted by the lifecycle job.
+export const stageMessages = pgTable('stage_messages', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  senderId: text('sender_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  recipientId: text('recipient_id'), // null: for everyone on the stage
+  isHost: boolean('is_host').notNull(),
+  type: text('type').notNull(),
+  payload: jsonb('payload').$type<StageMessage>().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => ({
+  eventIdx: index('stage_messages_event_idx').on(table.eventId, table.id),
+})).enableRLS();
+
+export const stagePresence = pgTable('stage_presence', {
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  lastSeen: timestamp('last_seen').defaultNow().notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.eventId, table.userId] }),
+})).enableRLS();
 
 export const rateLimits = pgTable('rate_limits', {
   id: uuid('id').primaryKey().defaultRandom(),

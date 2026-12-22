@@ -3,8 +3,7 @@ import { useEffect, useRef } from 'react';
 /**
  * Runs `fn` every `ms` while the tab is visible, and again when it becomes visible.
  *
- * Live data goes through server actions, which check permissions. The browser
- * must not read tables with Supabase's public key.
+ * Live data goes through server actions, which check permissions.
  */
 export function usePolling(fn: () => void, ms: number, enabled = true) {
   const latest = useRef(fn);

@@ -7,9 +7,8 @@ import * as schema from '@/lib/db/schema';
 /** A real Postgres in memory with every migration applied. Use it in place of '@/lib/db'. */
 export async function createTestDb() {
   const client = new PGlite({ extensions: { vector } });
-  // Mirror Supabase: its public API roles get access to new tables by default.
+  // Mirror hosts that expose tables through public API roles by default.
   await client.exec(`
-    create extension if not exists vector;
     create role anon;
     create role authenticated;
     grant usage on schema public to anon, authenticated;

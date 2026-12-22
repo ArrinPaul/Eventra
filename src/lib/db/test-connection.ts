@@ -16,7 +16,7 @@ export async function testDbConnection() {
     if (errorMessage.includes('authentication failed')) {
       console.error('CAUSE: Password authentication failed. Please check your DATABASE_URL in .env');
     } else if (error.code === 'XX000' || errorMessage.includes('circuit breaker')) {
-      console.error('CAUSE: Circuit breaker active. Too many failed attempts. Please wait or check Supabase status.');
+      console.error('CAUSE: Circuit breaker active. Too many failed attempts. Please wait or check the database provider status page.');
     } else {
       console.error('ERROR DETAILS:', errorMessage);
     }

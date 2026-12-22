@@ -1,4 +1,5 @@
 import { defineConfig } from 'drizzle-kit';
+import { cleanDatabaseUrl } from './src/lib/db/url';
 
 // Load environment variables from .env.local if available
 if (process.env.NODE_ENV !== 'production') {
@@ -27,11 +28,6 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'postgresql',
   schemaFilter: ['public'],
-  entities: {
-    roles: {
-      provider: 'supabase',
-    },
-  },
   tablesFilter: [
     'users',
     'events',
@@ -53,6 +49,8 @@ export default defineConfig({
     'ai_chat_messages',
     'ai_recommendation_cache',
     'rate_limits',
+    'stage_messages',
+    'stage_presence',
     'feedback_templates',
     'certificate_templates',
     'event_feedback',
@@ -80,6 +78,9 @@ export default defineConfig({
     'promo_codes',
   ],
   dbCredentials: {
-    url: process.env.DATABASE_URL || 'postgresql://invalid:invalid@localhost:5432/eventra',
+    // Migrations need a direct connection, not the pooler.
+    url: cleanDatabaseUrl(
+      process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || 'postgresql://invalid:invalid@localhost:5432/eventra'
+    ),
   },
 });

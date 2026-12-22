@@ -1,14 +1,12 @@
 import { z } from 'zod';
 
 export const publicEnvSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   NEXT_PUBLIC_DOMAIN: z.string().min(1).default('localhost:9002'),
 });
 
 export const serverEnvSchema = publicEnvSchema.extend({
   DATABASE_URL: z.string().min(1),
-  DATABASE_POOLER_URL: z.string().min(1).optional(),
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
   TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
@@ -60,8 +58,8 @@ export function getPublicEnv() {
  */
 export function getEnvironmentStatus() {
   return {
-    supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-    database: Boolean(process.env.DATABASE_URL || process.env.DATABASE_POOLER_URL),
+    database: Boolean(process.env.DATABASE_URL),
+    uploads: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
     email: Boolean(process.env.RESEND_API_KEY),
     sms: Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
     ai: Boolean(process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY),

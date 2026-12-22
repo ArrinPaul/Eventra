@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { db } from '@/lib/db';
-import { events, tickets, users, waitlist, notifications } from '@/lib/db/schema';
-import { eq, and, lte, gt, lt, inArray } from 'drizzle-orm';
+import { events, tickets, users, waitlist, notifications, stageMessages, stagePresence } from '@/lib/db/schema';
+import { eq, and, lte, gt, lt, inArray, sql } from 'drizzle-orm';
 import { sendEmail, constructFeedbackEmail } from '@/core/services/email';
 import { autoPromoteFromWaitlist } from './waitlist';
 import { logger } from '@/lib/logger';
@@ -172,6 +172,10 @@ export async function runEventLifecycleSync(): Promise<LifecycleRunResult> {
         logger.warn(`[LifecycleSync] Failed waitlist cleanup for entry ${entry.id}`, { error: String(waitlistErr) });
       }
     }
+
+    // 5. Live stage messages are only useful during the event
+    await db.delete(stageMessages).where(lt(stageMessages.createdAt, sql`now() - interval '1 day'`));
+    await db.delete(stagePresence).where(lt(stagePresence.lastSeen, sql`now() - interval '1 day'`));
 
   } catch (err) {
     logger.error('[LifecycleSync] Fatal error during lifecycle sync', { error: String(err) });

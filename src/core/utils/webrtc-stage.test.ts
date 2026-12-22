@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { WebRTCStageManager, ICE_SERVERS, SignalPayload } from './webrtc-stage';
+import { WebRTCStageManager, ICE_SERVERS } from './webrtc-stage';
+
+const fromHost = { id: 1, from: 'host-1', fromHost: true, name: 'Host', image: null, at: new Date() };
 
 describe('WebRTC Virtual Stage Engine', () => {
   it('configures standard STUN servers correctly', () => {
@@ -13,15 +15,14 @@ describe('WebRTC Virtual Stage Engine', () => {
     const sendSignal = vi.fn();
 
     const manager = new WebRTCStageManager({
-      localUserId: 'attendee-1',
       isHost: false,
       onHostStatusChange,
       sendSignal,
     });
 
     await manager.handleSignal({
+      ...fromHost,
       type: 'stage_active',
-      hostId: 'host-1',
       hasVideo: true,
       hasAudio: true,
     });
@@ -29,32 +30,12 @@ describe('WebRTC Virtual Stage Engine', () => {
     expect(onHostStatusChange).toHaveBeenCalledWith(true);
 
     await manager.handleSignal({
+      ...fromHost,
       type: 'stage_ended',
-      hostId: 'host-1',
     });
 
     expect(onHostStatusChange).toHaveBeenCalledWith(false);
 
-    manager.destroy();
-  });
-
-  it('ignores signals targeted to another peer', async () => {
-    const sendSignal = vi.fn();
-
-    const manager = new WebRTCStageManager({
-      localUserId: 'attendee-1',
-      isHost: false,
-      sendSignal,
-    });
-
-    await manager.handleSignal({
-      type: 'offer',
-      from: 'host-1',
-      to: 'other-attendee',
-      sdp: {} as any,
-    });
-
-    expect(sendSignal).not.toHaveBeenCalled();
     manager.destroy();
   });
 });

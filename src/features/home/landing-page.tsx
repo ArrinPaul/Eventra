@@ -24,10 +24,10 @@ import {
   BarChart3,
   Sparkles,
   ShieldCheck,
+  Database,
 } from 'lucide-react';
 import {
   GoogleCalendarLogo,
-  SupabaseLogo,
   ClerkLogo,
   GeminiLogo,
   ResendLogo,
@@ -90,7 +90,7 @@ const LOG_ROWS = [
 
 const INTEGRATIONS = [
   { name: 'Clerk', role: 'Identity & roles', Icon: ClerkLogo },
-  { name: 'Supabase', role: 'Realtime & storage', Icon: SupabaseLogo },
+  { name: 'Neon', role: 'Postgres database', Icon: Database },
   { name: 'Google Gemini', role: 'AI drafting & moderation', Icon: GeminiLogo },
   { name: 'Resend', role: 'Transactional email', Icon: ResendLogo },
   { name: 'Twilio', role: 'SMS alerts', Icon: TwilioLogo },

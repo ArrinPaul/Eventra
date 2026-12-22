@@ -1,4 +1,3 @@
-export const UPLOAD_BUCKET = 'eventra-uploads';
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 /** 'image' for avatars, banners and maps. 'any' adds documents, for chat attachments. */
@@ -24,6 +23,9 @@ const DOCUMENTS: Record<string, string> = {
   'text/csv': 'csv',
   'application/zip': 'zip',
 };
+
+export const allowedTypes = (kind: UploadKind): string[] =>
+  Object.keys(kind === 'any' ? { ...IMAGES, ...DOCUMENTS } : IMAGES);
 
 /** File extension for an allowed type, or undefined when it is not allowed. */
 export function extensionFor(type: string, kind: UploadKind): string | undefined {
