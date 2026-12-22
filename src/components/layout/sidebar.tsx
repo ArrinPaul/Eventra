@@ -11,13 +11,13 @@ import { useTheme } from 'next-themes';
 import { UserButton } from "@clerk/nextjs";
 import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
-import { 
-  LayoutDashboard, 
-  Compass, 
-  Ticket, 
-  Calendar, 
-  Search, 
-  ChevronLeft, 
+import {
+  LayoutDashboard,
+  Compass,
+  Ticket,
+  Calendar,
+  Search,
+  ChevronLeft,
   ChevronRight,
   Moon,
   Sun,
@@ -30,7 +30,8 @@ import {
   MessageCircle,
   Lightbulb,
   Award,
-  MapPin
+  MapPin,
+  Menu,
 } from 'lucide-react';
 import {
   Tooltip,
@@ -38,6 +39,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 interface SidebarProps {
   className?: string;
@@ -74,16 +80,100 @@ export function Sidebar({ className }: SidebarProps) {
   }), [user, isAuthenticated]);
 
   const sidebarWidth = isCollapsed ? '72px' : '260px';
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   if (!mounted) return null;
 
+  const renderNavLinks = (collapsed: boolean, onNavigate?: () => void) => (
+    <>
+      {!collapsed && (
+         <p className="px-3 mb-2 text-eyebrow uppercase text-notion-ink-faint">Main Console</p>
+      )}
+      {navLinks.map((link) => {
+        const isActive = pathname === link.href;
+        const Icon = link.icon;
+        return (
+          <Link key={link.href} href={link.href} onClick={onNavigate}>
+            <div
+              className={cn(
+                "group relative flex items-center h-10 gap-3.5 px-3 rounded-xl transition-all cursor-pointer",
+                isActive
+                  ? "bg-notion-primary text-notion-on-primary shadow-notion-soft font-medium"
+                  : "text-notion-ink-secondary hover:bg-accent hover:text-notion-ink"
+              )}
+            >
+              <Icon className={cn("w-5 h-5 shrink-0", isActive ? "text-notion-on-primary" : "text-notion-ink-muted group-hover:text-notion-ink")} />
+              {!collapsed && (
+                <span className="text-body-sm truncate">
+                  {link.label}
+                </span>
+              )}
+              {isActive && !collapsed && (
+                 <div className="ml-auto w-1 h-1 rounded-full bg-notion-on-primary" />
+              )}
+            </div>
+          </Link>
+        );
+      })}
+    </>
+  );
+
   return (
     <TooltipProvider delayDuration={0}>
+      {/* MOBILE TOP BAR */}
+      <div className="md:hidden fixed top-0 inset-x-0 z-50 h-14 flex items-center justify-between px-4 bg-notion-surface border-b border-notion-hairline/60">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-notion-primary flex items-center justify-center shrink-0">
+            <Logo iconClassName="w-4 h-4 text-notion-on-primary" className="gap-0" />
+          </div>
+          <span className="font-display text-title text-notion-ink antialiased">
+            Eventra<span className="text-notion-ink-faint">.</span>
+          </span>
+        </Link>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl">
+              <Menu className="w-5 h-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[260px] p-0 flex flex-col bg-notion-surface">
+            <div className="h-16 flex items-center px-5 shrink-0 border-b border-notion-hairline/60">
+              <Link href="/" className="flex items-center gap-3" onClick={() => setMobileOpen(false)}>
+                <div className="w-8 h-8 rounded-xl bg-notion-primary flex items-center justify-center shrink-0">
+                  <Logo iconClassName="w-5 h-5 text-notion-on-primary" className="gap-0" />
+                </div>
+                <span className="font-display text-title text-notion-ink antialiased">
+                  Eventra<span className="text-notion-ink-faint">.</span>
+                </span>
+              </Link>
+            </div>
+            <nav className="flex-1 px-3 space-y-1 overflow-y-auto pt-6 custom-scrollbar">
+              {renderNavLinks(false, () => setMobileOpen(false))}
+            </nav>
+            <div className="border-t border-notion-hairline/60 flex flex-col p-3 gap-1">
+              <button
+                type="button"
+                onClick={async (e) => {
+                  e.preventDefault();
+                  setMobileOpen(false);
+                  await logout();
+                }}
+                className="flex items-center h-10 gap-3.5 px-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 text-notion-ink-muted hover:text-red-600 transition-colors w-full cursor-pointer"
+              >
+                <LogOut className="w-5 h-5 shrink-0" />
+                <span className="text-sm font-bold tracking-tight">Sign out</span>
+              </button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* DESKTOP SIDEBAR */}
       <motion.aside
         initial={false}
         animate={{ width: sidebarWidth }}
         className={cn(
-          "fixed left-0 top-0 bottom-0 z-50 bg-notion-surface border-r border-notion-hairline/60 flex flex-col transition-all duration-300",
+          "hidden md:flex fixed left-0 top-0 bottom-0 z-50 bg-notion-surface border-r border-notion-hairline/60 flex-col transition-all duration-300",
           className
         )}
       >

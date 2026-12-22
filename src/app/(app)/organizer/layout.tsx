@@ -8,9 +8,9 @@ export default function OrganizerLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-[calc(100vh-4rem)]">
+    <div className="min-h-screen">
       <OrganizerSidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main className="md:ml-[280px] min-h-screen overflow-y-auto pt-14 md:pt-0 transition-[margin] duration-300">
         {children}
       </main>
     </div>

@@ -256,11 +256,9 @@ async function joinWaitlist(eventId: string, userId: string) {
  * If targetUserId is provided, it attempts to promote that specific user.
  */
 export async function autoPromoteFromWaitlist(eventId: string, tx?: any, targetUserId?: string) {
-  const { userId } = await auth();
-  if (!userId) {
-    throw new Error('Authentication required');
-  }
-
+  // Internal helper, always invoked from an already-authenticated action or a
+  // trusted system job (the lifecycle cron) — it doesn't use the caller's
+  // identity for anything, so it must not require one.
   const executePromotion = async (transaction: any) => {
     // 1. Find the person to promote
     const query = transaction
@@ -423,11 +421,21 @@ export async function claimWaitlistSpot(eventId: string) {
         .set({ status: 'promoted' })
         .where(eq(waitlist.id, entry.id));
 
-      // 4. Update event count
-      await tx
+      // 4. Update event count — capacity-guarded so a claim can never push the
+      // event past capacity even if a direct registration re-filled the seat
+      // in the meantime.
+      const [updatedEvent] = await tx
         .update(events)
         .set({ registeredCount: sql`${events.registeredCount} + 1` })
-        .where(eq(events.id, eventId));
+        .where(and(
+          eq(events.id, eventId),
+          or(eq(events.capacity, -1), lt(events.registeredCount, events.capacity))
+        ))
+        .returning();
+
+      if (!updatedEvent) {
+        throw new Error('Event is full');
+      }
 
       return { success: true, ticketNumber };
     });
@@ -457,22 +465,38 @@ export async function cancelRegistration(ticketId: string) {
       return { success: false, error: 'Unauthorized' };
     }
 
-    await db.transaction(async (tx) => {
-      // 1. Mark ticket as cancelled
-      await tx
+    const cancelled = await db.transaction(async (tx) => {
+      // 1. Mark ticket as cancelled — guarded on its current status so a
+      // double-click or race can only ever cancel it once.
+      const [updatedTicket] = await tx
         .update(tickets)
         .set({ status: 'cancelled', updatedAt: new Date() })
-        .where(eq(tickets.id, ticketId));
+        .where(and(eq(tickets.id, ticketId), eq(tickets.status, 'confirmed')))
+        .returning();
 
-      // 2. Decrement count
+      if (!updatedTicket) return false;
+
+      // 2. Decrement counts, floored at 0
       await tx
         .update(events)
-        .set({ registeredCount: sql`${events.registeredCount} - 1` })
+        .set({ registeredCount: sql`GREATEST(${events.registeredCount} - 1, 0)` })
         .where(eq(events.id, ticket.eventId));
+
+      if (updatedTicket.tierId) {
+        await tx
+          .update(ticketTiers)
+          .set({ registeredCount: sql`GREATEST(${ticketTiers.registeredCount} - 1, 0)` })
+          .where(eq(ticketTiers.id, updatedTicket.tierId));
+      }
 
       // 3. Trigger waitlist promotion
       await autoPromoteFromWaitlist(ticket.eventId, tx);
+      return true;
     });
+
+    if (!cancelled) {
+      return { success: false, error: 'Ticket is already cancelled' };
+    }
 
     revalidatePath('/tickets');
     revalidatePath(`/events/${ticket.eventId}`);

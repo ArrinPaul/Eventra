@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { events, tickets, users, waitlist, notifications } from '@/lib/db/schema';
 import { eq, and, lte, gt, lt, inArray } from 'drizzle-orm';
 import { sendEmail, constructFeedbackEmail } from '@/core/services/email';
+import { autoPromoteFromWaitlist } from './registrations';
 import { logger } from '@/lib/logger';
 
 export interface LifecycleRunResult {
@@ -148,18 +149,23 @@ export async function runEventLifecycleSync(): Promise<LifecycleRunResult> {
 
     for (const entry of expiredEntries) {
       try {
-        await db
-          .update(waitlist)
-          .set({ status: 'expired', updatedAt: now })
-          .where(eq(waitlist.id, entry.id));
+        await db.transaction(async (tx) => {
+          await tx
+            .update(waitlist)
+            .set({ status: 'expired', updatedAt: now })
+            .where(eq(waitlist.id, entry.id));
 
-        await db.insert(notifications).values({
-          userId: entry.userId,
-          title: 'Reservation Expired',
-          message: 'Your 24-hour window to claim your waitlist spot has expired.',
-          type: 'info',
-          read: false,
-        }).catch(() => {});
+          await tx.insert(notifications).values({
+            userId: entry.userId,
+            title: 'Reservation Expired',
+            message: 'Your 24-hour window to claim your waitlist spot has expired.',
+            type: 'info',
+            read: false,
+          }).catch(() => {});
+
+          // The freed spot must go back into the queue, not disappear.
+          await autoPromoteFromWaitlist(entry.eventId, tx);
+        });
 
         expiredWaitlistCount++;
       } catch (waitlistErr) {

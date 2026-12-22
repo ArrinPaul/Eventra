@@ -60,24 +60,12 @@ export async function formatNotes(rawNotes: string) {
 }
 
 /**
- * Moderate user content for community safety
+ * Moderate user content for community safety.
+ *
+ * Delegates to the canonical implementation in `./moderation` (role-checked,
+ * always returns `approved`) so this doesn't silently diverge from it again.
  */
 export async function moderateContent(content: string) {
-  const guard = await guardExpensiveAction('ai:moderate', { limit: 30 });
-  if (!guard.ok) return { isFlagged: false };
-
-  try {
-    const response = await ai.generate({
-      prompt: `
-        Analyze this content for community violations (hate speech, spam, extreme violence).
-        Content: "${content}"
-        Return JSON with isFlagged (boolean) and reason.
-      `,
-      output: { format: 'json' }
-    });
-    
-    return response.output as { isFlagged: boolean, reason?: string };
-  } catch (error) {
-    return { isFlagged: false };
-  }
+  const { moderateContent: moderateContentCanonical } = await import('./moderation');
+  return moderateContentCanonical(content);
 }

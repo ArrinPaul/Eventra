@@ -122,6 +122,13 @@ export async function submitEventFeedback(data: {
   const { userId } = await auth();
   if (!userId) throw new Error('Authentication required');
 
+  // The analytics (NPS, averages) assume a 1-5 domain — an out-of-range or
+  // non-integer rating silently corrupts them, so reject it here rather than
+  // relying on every caller to validate before this is reached.
+  if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) {
+    throw new Error('Rating must be a whole number between 1 and 5.');
+  }
+
   // Attendance is required regardless of `isAnonymous`: anonymity affects how
   // the response is displayed, it is not a way around the eligibility check.
   const ticket = await db.query.tickets.findFirst({

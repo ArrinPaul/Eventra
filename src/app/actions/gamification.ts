@@ -61,29 +61,13 @@ export async function getUserBadges(userId: string) {
 }
 
 /**
- * Get the global leaderboard
+ * Get the global leaderboard.
+ *
+ * Delegates to the canonical implementation in `./users` (role-filtered —
+ * admins/organizers are excluded) so the dashboard widget and the full
+ * `/leaderboard` page can never disagree on who shows up.
  */
 export async function getLeaderboard(limit = 10) {
-  const { userId: callerId } = await auth();
-  if (!callerId) return [];
-  // Clamp so a caller cannot request the entire user table.
-  const take = Math.min(Math.max(1, limit), 100);
-  try {
-    const results = await db
-      .select({
-        id: users.id,
-        name: users.name,
-        image: users.image,
-        points: users.points,
-        level: users.level,
-      })
-      .from(users)
-      .orderBy(desc(users.points))
-      .limit(take);
-    
-    return results;
-  } catch (error) {
-    console.error('Leaderboard error:', error);
-    return [];
-  }
+  const { getLeaderboard: getFilteredLeaderboard } = await import('./users');
+  return getFilteredLeaderboard(limit);
 }

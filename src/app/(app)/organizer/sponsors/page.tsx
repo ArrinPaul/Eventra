@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { events } from '@/lib/db/schema';
 import { desc } from 'drizzle-orm';
-import { requireAuth } from '@/lib/auth-utils';
+import { requireRoleOrRedirect } from '@/lib/auth-utils';
 import SponsorsManager from '@/features/organizer/sponsors-manager';
 
 export const metadata = {
@@ -14,7 +14,7 @@ export default async function OrganizerSponsorsPage({
 }: {
   searchParams: Promise<{ eventId?: string }>;
 }) {
-  const user = await requireAuth();
+  const user = await requireRoleOrRedirect(['organizer', 'admin']);
   const { eventId } = await searchParams;
 
   const organizerEvents = await db.query.events.findMany({

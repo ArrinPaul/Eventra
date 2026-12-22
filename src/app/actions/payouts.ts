@@ -6,7 +6,7 @@ import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import { logger } from '@/lib/logger';
-import { PLATFORM_FEE_RATE, MIN_PAYOUT_AMOUNT, computePlatformFee } from '@/core/utils/payouts';
+import { PLATFORM_FEE_RATE, MIN_PAYOUT_AMOUNT, computePlatformFee } from '@/lib/payouts-shared';
 
 export interface PayoutSummary {
   grossRevenue: number;
@@ -166,39 +166,50 @@ export async function requestOrganizerPayout(input: {
   }
 
   try {
-    const summary = await getOrganizerPayoutSummary(userId);
+    const result = await db.transaction(async (tx) => {
+      // Serialize concurrent payout requests from the same organizer so two
+      // requests racing against the same available balance can't both pass
+      // the balance check before either one's insert lands (double-spend).
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
 
-    if (amount > summary.availableBalance) {
+      const summary = await getOrganizerPayoutSummary(userId);
+
+      if (amount > summary.availableBalance) {
+        return {
+          success: false as const,
+          error: `Insufficient available balance. Requested: ₹${amount}, Available: ₹${summary.availableBalance}`,
+        };
+      }
+
+      const { platformFee, netAmount } = computePlatformFee(amount);
+
+      const [newPayout] = await tx
+        .insert(payouts)
+        .values({
+          organizerId: userId,
+          amount: String(amount),
+          platformFee: String(platformFee),
+          netAmount: String(netAmount),
+          status: 'pending',
+          payoutMethod,
+          destinationDetails,
+          notes: notes || null,
+        })
+        .returning();
+
       return {
-        success: false,
-        error: `Insufficient available balance. Requested: ₹${amount}, Available: ₹${summary.availableBalance}`,
+        success: true as const,
+        message: 'Payout withdrawal requested successfully',
+        payout: newPayout,
       };
+    });
+
+    if (result.success) {
+      revalidatePath('/dashboard/payouts');
+      revalidatePath('/dashboard');
     }
 
-    const { platformFee, netAmount } = computePlatformFee(amount);
-
-    const [newPayout] = await db
-      .insert(payouts)
-      .values({
-        organizerId: userId,
-        amount: String(amount),
-        platformFee: String(platformFee),
-        netAmount: String(netAmount),
-        status: 'pending',
-        payoutMethod,
-        destinationDetails,
-        notes: notes || null,
-      })
-      .returning();
-
-    revalidatePath('/dashboard/payouts');
-    revalidatePath('/dashboard');
-
-    return {
-      success: true,
-      message: 'Payout withdrawal requested successfully',
-      payout: newPayout,
-    };
+    return result;
   } catch (error) {
     logger.error('[Payouts] Error requesting payout', error);
     return { success: false, error: 'Failed to process payout request' };

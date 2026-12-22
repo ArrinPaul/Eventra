@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handlePaymentWebhook } from '@/app/actions/payments';
-import { refundOrderInternal } from '@/app/actions/orders';
+import { refundOrderInternal } from '@/lib/order-refund';
 import { db } from '@/lib/db';
 import { orders } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
@@ -74,6 +74,8 @@ export async function POST(request: NextRequest) {
           if (!result.success) {
             logger.error('Refund processing failed', result);
           }
+        } else {
+          logger.warn('Refund webhook received for a payment id with no matching order — nothing was refunded', { paymentId });
         }
       }
     }

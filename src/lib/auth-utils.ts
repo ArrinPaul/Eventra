@@ -3,6 +3,7 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
 import { events, eventStaff, users } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
+import { redirect } from 'next/navigation';
 
 /**
  * Internal helper to fetch user from DB, with lazy-sync from Clerk if missing.
@@ -169,6 +170,24 @@ export async function requireEventPermission(eventId: string, permission: string
 /**
  * Validates if the current session user has the required role.
  */
+/**
+ * For server-component pages that are organizer/admin-only: `requireAuth()`
+ * alone only checks login, not role, which let any logged-in attendee load
+ * these pages. Redirects (rather than throwing to the error boundary) so an
+ * unauthorized visit degrades to a normal navigation instead of an error page.
+ */
+export async function requireRoleOrRedirect(requiredRoles: UserRole[], redirectTo = '/explore') {
+  const { userId } = await auth();
+  if (!userId) redirect(redirectTo);
+
+  const user = await getOrCreateUser(userId);
+  if (!user || !requiredRoles.includes(user.role as UserRole)) {
+    redirect(redirectTo);
+  }
+
+  return user as { id: string; role: UserRole; [key: string]: any };
+}
+
 export async function validateRole(requiredRoles: UserRole[]) {
   const { userId } = await auth();
   if (!userId) throw new Error('Unauthorized: Authentication required');
