@@ -20,6 +20,8 @@ import { useToast } from '@/hooks/use-toast';
 import JSZip from 'jszip';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import DOMPurify from 'dompurify';
+import { escapeHtml } from '@/core/utils/utils';
 import { sendCertificateEmail } from '@/app/actions/certificates';
 
 interface Attendee {
@@ -94,14 +96,18 @@ export function BulkDistributionClient({ eventId, eventTitle, eventDate, initial
     for (let i = 0; i < readyAttendees.length; i++) {
       const attendee = readyAttendees[i];
       
-      let renderedHtml = templateHtml
-        .replace(/{attendee_name}/g, attendee.name)
-        .replace(/{ticket_number}/g, attendee.ticketNumber)
-        .replace(/{custom_message}/g, attendee.personalizedMessage || '')
-        .replace(/{event_title}/g, eventTitle)
-        .replace(/{event_date}/g, eventDate);
-      
-      container.innerHTML = renderedHtml;
+      const values: Record<string, string> = {
+        attendee_name: attendee.name,
+        ticket_number: attendee.ticketNumber,
+        custom_message: attendee.personalizedMessage || '',
+        event_title: eventTitle,
+        event_date: eventDate,
+      };
+      // Names and titles come from users, and this runs in the organizer's session.
+      container.innerHTML = DOMPurify.sanitize(
+        templateHtml.replace(/{(\w+)}/g, (match, key) => (key in values ? escapeHtml(values[key]) : match)),
+        { ADD_TAGS: ['style'] }
+      );
 
       try {
         const canvas = await html2canvas(container, { scale: 2 });

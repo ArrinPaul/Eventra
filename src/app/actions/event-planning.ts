@@ -1,6 +1,6 @@
 'use server';
 
-import { validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
 import { events } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
@@ -35,7 +35,7 @@ export async function getAIEventPlan(data: any) {
  * Generate a list of tasks for the organizer based on event description
  */
 export async function generateOrganizerTaskList(eventId: string) {
-  await validateRole(['organizer', 'admin']);
+  await validateEventOwnership(eventId);
 
   try {
     const event = await db.query.events.findFirst({

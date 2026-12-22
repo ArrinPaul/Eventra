@@ -4,12 +4,14 @@ import { db } from '@/lib/db';
 import { activityFeed } from '@/lib/db/schema';
 import { and, desc, eq, gt, or, sql } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
+import { requireEventView } from '@/lib/auth-utils';
 
 export async function getActiveAnnouncements(eventId: string) {
   // Organizer announcements are addressed to attendees, not the public.
   const { userId } = await auth();
   if (!userId) return [];
   try {
+    await requireEventView(eventId);
     const rows = await db
       .select()
       .from(activityFeed)

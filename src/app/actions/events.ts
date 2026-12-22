@@ -1,10 +1,10 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { events, users } from '@/lib/db/schema';
+import { events } from '@/lib/db/schema';
 import { eq, desc, and, or, ilike, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { auth } from '@clerk/nextjs/server';
 import { generateEmbedding } from '@/lib/ai';
 import { RRule } from 'rrule';
@@ -138,13 +138,12 @@ export async function getCalendarEvents() {
  */
 export async function getEventById(id: string) {
   try {
-    const result = await db
-      .select()
-      .from(events)
-      .where(eq(events.id, id))
-      .limit(1);
-    
-    return result[0] || null;
+    const event = await db.query.events.findFirst({
+      where: eq(events.id, id),
+      columns: { embedding: false },
+    });
+
+    return event && (await canViewEvent(event)) ? event : null;
   } catch (error) {
     console.error('getEventById Error:', id, error);
     return null;
@@ -295,7 +294,7 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
  * Delete event
  */
 export async function deleteEvent(id: string) {
-  await validateEventOwnership(id);
+  await requireEventOwner(id);
 
   try {
     await db.delete(events).where(eq(events.id, id));
@@ -372,98 +371,3 @@ async function updateEventEmbedding(eventId: string) {
   }
 }
 
-/**
- * Optimized vector similarity
- */
-export async function getRecommendedEventsByVector(userId: string) {
-  const { userId: callerId } = await auth();
-  if (!callerId) return [];
-  // Recommendations are personal; a caller only gets their own.
-  userId = callerId;
-
-  try {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId)
-    });
-
-    if (!user || !user.interests) return [];
-
-    const userEmbeddingResponse = await generateEmbedding(user.interests);
-    const userVectorRaw = userEmbeddingResponse?.[0]?.embedding;
-
-    if (!userVectorRaw) {
-      return [];
-    }
-
-    const userVector = JSON.stringify(userVectorRaw);
-
-    const results = await db.execute(sql`
-      SELECT id, title, category, image_url, start_date
-      FROM events
-      WHERE status = 'published' AND embedding IS NOT NULL
-      ORDER BY embedding <=> ${userVector}::vector
-      LIMIT 5
-    `);
-
-    return results as any;
-  } catch (error) {
-    console.error('getRecommendedEventsByVector Error:', error);
-    return [];
-  }
-}
-
-/**
- * Get events organized by a specific user.
- */
-export async function getEventsByUser(userId: string, page: number = 1, limit: number = 10) {
-  try {
-    const offset = (page - 1) * limit;
-    const result = await db
-      .select()
-      .from(events)
-      .where(eq(events.organizerId, userId))
-      .orderBy(desc(events.createdAt))
-      .limit(limit)
-      .offset(offset);
-
-    const [countResult] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(events)
-      .where(eq(events.organizerId, userId));
-
-    return {
-      events: result,
-      total: Number(countResult?.count || 0),
-      page,
-      totalPages: Math.ceil(Number(countResult?.count || 0) / limit),
-    };
-  } catch (error) {
-    console.error('getEventsByUser Error:', error);
-    return { events: [], total: 0, page: 1, totalPages: 0 };
-  }
-}
-
-/**
- * Get related events by category (excluding current event).
- */
-export async function getRelatedEventsByCategory(category: string, currentEventId: string, limit: number = 4) {
-  try {
-    const result = await db
-      .select()
-      .from(events)
-      .where(
-        and(
-          eq(events.category, category),
-          eq(events.status, 'published'),
-          sql`${events.id} != ${currentEventId}`
-        )
-      )
-      .orderBy(desc(events.startDate))
-      .limit(limit);
-
-    return result;
-  } catch (error) {
-    console.error('getRelatedEventsByCategory Error:', error);
-    return [];
-  }
-}

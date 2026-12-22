@@ -40,9 +40,8 @@ vi.mock('@/core/services/email', () => ({
   constructCertificateEmail: vi.fn().mockReturnValue({ subject: 'Certificate', html: '<p>Certificate</p>' }),
 }));
 
-vi.mock('./registrations', () => ({
-  expireWaitlistReservations: vi.fn().mockResolvedValue([]),
-}));
+vi.mock('./waitlist', () => ({ autoPromoteFromWaitlist: vi.fn() }));
+vi.mock('server-only', () => ({}));
 
 describe('Event Lifecycle Sync Action', () => {
   it('executes lifecycle sync without throwing and returns result stats', async () => {

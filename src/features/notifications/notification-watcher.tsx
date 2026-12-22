@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { supabase } from '@/lib/supabase/client';
+import { usePolling } from '@/hooks/use-polling';
+import { getNotifications } from '@/app/actions/notifications';
 
 /**
  * Global component that watches for new notifications and shows a toast
@@ -13,7 +14,7 @@ import { supabase } from '@/lib/supabase/client';
 export function NotificationWatcher() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const lastNotifIdRef = useRef<string | null>(null);
+  const seenUntilRef = useRef(Date.now());
 
   useEffect(() => {
     // 1. Request browser notification permission on mount
@@ -24,53 +25,18 @@ export function NotificationWatcher() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
+  usePolling(async () => {
+    const fresh = (await getNotifications(5)).filter((n) => new Date(n.createdAt).getTime() > seenUntilRef.current);
+    if (fresh.length === 0) return;
+    seenUntilRef.current = Math.max(...fresh.map((n) => new Date(n.createdAt).getTime()));
 
-    // 2. Real-time Subscription for notifications
-    const channel = supabase
-      .channel(`watcher:${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        async (payload) => {
-          const newest = payload.new as any;
-          
-          // Prevent double processing
-          if (newest.id === lastNotifIdRef.current) return;
-          lastNotifIdRef.current = newest.id;
-
-          // Skip background/hidden notifications (like email triggers)
-          if (newest.type === 'email' || newest.message.startsWith('EMAIL_TRIGGER:')) {
-            return;
-          }
-
-          // 1. Show Toast
-          toast({
-            title: newest.title,
-            description: newest.message,
-          });
-
-          // 2. Show Browser Notification if permitted
-          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification(newest.title, {
-              body: newest.message,
-              icon: '/favicon.ico',
-            });
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [toast, user]);
+    for (const n of fresh.reverse()) {
+      toast({ title: n.title, description: n.message });
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(n.title, { body: n.message, icon: '/favicon.ico' });
+      }
+    }
+  }, 30_000, !!user);
 
   return null;
 }

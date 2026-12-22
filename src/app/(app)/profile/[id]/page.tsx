@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { BadgeShowcase } from '@/features/gamification/badge-showcase';
-import { Loader2, Calendar, User, Mail, Shield, Zap, TrendingUp, Trophy } from 'lucide-react';
+import { Loader2, Calendar, User, Shield, Zap, TrendingUp, Trophy } from 'lucide-react';
 import { FollowButton } from '@/components/shared/follow-button';
 import { getUserById } from '@/app/actions/users';
 import { getUserStats } from '@/app/actions/gamification';
@@ -88,7 +88,6 @@ export default function UserProfilePage() {
                  {profileUser.role === 'admin' && <Shield size={20} className="text-primary fill-cyan-400/10" />}
               </div>
               <div className="flex flex-wrap items-center gap-4 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                <span className="flex items-center gap-1.5"><Mail size={12} className="text-primary" /> {profileUser.email}</span>
                 <span className="flex items-center gap-1.5"><Calendar size={12} className="text-purple-500" /> Joined {new Date(profileUser.createdAt).toLocaleDateString()}</span>
               </div>
             </div>

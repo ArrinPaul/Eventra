@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { eventMaps, eventMapNodes } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { validateEventOwnership } from '@/lib/auth-utils';
+import { requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 
 export type MapEdge = { from: string; to: string };
@@ -22,6 +22,7 @@ export type MapNodeInput = {
 
 export async function getEventMap(eventId: string) {
   try {
+    await requireEventView(eventId);
     const map = await db.query.eventMaps.findFirst({
       where: eq(eventMaps.eventId, eventId),
       with: { nodes: true },
@@ -119,41 +120,3 @@ export async function deleteEventMap(eventId: string) {
   }
 }
 
-export async function updateMapNode(nodeId: string, data: {
-  x?: number;
-  y?: number;
-  name?: string;
-  description?: string;
-  category?: string;
-  icon?: string;
-  color?: string;
-}) {
-  try {
-    const node = await db.query.eventMapNodes.findFirst({
-      where: eq(eventMapNodes.id, nodeId),
-    });
-
-    if (!node) return { success: false, error: 'Node not found' };
-
-    const map = await db.query.eventMaps.findFirst({
-      where: eq(eventMaps.id, node.mapId),
-    });
-
-    if (!map) return { success: false, error: 'Map not found' };
-
-    await validateEventOwnership(map.eventId);
-
-    const updates: Record<string, unknown> = { ...data };
-    if (data.x !== undefined) updates.x = data.x.toString();
-    if (data.y !== undefined) updates.y = data.y.toString();
-
-    await db.update(eventMapNodes).set(updates).where(eq(eventMapNodes.id, nodeId));
-
-    revalidatePath(`/events/${map.eventId}/map`);
-
-    return { success: true };
-  } catch (error) {
-    logger.error('Failed to update map node', error);
-    return { success: false, error: 'Failed to update node' };
-  }
-}

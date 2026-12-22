@@ -152,7 +152,7 @@ export async function getEventNpsAndFeedback(eventId: string) {
     const feedbacks = await db.query.eventFeedback.findMany({
       where: eq(eventFeedback.eventId, eventId as any),
       with: {
-        user: true,
+        user: { columns: { name: true, role: true } },
       },
       orderBy: [desc(eventFeedback.createdAt)],
     });
@@ -172,6 +172,9 @@ export async function getEventNpsAndFeedback(eventId: string) {
     const npsSummary = calculateNps(feedbackRecords);
     const averages = calculateFeedbackAverages(feedbackRecords);
 
+    // The survey promises anonymity unless the person allows a testimonial.
+    const anonymous = feedbacks.map(({ user: _user, userId: _userId, ...f }) => f);
+
     const testimonials = feedbacks
       .filter((f) => f.allowTestimonial && (f.comment || f.highlight))
       .map((f) => ({
@@ -185,7 +188,7 @@ export async function getEventNpsAndFeedback(eventId: string) {
 
     return {
       success: true,
-      feedbacks,
+      feedbacks: anonymous,
       npsSummary,
       averages,
       testimonials,

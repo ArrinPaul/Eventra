@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { activityFeed } from '@/lib/db/schema';
 import { and, desc, eq } from 'drizzle-orm';
-import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { requireEventView, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 
 export type DiscussionMessage = {
   id: string;
@@ -20,6 +20,7 @@ export async function getEventDiscussion(eventId: string): Promise<DiscussionMes
   await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
+    await requireEventView(eventId);
     const rows = await db
       .select()
       .from(activityFeed)
@@ -49,6 +50,7 @@ export async function createDiscussionMessage(input: { eventId: string; content:
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
+    await requireEventView(input.eventId);
     const [row] = await db
       .insert(activityFeed)
       .values({
@@ -73,7 +75,8 @@ export async function likeDiscussionMessage(id: string) {
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
-    if (!row || row.type !== 'event_discussion') return { success: false };
+    if (!row || row.type !== 'event_discussion' || !row.targetId) return { success: false };
+    await requireEventView(row.targetId);
 
     const current = (row.metadata ?? {}) as { likes?: number; isQuestion?: boolean; isAnswered?: boolean };
     await db
@@ -123,6 +126,7 @@ export async function getEventPolls(eventId: string): Promise<EventPoll[]> {
   await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
+    await requireEventView(eventId);
     const rows = await db
       .select()
       .from(activityFeed)
@@ -219,7 +223,8 @@ export async function voteEventPoll(input: { id: string; optionIndex: number }) 
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, input.id) });
-    if (!row || row.type !== 'event_poll') return { success: false };
+    if (!row || row.type !== 'event_poll' || !row.targetId) return { success: false };
+    await requireEventView(row.targetId);
 
     const current = (row.metadata ?? {}) as {
       options?: string[];
@@ -254,6 +259,7 @@ export async function getEventReactions(eventId: string): Promise<EventReactionS
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
+    await requireEventView(eventId);
     const rows = await db
       .select()
       .from(activityFeed)
@@ -285,6 +291,7 @@ export async function addEventReaction(input: { eventId: string; emoji: string }
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
+    await requireEventView(input.eventId);
     const rows = await db
       .select()
       .from(activityFeed)

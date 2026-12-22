@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runEventLifecycleSync } from '@/app/actions/event-lifecycle';
+import { runEventLifecycleSync } from '@/lib/event-lifecycle';
 import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';

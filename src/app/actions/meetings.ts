@@ -168,9 +168,9 @@ export async function getUserMeetings(eventId?: string) {
     const list = await db.query.networkingMeetings.findMany({
       where: queryWhere,
       with: {
-        requester: true,
-        recipient: true,
-        event: true,
+        requester: { columns: { id: true, name: true, image: true } },
+        recipient: { columns: { id: true, name: true, image: true } },
+        event: { columns: { id: true, title: true } },
       },
       orderBy: [desc(networkingMeetings.startTime)],
     });

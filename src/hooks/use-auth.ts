@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useUser, useAuth as useClerkAuth, useSession } from "@clerk/nextjs";
 import { User } from '@/types';
 import { updateUserDetails } from "@/app/actions/users";
@@ -10,7 +11,8 @@ export function useAuth() {
   const loading = !isUserLoaded || !isAuthLoaded;
   const isAuthenticated = !!userId;
   
-  const user = clerkUser ? {
+  // Memoized: effects depend on `user`, so a new object per render would refetch forever.
+  const user = useMemo(() => clerkUser ? {
     id: clerkUser.id,
     name: clerkUser.fullName,
     email: clerkUser.primaryEmailAddress?.emailAddress,
@@ -20,7 +22,7 @@ export function useAuth() {
     points: (clerkUser.publicMetadata?.points as number) || 0,
     level: (clerkUser.publicMetadata?.level as number) || 1,
     xp: (clerkUser.publicMetadata?.xp as number) || 0,
-  } as User : null;
+  } as User : null, [clerkUser]);
 
   const logout = async () => {
     await signOut({ redirectUrl: "/" });

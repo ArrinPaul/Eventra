@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { eventSponsors, sponsorLeads, events, users } from '@/lib/db/schema';
 import { eq, desc, and, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { requireAuth, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { requireAuth, requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { 
   SponsorTier, 
@@ -133,6 +133,7 @@ export async function deleteSponsor(sponsorId: string) {
  */
 export async function getEventSponsors(eventId: string) {
   try {
+    await requireEventView(eventId);
     const list = await db.query.eventSponsors.findMany({
       where: eq(eventSponsors.eventId, eventId as any),
       orderBy: [desc(eventSponsors.orderIndex)],
@@ -204,7 +205,7 @@ export async function getSponsorLeads(sponsorId: string) {
     const leads = await db.query.sponsorLeads.findMany({
       where: eq(sponsorLeads.sponsorId, sponsorId as any),
       with: {
-        user: true,
+        user: { columns: { id: true, name: true, image: true, email: true } },
       },
       orderBy: [desc(sponsorLeads.createdAt)],
     });

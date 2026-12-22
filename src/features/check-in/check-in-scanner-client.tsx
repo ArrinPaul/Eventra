@@ -39,7 +39,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getScannerEvents, checkInTicket, getAttendeeList, finalizeEvent } from '@/app/actions/check-in';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
-import { useRealtimeTable } from '@/hooks/use-realtime-subscription';
+import { usePolling } from '@/hooks/use-polling';
 import { verifyTicketOffline, OfflineStorage } from '@/core/utils/offline-ticket-verifier';
 
 type ScanResult = {
@@ -101,18 +101,8 @@ export default function CheckInScannerClient() {
     }
   }, [user, fetchEvents]);
 
-  // Real-time synchronization for check-ins across multiple scanners
-  useRealtimeTable(
-    `scanner-tickets-${selectedEventId}`,
-    {
-      table: 'tickets',
-      filter: selectedEventId ? `event_id=eq.${selectedEventId}` : undefined,
-      onChange: () => {
-        fetchEvents();
-      },
-    },
-    !!selectedEventId
-  );
+  // Pick up check-ins made on other scanners
+  usePolling(fetchEvents, 15_000, !!selectedEventId && !isOffline);
 
   const selectedEvent = events.find(e => e.id === selectedEventId);
   const checkInCount = selectedEvent?.checkInCount || 0;

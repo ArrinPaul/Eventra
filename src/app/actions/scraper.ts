@@ -8,6 +8,7 @@ import { generateEmbedding } from '@/lib/ai';
 import { revalidatePath } from 'next/cache';
 import { slugify } from '@/core/utils/slugify';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { fetchPublicPage } from '@/lib/public-url';
 
 /**
  * Extract Metadata from a URL (Proof of Concept Scraper)
@@ -20,7 +21,7 @@ export async function scrapeEventMetadata(url: string) {
   await enforceRateLimit({ userId: admin.id, scope: 'scrape:url', limit: 10 });
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchPublicPage(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
       },

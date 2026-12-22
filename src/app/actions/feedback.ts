@@ -49,7 +49,7 @@ export async function upsertFeedbackTemplate(data: {
           title: data.title,
           description: data.description,
           questions: data.questions,
-          isDefault: data.isDefault ?? false,
+          isDefault: user.role === 'admin' && !!data.isDefault,
         })
         .where(eq(feedbackTemplates.id, data.id))
         .returning();
@@ -63,7 +63,7 @@ export async function upsertFeedbackTemplate(data: {
           title: data.title,
           description: data.description,
           questions: data.questions,
-          isDefault: data.isDefault ?? false,
+          isDefault: user.role === 'admin' && !!data.isDefault,
         })
         .returning();
       
@@ -207,7 +207,8 @@ export async function getEventFeedbackAnalytics(eventId: string) {
       averageRating: Number(averageRating[0]?.value || 0).toFixed(1),
       nps,
       total,
-      feedbackList
+      // The survey promises anonymity, so never return who wrote what.
+      feedbackList: feedbackList.map(({ userId: _userId, ...f }) => f)
     };
   } catch (error) {
     console.error('getEventFeedbackAnalytics Error:', error);
