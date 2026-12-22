@@ -75,7 +75,6 @@
     "welcome": "Hello, {name}!",
     "totalEvents": "Total Events",
     "attendees": "Attendees",
-    "revenue": "Revenue",
     "myEvents": "My Events",
     "recommended": "Recommended for You",
     "quickActions": "Quick Actions",
@@ -285,7 +284,6 @@
     "analytics": "Analytics",
     "totalUsers": "Total Users",
     "activeEvents": "Active Events",
-    "totalRevenue": "Total Revenue",
     "pendingApprovals": "Pending Approvals"
   },
   "Organizer": {
@@ -298,7 +296,6 @@
     "announcements": "Announcements",
     "sponsors": "Sponsors",
     "waitlist": "Waitlist",
-    "revenue": "Revenue",
     "insights": "Insights",
     "export": "Export Data",
     "coOrganizers": "Co-Organizers",

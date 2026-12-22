@@ -30,8 +30,6 @@ const eventSchema = z.object({
   type: z.enum(['physical', 'virtual', 'hybrid']).default('physical'),
   location: z.any(),
   capacity: z.number().int().min(-1),
-  price: z.string().default('0'),
-  isPaid: z.boolean().default(false),
   isRecurring: z.boolean().default(false),
   recurrenceRule: z.string().optional(),
   waitlistEnabled: z.boolean().default(false),
@@ -54,7 +52,6 @@ export async function getEvents(filters?: {
   organizerId?: string;
   status?: string;
   dateRange?: string; // 'today', 'this-week', 'this-month'
-  priceType?: string; // 'free', 'paid'
 }) {
   try {
     const conditions = [];
@@ -89,11 +86,6 @@ export async function getEvents(filters?: {
           ilike(events.description, `%${filters.search}%`)
         )
       );
-    }
-    
-    if (filters?.priceType) {
-      if (filters.priceType === 'free') conditions.push(eq(events.isPaid, false));
-      if (filters.priceType === 'paid') conditions.push(eq(events.isPaid, true));
     }
     
     if (filters?.dateRange) {

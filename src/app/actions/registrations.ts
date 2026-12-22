@@ -38,9 +38,22 @@ function getErrorText(error: unknown, fallback: string) {
 }
 
 /**
+ * Call after updating the event row in the same transaction: that row lock makes
+ * concurrent registrations wait, so the second one sees the first one's ticket.
+ */
+async function assertNoTicket(tx: Pick<typeof db, 'select'>, eventId: string, userId: string) {
+  const [ticket] = await tx
+    .select({ id: tickets.id })
+    .from(tickets)
+    .where(and(eq(tickets.eventId, eventId), eq(tickets.userId, userId)))
+    .limit(1);
+  if (ticket) throw new Error('Already registered');
+}
+
+/**
  * Register a user for an event (Create a ticket or join waitlist)
  */
-export async function registerForEvent(eventId: string, data?: { tierId?: string }) {
+export async function registerForEvent(eventId: string) {
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
@@ -66,26 +79,12 @@ export async function registerForEvent(eventId: string, data?: { tierId?: string
     // 2. Get event details
     const event = await db.query.events.findFirst({
       where: eq(events.id, eventId),
-      with: {
-        ticketTiers: true
-      }
     });
 
     if (!event) return { success: false, error: 'Event not found' };
 
-    // 3. Handle Tier Logic
-    let tier = null;
-    
-    if (data?.tierId) {
-      tier = await db.query.ticketTiers.findFirst({
-        where: eq(ticketTiers.id, data.tierId)
-      });
-      if (!tier) return { success: false, error: 'Ticket tier not found' };
-      if (tier.capacity !== -1 && tier.registeredCount >= tier.capacity) {
-        if (event.waitlistEnabled) return joinWaitlist(eventId, user.id);
-        return { success: false, error: 'This ticket tier is sold out' };
-      }
-    } else if (event.capacity !== -1 && event.registeredCount >= event.capacity) {
+    // 3. Full event: join the waitlist when there is one
+    if (event.capacity !== -1 && event.registeredCount >= event.capacity) {
       if (event.waitlistEnabled) return joinWaitlist(eventId, user.id);
       return { success: false, error: 'Event is full' };
     }
@@ -97,18 +96,6 @@ export async function registerForEvent(eventId: string, data?: { tierId?: string
     expiresAt.setHours(expiresAt.getHours() + 24);
 
     await db.transaction(async (tx) => {
-      await tx.insert(tickets).values({
-        eventId,
-        userId: user.id,
-        tierId: data?.tierId,
-        ticketNumber,
-        entryCode,
-        status: 'confirmed',
-        price: '0',
-        qrCode: generateQrPayload(ticketNumber),
-        expiresAt,
-      });
-
       // Update registration counts. The capacity guard is re-checked here, in
       // the same statement that increments, so two concurrent registrations
       // cannot both slip past the pre-check above and oversell the event.
@@ -124,6 +111,18 @@ export async function registerForEvent(eventId: string, data?: { tierId?: string
       if (!updatedEvent) {
         throw new Error('Event is full');
       }
+
+      await assertNoTicket(tx, eventId, user.id);
+      await tx.insert(tickets).values({
+        eventId,
+        userId: user.id,
+        ticketNumber,
+        entryCode,
+        status: 'confirmed',
+        price: '0',
+        qrCode: generateQrPayload(ticketNumber),
+        expiresAt,
+      });
 
       // Milestone Logic (skip for unlimited capacity events)
       if (updatedEvent.capacity > 0) {
@@ -145,25 +144,6 @@ export async function registerForEvent(eventId: string, data?: { tierId?: string
             content: `${updatedEvent.title} reached ${percentage}% capacity milestone!`,
             targetId: eventId
           });
-        }
-      }
-
-      if (data?.tierId) {
-        // Same atomic re-check pattern as the event-level update above: the
-        // capacity guard is re-verified in the same statement that
-        // increments, so two concurrent registrations for the same tier
-        // cannot both slip past the pre-check and oversell the tier.
-        const [updatedTier] = await tx
-          .update(ticketTiers)
-          .set({ registeredCount: sql`${ticketTiers.registeredCount} + 1` })
-          .where(and(
-            eq(ticketTiers.id, data.tierId),
-            or(eq(ticketTiers.capacity, -1), lt(ticketTiers.registeredCount, ticketTiers.capacity))
-          ))
-          .returning();
-
-        if (!updatedTier) {
-          throw new Error('This ticket tier is sold out');
         }
       }
 
@@ -404,17 +384,6 @@ export async function claimWaitlistSpot(eventId: string) {
       const expiresAt = new Date(event?.endDate || Date.now());
       expiresAt.setHours(expiresAt.getHours() + 24);
 
-      await tx.insert(tickets).values({
-        eventId,
-        userId: userId,
-        ticketNumber,
-        entryCode,
-        status: 'confirmed',
-        price: '0',
-        qrCode: generateQrPayload(ticketNumber),
-        expiresAt,
-      });
-
       // 3. Mark waitlist as promoted (fulfilled)
       await tx
         .update(waitlist)
@@ -436,6 +405,18 @@ export async function claimWaitlistSpot(eventId: string) {
       if (!updatedEvent) {
         throw new Error('Event is full');
       }
+
+      await assertNoTicket(tx, eventId, userId);
+      await tx.insert(tickets).values({
+        eventId,
+        userId: userId,
+        ticketNumber,
+        entryCode,
+        status: 'confirmed',
+        price: '0',
+        qrCode: generateQrPayload(ticketNumber),
+        expiresAt,
+      });
 
       return { success: true, ticketNumber };
     });
@@ -560,7 +541,7 @@ export async function getUserRegistrations() {
 /**
  * Bulk import attendees (guests) for an event
  */
-export async function importAttendees(eventId: string, guestList: { email: string, name?: string, tierId?: string }[]) {
+export async function importAttendees(eventId: string, guestList: { email: string, name?: string }[]) {
   const user = await validateRole(['organizer', 'admin']);
   await validateEventOwnership(eventId);
   
@@ -600,10 +581,15 @@ export async function importAttendees(eventId: string, guestList: { email: strin
         expiresAt.setHours(expiresAt.getHours() + 24);
 
         await db.transaction(async (tx) => {
+          await tx
+            .update(events)
+            .set({ registeredCount: sql`${events.registeredCount} + 1` })
+            .where(eq(events.id, eventId));
+
+          await assertNoTicket(tx, eventId, targetUser.id);
           await tx.insert(tickets).values({
             eventId,
             userId: targetUser.id,
-            tierId: guest.tierId || null,
             ticketNumber,
             entryCode,
             status: 'confirmed',
@@ -611,11 +597,6 @@ export async function importAttendees(eventId: string, guestList: { email: strin
             qrCode: generateQrPayload(ticketNumber),
             expiresAt,
           });
-
-          await tx
-            .update(events)
-            .set({ registeredCount: sql`${events.registeredCount} + 1` })
-            .where(eq(events.id, eventId));
         });
 
         results.success++;

@@ -54,7 +54,7 @@ const EVENT_SECTIONS: EventSection[] = [
   {
     id: 'analytics',
     label: 'Analytics',
-    description: 'View event stats, revenue, and engagement metrics',
+    description: 'View event stats and engagement metrics',
     icon: BarChart3,
     href: '/analytics',
     roles: ['organizer', 'admin'],

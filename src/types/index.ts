@@ -91,9 +91,6 @@ export interface EventraEvent {
   registeredCount: number;
   visibility?: 'public' | 'private' | 'unlisted';
   tags?: string[];
-  isPaid?: boolean;
-  price?: number;
-  currency?: string;
   targetAudience?: string;
   agenda?: AgendaItem[];
   speakers?: string[];
@@ -111,8 +108,6 @@ export interface EventTicket {
   status: 'confirmed' | 'pending' | 'cancelled' | 'checked-in' | 'refunded' | 'expired';
   purchaseDate: number | Date;
   expiresAt?: number | Date;
-  price: number;
-  currency?: string;
   qrCode?: string;
   verifiedAt?: number | Date;
   verifiedBy?: string;

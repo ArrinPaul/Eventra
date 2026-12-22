@@ -4,7 +4,6 @@ import { getUserRegistrations } from './registrations';
 import { getEvents } from './events';
 import { getActivityFeed } from './feed';
 import { getUserStats, getLeaderboard } from './gamification';
-import { getOrganizerRevenueDashboard } from './analytics';
 import { getAIConnectionRecommendations } from './ai-recommendations';
 import { auth } from '@clerk/nextjs/server';
 import { validateRole } from '@/lib/auth-utils';
@@ -25,20 +24,8 @@ export async function getDashboardData() {
       activities: [],
       userStats: null,
       leaderboard: [],
-      organizerStats: null,
       peopleSuggestions: [],
     };
-  }
-
-  // Check if organizer for relevant data
-  let organizerStats = null;
-  try {
-    const user = await validateRole(['organizer', 'admin']);
-    if (user) {
-      organizerStats = await getOrganizerRevenueDashboard();
-    }
-  } catch (e) {
-    // Not an organizer, skip
   }
 
   // Fetch all data in parallel on the server
@@ -58,7 +45,6 @@ export async function getDashboardData() {
     activities,
     userStats,
     leaderboard,
-    organizerStats,
     peopleSuggestions
   };
 }

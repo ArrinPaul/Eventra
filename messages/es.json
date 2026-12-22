@@ -74,7 +74,6 @@
     "welcome": "¡Hola, {name}!",
     "totalEvents": "Eventos Totales",
     "attendees": "Asistentes",
-    "revenue": "Ingresos",
     "myEvents": "Mis Eventos",
     "recommended": "Recomendados para ti",
     "quickActions": "Acciones rápidas",
@@ -273,7 +272,6 @@
     "analytics": "Analíticas",
     "totalUsers": "Usuarios Totales",
     "activeEvents": "Eventos Activos",
-    "totalRevenue": "Ingresos Totales",
     "pendingApprovals": "Aprobaciones Pendientes"
   },
   "Organizer": {
@@ -286,7 +284,6 @@
     "announcements": "Anuncios",
     "sponsors": "Patrocinadores",
     "waitlist": "Lista de Espera",
-    "revenue": "Ingresos",
     "insights": "Informes",
     "export": "Exportar Datos"
   },

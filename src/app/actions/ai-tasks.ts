@@ -38,7 +38,6 @@ export async function generateEventTasks(eventId: string) {
       endDate: event.endDate.toISOString(),
       capacity: event.capacity,
       isOnline: event.type === 'online',
-      isPaid: event.isPaid || false,
     });
 
     return { success: true, tasks: result.tasks };

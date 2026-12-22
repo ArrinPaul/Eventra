@@ -47,16 +47,12 @@ export async function generateEventReport(eventId: string, highlights?: string[]
       .where(eq(eventFeedback.eventId, eventId))
       .limit(50);
 
-    const totalRevenue = Number(event.price) * event.registeredCount;
-
     const result = await aiReportGenerationFlow({
       eventTitle: event.title,
       eventDescription: event.description,
       category: event.category,
       totalAttendees: event.registeredCount,
       capacity: event.capacity,
-      totalRevenue,
-      budget: 0,
       feedback: feedback.map(f => ({
         rating: f.rating,
         comment: f.comment || undefined,
@@ -70,7 +66,6 @@ export async function generateEventReport(eventId: string, highlights?: string[]
         ...result,
         eventTitle: event.title,
         totalAttendees: event.registeredCount,
-        totalRevenue,
         averageRating: Number(feedbackResult?.avgRating || 0),
         totalFeedback: Number(feedbackResult?.count || 0),
         generatedAt: new Date().toISOString(),
