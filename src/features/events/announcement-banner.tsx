@@ -27,7 +27,7 @@ export function AnnouncementBanner({ eventId }: { eventId: string }) {
     }
 
     load();
-    // In a real production app, we would use a subscription (Pusher/Supabase) here.
+    // In a real production app, we would use a subscription here.
     const interval = setInterval(load, 30000);
     return () => {
       cancelled = true;

@@ -1,18 +1,20 @@
-import { createUploadUrl } from '@/app/actions/uploads';
-import { supabase } from './supabase/client';
-import { UPLOAD_BUCKET, type UploadKind } from './upload-types';
+import { upload } from '@vercel/blob/client';
+import { extensionFor, MAX_UPLOAD_BYTES, type UploadKind } from './upload-types';
 
 export function useStorage() {
   /** Uploads a file and returns its public URL. Throws a readable error when it is refused. */
   const uploadFile = async (file: File, kind: UploadKind = 'image'): Promise<string> => {
-    const ticket = await createUploadUrl({ type: file.type, size: file.size, kind });
-    if (!ticket.success) throw new Error(ticket.error);
+    const extension = extensionFor(file.type, kind);
+    if (!extension) throw new Error('This file type is not supported.');
+    if (file.size > MAX_UPLOAD_BYTES) throw new Error('Files must be smaller than 10 MB.');
 
-    const bucket = supabase.storage.from(UPLOAD_BUCKET);
-    const { error } = await bucket.uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
-    if (error) throw error;
-
-    return bucket.getPublicUrl(ticket.path).data.publicUrl;
+    const blob = await upload(`uploads/${kind}.${extension}`, file, {
+      access: 'public',
+      handleUploadUrl: '/api/upload',
+      clientPayload: kind,
+      contentType: file.type,
+    });
+    return blob.url;
   };
 
   return { uploadFile };

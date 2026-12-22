@@ -35,12 +35,11 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/core/utils/utils';
-import { useRealtimeBroadcast } from '@/hooks/use-realtime-subscription';
+import { useStage } from '@/hooks/use-stage';
 import { WebRTCStageManager } from '@/core/utils/webrtc-stage';
 
 interface LiveStageClientProps {
   isHost: boolean;
-  channel: string;
   event: {
     id: string;
     title: string;
@@ -59,7 +58,7 @@ interface ChatMessage {
   isHost?: boolean;
 }
 
-export default function LiveStageClient({ event, isHost: isOrganizer, channel }: LiveStageClientProps) {
+export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStageClientProps) {
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -92,53 +91,42 @@ export default function LiveStageClient({ event, isHost: isOrganizer, channel }:
   const webrtcManagerRef = useRef<WebRTCStageManager | null>(null);
 
 
-  // Realtime Broadcast Channel for Live Stage Events & Presence
-  const { broadcast, onlineCount } = useRealtimeBroadcast(
-    // shortcut: the name is secret to ticket holders, but one of them could still fake a host
-    // message. Move to signed channel access if that is ever abused.
-    channel,
-    {
-      presenceData: {
-        userId: user?.id,
-        name: user?.name || 'Attendee',
-        isHost: !!isOrganizer,
-      },
-      onMessage: (broadcastEvent, payload) => {
-        if (broadcastEvent === 'reaction') {
-          const reaction = {
-            id: Date.now() + Math.random(),
-            emoji: payload.emoji,
-            x: payload.x ?? (Math.floor(Math.random() * 60) + 20),
-          };
-          setFloatingReactions(prev => [...prev, reaction]);
-          setTimeout(() => {
-            setFloatingReactions(prev => prev.filter(r => r.id !== reaction.id));
-          }, 2500);
-        } else if (broadcastEvent === 'chat') {
-          setChatMessages(prev => {
-            if (prev.some(m => m.id === payload.id)) return prev;
-            return [...prev, payload];
-          });
-        } else if (broadcastEvent === 'hand_raise') {
-          if (payload.raised) {
-            setRaisedHands(prev => {
-              if (prev.some(h => h.id === payload.userId)) return prev;
-              return [...prev, { id: payload.userId, name: payload.userName }];
-            });
-          } else {
-            setRaisedHands(prev => prev.filter(h => h.id !== payload.userId));
-          }
-        } else if (broadcastEvent === 'webrtc') {
-          webrtcManagerRef.current?.handleSignal(payload);
-        }
-      },
-    }
-  );
+  const showReaction = (emoji: string, x: number) => {
+    const reaction = { id: Date.now() + Math.random(), emoji, x };
+    setFloatingReactions(prev => [...prev, reaction]);
+    setTimeout(() => {
+      setFloatingReactions(prev => prev.filter(r => r.id !== reaction.id));
+    }, 2500);
+  };
+
+  const { send, onlineCount } = useStage(event.id, {
+    onError: (message) => toast({ title: message, variant: 'destructive' }),
+    onMessage: async (message) => {
+      if (message.type === 'reaction') {
+        showReaction(message.emoji, message.x);
+      } else if (message.type === 'chat') {
+        setChatMessages(prev => [...prev, {
+          id: String(message.id),
+          sender: message.name,
+          avatar: message.image ?? undefined,
+          text: message.text,
+          timestamp: message.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isHost: message.fromHost,
+        }]);
+      } else if (message.type === 'hand_raise') {
+        setRaisedHands(prev => {
+          const others = prev.filter(h => h.id !== message.from);
+          return message.raised ? [...others, { id: message.from, name: message.name }] : others;
+        });
+      } else {
+        await webrtcManagerRef.current?.handleSignal(message);
+      }
+    },
+  });
 
   // Initialize WebRTC Stage Engine
   useEffect(() => {
     const manager = new WebRTCStageManager({
-      localUserId: user?.id || `anon_${Math.random().toString(36).slice(2, 7)}`,
       isHost: !!isOrganizer,
       onRemoteStream: (stream) => {
         setRemoteStream(stream);
@@ -149,16 +137,14 @@ export default function LiveStageClient({ event, isHost: isOrganizer, channel }:
       onHostStatusChange: (isActive) => {
         setIsStageLive(isActive);
       },
-      sendSignal: (signal) => {
-        broadcast('webrtc', signal);
-      },
+      sendSignal: send,
     });
     webrtcManagerRef.current = manager;
 
     return () => {
       manager.destroy();
     };
-  }, [broadcast, isOrganizer, user?.id]);
+  }, [send, isOrganizer]);
 
   // Toggle Camera
   const toggleCamera = async () => {
@@ -243,17 +229,8 @@ export default function LiveStageClient({ event, isHost: isOrganizer, channel }:
   // Send Floating Reaction
   const sendReaction = (emoji: string) => {
     const x = Math.floor(Math.random() * 60) + 20;
-    const reaction = {
-      id: Date.now() + Math.random(),
-      emoji,
-      x,
-    };
-    setFloatingReactions(prev => [...prev, reaction]);
-    setTimeout(() => {
-      setFloatingReactions(prev => prev.filter(r => r.id !== reaction.id));
-    }, 2500);
-
-    broadcast('reaction', { emoji, x, userName: user?.name });
+    showReaction(emoji, x);
+    send({ type: 'reaction', emoji, x });
   };
 
   // Send Chat Message
@@ -271,7 +248,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer, channel }:
     };
 
     setChatMessages(prev => [...prev, msg]);
-    broadcast('chat', msg);
+    send({ type: 'chat', text: msg.text });
     setNewMessage('');
   };
 
@@ -494,11 +471,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer, channel }:
                 onClick={() => {
                   const nextRaised = !isHandRaised;
                   setIsHandRaised(nextRaised);
-                  broadcast('hand_raise', {
-                    userId: user?.id || `anon_${Math.random().toString(36).slice(2, 6)}`,
-                    userName: user?.name || 'Attendee',
-                    raised: nextRaised,
-                  });
+                  send({ type: 'hand_raise', raised: nextRaised });
                   toast({ title: nextRaised ? 'Hand Raised to Speak' : 'Hand Lowered' });
                 }}
                 className={cn("w-12 h-12 rounded-2xl transition-all shadow-lg", isHandRaised && "bg-amber-500 hover:bg-amber-600")}

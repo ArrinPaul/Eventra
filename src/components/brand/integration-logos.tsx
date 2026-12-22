@@ -109,14 +109,6 @@ export function ConfluenceLogo({ className }: BrandLogoProps) {
   );
 }
 
-export function SupabaseLogo({ className }: BrandLogoProps) {
-  return (
-    <svg className={cn("w-5 h-5", className)} viewBox="0 0 24 24" fill="none">
-      <path d="M13.4 2.4L2.8 15.6c-.4.5-.1 1.3.6 1.3h8.3l-1.1 4.7c-.2.9.9 1.4 1.5.7l10.6-13.2c.4-.5.1-1.3-.6-1.3h-8.3l1.1-4.7c.2-.9-.9-1.4-1.5-.7z" fill="#3ECF8E" />
-    </svg>
-  );
-}
-
 export function ClerkLogo({ className }: BrandLogoProps) {
   return (
     <svg className={cn("w-5 h-5", className)} viewBox="0 0 24 24" fill="none">

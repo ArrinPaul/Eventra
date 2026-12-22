@@ -43,6 +43,13 @@
       "when": 1797957114855,
       "tag": "0005_lock_public_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797958637062,
+      "tag": "0006_live_stage",
+      "breakpoints": true
     }
   ]
 }

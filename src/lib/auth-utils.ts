@@ -128,11 +128,21 @@ export async function canViewEvent(event: { id: string; status: string; visibili
   if (await canAccessEventManagement(userId, event.id)) return true;
   if (event.status === 'draft') return false;
 
+  return holdsTicket(userId, event.id);
+}
+
+async function holdsTicket(userId: string, eventId: string): Promise<boolean> {
   const ticket = await db.query.tickets.findFirst({
-    where: and(eq(tickets.eventId, event.id), eq(tickets.userId, userId), ne(tickets.status, 'cancelled')),
+    where: and(eq(tickets.eventId, eventId), eq(tickets.userId, userId), ne(tickets.status, 'cancelled')),
     columns: { id: true },
   });
   return !!ticket;
+}
+
+/** The live stage is for the event's team (hosts) and ticket holders. Null for anyone else. */
+export async function getStageRole(userId: string, eventId: string): Promise<'host' | 'audience' | null> {
+  if (await canAccessEventManagement(userId, eventId)) return 'host';
+  return (await holdsTicket(userId, eventId)) ? 'audience' : null;
 }
 
 /**

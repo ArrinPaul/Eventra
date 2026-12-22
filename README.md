@@ -88,7 +88,7 @@ flowchart LR
     SC --> RS[Resend email]
     SC --> TW[Twilio SMS]
     CL[Clerk] -.->|user sync webhook| API
-    B --> SB[Supabase Storage<br/>uploads]
+    B --> SB[Vercel Blob<br/>uploads]
 ```
 
 - **Server Actions** (`src/app/actions/`, 54 modules) hold most business logic. They validate input with Zod, check the caller's role and write through Drizzle.
@@ -213,7 +213,7 @@ Helpers in `src/lib/auth-utils.ts` enforce this: `requireAuth`, `validateRole`, 
 | :--- | :--- |
 | Framework | Next.js 15 (App Router, Turbopack), React 19, TypeScript 5 |
 | Auth | Clerk, with roles stored in session metadata and the `users` table |
-| Database | PostgreSQL (Supabase) with the `pgvector` extension, Drizzle ORM and drizzle-kit |
+| Database | PostgreSQL (Neon) with the `pgvector` extension, Drizzle ORM and drizzle-kit |
 | AI | Google Gemini 1.5 Flash through Genkit, `text-embedding-004` embeddings (768 dimensions) |
 | Messaging | Resend (email), Twilio (SMS), Web Push |
 | UI | Tailwind CSS, Radix UI, shadcn/ui, Framer Motion, Recharts, Leaflet |
@@ -224,7 +224,7 @@ Helpers in `src/lib/auth-utils.ts` enforce this: `requireAuth`, `validateRole`, 
 
 ## Quickstart
 
-Prerequisites: Node.js 20 or newer (CI uses 22), a PostgreSQL database that supports `pgvector` (a free [Supabase](https://supabase.com) project works), and a [Clerk](https://clerk.com) application.
+Prerequisites: Node.js 20 or newer (CI uses 22), a PostgreSQL database that supports `pgvector` (a free [Neon](https://neon.com) project works), and a [Clerk](https://clerk.com) application.
 
 ```bash
 git clone https://github.com/ArrinPaul/Eventra.git
@@ -232,19 +232,15 @@ cd Eventra
 npm install
 
 cp .env.example .env.local
-# fill in Clerk, database, Supabase and secret values (see Configuration)
+# fill in Clerk, database, Blob and secret values (see Configuration)
 
 npm run env:check          # validates your .env.local
 ```
 
-Enable the vector extension on your database and push the schema:
-
-```sql
-create extension if not exists vector;
-```
+Create the tables:
 
 ```bash
-npm run db:push            # create the tables
+npm run db:migrate         # create the tables
 node scripts/run-seed-badges.mjs   # optional: seed the default badges
 npm run dev                # http://localhost:9002
 ```
@@ -259,8 +255,7 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 
 | Variable | Purpose |
 | :--- | :--- |
-| `DATABASE_URL` | PostgreSQL connection string (use SSL for remote databases) |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project, used for file storage |
+| `DATABASE_URL` | PostgreSQL connection string. On Neon use the pooled one, without `&channel_binding=require`. TLS is required. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk authentication |
 | `NEXT_PUBLIC_DOMAIN`, `NEXT_PUBLIC_APP_URL` | App host and URL (default `localhost:9002`) |
 
@@ -280,13 +275,14 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 | `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | All AI features and embeddings |
 | `RESEND_API_KEY` | Email |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | SMS |
-| `DATABASE_POOLER_URL` | Supabase transaction pooler (falls back to `DATABASE_URL`) |
+| `BLOB_READ_WRITE_TOKEN` | File uploads, from a public Vercel Blob store |
+| `DATABASE_URL_UNPOOLED` | Direct connection for `npm run db:migrate` (falls back to `DATABASE_URL`) |
 | `ALLOWED_ORIGINS` | CORS allow-list for `/api/*`. If unset, CORS headers are omitted. |
 | `CSP_ENFORCE` | `false` switches the Content Security Policy back to report-only in production |
 
 ## Data model
 
-Drizzle defines 46 tables in `src/lib/db/schema/index.ts`, and `drizzle/` holds 4 generated migrations. `users` and `events` each have a `vector(768)` embedding column. The diagram shows the main relationships, taken from the schema's foreign keys.
+Drizzle defines 46 tables in `src/lib/db/schema/index.ts`, and `drizzle/` holds the migrations. `users` and `events` each have a `vector(768)` embedding column. The diagram shows the main relationships, taken from the schema's foreign keys.
 
 ```mermaid
 erDiagram
@@ -403,11 +399,12 @@ CI (`.github/workflows/ci.yml`) runs install, lint, typecheck, tests and a produ
 | `npm run env:check` | Validate environment variables |
 | `npm run env:check:staging` | Validate and also test service connectivity |
 | `npm run db:generate` | Generate a migration from schema changes |
-| `npm run db:push` | Apply the schema directly to the database |
+| `npm run db:migrate` | Apply the migrations to the database |
+| `npm run db:push` | Apply the schema directly. Skips the access rules that the migrations set. |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run test:smoke`, `test:smoke:clean`, `test:verify` | Smoke test data and checklist |
 
-`scripts/` also holds one-off diagnostic and maintenance scripts (database checks, realtime setup, badge seeding, the scraper runner). Read a script before running it against a real database.
+`scripts/` also holds one-off diagnostic and maintenance scripts (database checks, badge seeding, the scraper runner). Read a script before running it against a real database.
 
 ## Project structure
 
@@ -460,11 +457,11 @@ The code type-checks and its 78 unit tests pass, and CI runs lint and a build. T
 | :--- | :--- | :--- |
 | App fails at start with "Invalid server environment variables" | A required variable is missing or too short | Run `npm run env:check` and fix what it lists. |
 | Production start throws about `QR_SECRET`, `CRON_SECRET` or webhook secrets | They are required when `NODE_ENV=production` | Set them. `CRON_SECRET` is not in `.env.example`. |
-| `db:push` fails on a `vector` type | The `pgvector` extension is not enabled | Run `create extension if not exists vector;` as a database admin. |
+| `db:migrate` fails on the `vector` extension | The database user may not create extensions | Run `create extension if not exists vector;` as a database admin. |
 | Name, photo or role changes in Clerk do not appear in the app | The Clerk webhook is not reaching the app | Point a Clerk webhook at `/api/webhooks/clerk` and set `CLERK_WEBHOOK_SECRET`. |
 | AI features return nothing | No `GOOGLE_API_KEY` or `GEMINI_API_KEY`, a timeout (15 s) or quota | Set the key. Check the server log for the `[AI:...]` warning. |
 | Events never become active or completed | Nothing calls the lifecycle cron | Schedule `/api/cron/lifecycle` with `CRON_SECRET`. |
-| Image upload fails | File is not an image, over 10 MB, or the `eventra-uploads` bucket is missing | Check the file and create the Supabase storage bucket. |
+| Image upload fails | File is not an image, over 10 MB, or `BLOB_READ_WRITE_TOKEN` is missing | Check the file, then connect a public Vercel Blob store to the project. |
 | `Too many requests` errors | The database rate limiter | Wait a minute. Limits are per user and IP. |
 | `npm ci` complains about peer dependencies | Peer ranges conflict | CI installs with `npm ci --force`. |
 | CORS errors from another origin | `ALLOWED_ORIGINS` is not set | Set it to the allowed origins. |

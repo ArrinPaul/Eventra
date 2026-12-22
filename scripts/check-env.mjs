@@ -51,13 +51,10 @@ await loadEnv();
 
 const requiredSchema = z.object({
   DATABASE_URL: z.string().min(1),
-  DATABASE_POOLER_URL: z.string().min(1).optional(),
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
 });
 
 const stagingRequiredSchema = requiredSchema.extend({
-  DATABASE_POOLER_URL: z.string().min(1),
+  BLOB_READ_WRITE_TOKEN: z.string().min(1),
   RESEND_API_KEY: z.string().min(1),
   TWILIO_ACCOUNT_SID: z.string().min(1),
   TWILIO_AUTH_TOKEN: z.string().min(1),
@@ -65,6 +62,7 @@ const stagingRequiredSchema = requiredSchema.extend({
 });
 
 const optionalSchema = z.object({
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
   TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
@@ -80,6 +78,11 @@ if (!required.success) {
   process.exit(1);
 }
 
+if (process.env.DATABASE_URL.includes('channel_binding=')) {
+  console.error('Remove "&channel_binding=require" from DATABASE_URL: the scripts cannot connect with it.');
+  process.exit(1);
+}
+
 const optional = optionalSchema.safeParse(process.env);
 if (!optional.success) {
   const invalid = optional.error.issues.map((issue) => issue.path.join('.')).join(', ');
@@ -87,6 +90,7 @@ if (!optional.success) {
 }
 
 const optionalMissing = [
+  'BLOB_READ_WRITE_TOKEN',
   'RESEND_API_KEY',
   'TWILIO_ACCOUNT_SID',
   'TWILIO_AUTH_TOKEN',
@@ -101,7 +105,7 @@ if (optionalMissing.length > 0) {
 console.log(`Environment validation passed for required variables (mode=${args.mode}).`);
 
 async function checkDatabase() {
-  const databaseUrl = process.env.DATABASE_POOLER_URL || process.env.DATABASE_URL;
+  const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error('DATABASE_URL is missing; cannot run database connectivity check.');
   }
@@ -118,20 +122,6 @@ async function checkDatabase() {
   } finally {
     await db.end({ timeout: 5 });
   }
-}
-
-async function checkSupabase() {
-  const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/health`, {
-    headers: {
-      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Supabase health check failed with status ${response.status}`);
-  }
-  console.log('Connectivity check: supabase OK');
 }
 
 async function checkResend() {
@@ -166,7 +156,6 @@ async function checkTwilio() {
 
 if (args.checkConnectivity) {
   await checkDatabase();
-  await checkSupabase();
   await checkResend();
   await checkTwilio();
   console.log('All requested connectivity checks completed.');

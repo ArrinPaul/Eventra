@@ -1,8 +1,10 @@
 /**
  * WebRTC Virtual Stage Engine
  * Facilitates peer-to-peer real-time audio/video streaming between stage presenters and attendees
- * using Supabase Realtime broadcast channels as the signaling layer.
+ * using the stage message feed (src/hooks/use-stage.ts) as the signaling layer.
  */
+
+import type { IncomingStageMessage, StageMessage } from '@/lib/stage';
 
 export const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
@@ -12,33 +14,23 @@ export const ICE_SERVERS: RTCConfiguration = {
   ],
 };
 
-export type SignalPayload =
-  | { type: 'stage_active'; hostId: string; hasVideo: boolean; hasAudio: boolean }
-  | { type: 'stage_ended'; hostId: string }
-  | { type: 'offer'; from: string; to: string; sdp: RTCSessionDescriptionInit }
-  | { type: 'answer'; from: string; to: string; sdp: RTCSessionDescriptionInit }
-  | { type: 'ice'; from: string; to: string; candidate: RTCIceCandidateInit };
-
 export interface WebRTCStageConfig {
-  localUserId: string;
   isHost: boolean;
   onRemoteStream?: (stream: MediaStream) => void;
   onHostStatusChange?: (isActive: boolean) => void;
-  sendSignal: (signal: SignalPayload) => void;
+  sendSignal: (signal: StageMessage) => void;
 }
 
 export class WebRTCStageManager {
-  private localUserId: string;
   private isHost: boolean;
   private localStream: MediaStream | null = null;
   private peerConnections: Map<string, RTCPeerConnection> = new Map();
   private onRemoteStream?: (stream: MediaStream) => void;
   private onHostStatusChange?: (isActive: boolean) => void;
-  private sendSignal: (signal: SignalPayload) => void;
+  private sendSignal: (signal: StageMessage) => void;
   private isDestroyed = false;
 
   constructor(config: WebRTCStageConfig) {
-    this.localUserId = config.localUserId;
     this.isHost = config.isHost;
     this.onRemoteStream = config.onRemoteStream;
     this.onHostStatusChange = config.onHostStatusChange;
@@ -71,26 +63,29 @@ export class WebRTCStageManager {
         }
       });
 
-      this.sendSignal({
-        type: stream ? 'stage_active' : 'stage_ended',
-        hostId: this.localUserId,
-        hasVideo: !!stream?.getVideoTracks().some((t) => t.enabled),
-        hasAudio: !!stream?.getAudioTracks().some((t) => t.enabled),
-      });
+      this.sendSignal(
+        stream
+          ? {
+              type: 'stage_active',
+              hasVideo: stream.getVideoTracks().some((t) => t.enabled),
+              hasAudio: stream.getAudioTracks().some((t) => t.enabled),
+            }
+          : { type: 'stage_ended' }
+      );
     }
   }
 
   /**
    * Handle incoming signaling messages from other peers on the stage channel.
    */
-  public async handleSignal(signal: SignalPayload) {
+  public async handleSignal(signal: IncomingStageMessage) {
     if (this.isDestroyed) return;
 
     if (signal.type === 'stage_active') {
       this.onHostStatusChange?.(true);
       if (!this.isHost) {
         // Attendee initiates connection to the active host
-        await this.connectToHost(signal.hostId);
+        await this.connectToHost(signal.from);
       }
       return;
     }
@@ -100,13 +95,11 @@ export class WebRTCStageManager {
       return;
     }
 
-    // Direct peer messages
-    if (signal.to !== this.localUserId) return;
-
+    // Direct peer messages. The server only delivers the ones meant for this user.
     if (signal.type === 'offer') {
-      await this.handleOffer(signal.from, signal.sdp);
+      await this.handleOffer(signal.from, { type: 'offer', sdp: signal.sdp });
     } else if (signal.type === 'answer') {
-      await this.handleAnswer(signal.from, signal.sdp);
+      await this.handleAnswer(signal.from, { type: 'answer', sdp: signal.sdp });
     } else if (signal.type === 'ice') {
       await this.handleIceCandidate(signal.from, signal.candidate);
     }
@@ -130,7 +123,6 @@ export class WebRTCStageManager {
         if (event.candidate) {
           this.sendSignal({
             type: 'ice',
-            from: this.localUserId,
             to: peerId,
             candidate: event.candidate.toJSON(),
           });
@@ -160,9 +152,8 @@ export class WebRTCStageManager {
 
       this.sendSignal({
         type: 'offer',
-        from: this.localUserId,
         to: hostId,
-        sdp: offer,
+        sdp: offer.sdp ?? '',
       });
     } catch (err) {
       console.warn('[WebRTCStage] connectToHost failed:', err);
@@ -178,9 +169,8 @@ export class WebRTCStageManager {
 
       this.sendSignal({
         type: 'answer',
-        from: this.localUserId,
         to: peerId,
-        sdp: answer,
+        sdp: answer.sdp ?? '',
       });
     } catch (err) {
       console.warn('[WebRTCStage] handleOffer error:', err);
