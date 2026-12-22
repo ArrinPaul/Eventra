@@ -5,7 +5,7 @@ import { eventUpdates, events, tickets, users } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { sendEmail, constructAnnouncementEmail } from '@/core/services/email';
 
@@ -87,6 +87,7 @@ export async function createEventUpdate(data: {
 
 export async function getEventUpdates(eventId: string) {
   try {
+    await requireEventView(eventId);
     const result = await db
       .select()
       .from(eventUpdates)

@@ -1,10 +1,10 @@
-'use server';
+import 'server-only';
 
 import { db } from '@/lib/db';
 import { events, tickets, users, waitlist, notifications } from '@/lib/db/schema';
 import { eq, and, lte, gt, lt, inArray } from 'drizzle-orm';
 import { sendEmail, constructFeedbackEmail } from '@/core/services/email';
-import { autoPromoteFromWaitlist } from './registrations';
+import { autoPromoteFromWaitlist } from './waitlist';
 import { logger } from '@/lib/logger';
 
 export interface LifecycleRunResult {

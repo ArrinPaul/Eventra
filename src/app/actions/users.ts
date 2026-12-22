@@ -14,7 +14,9 @@ export async function getUserById(id: string) {
 
   try {
     const user = await db.query.users.findFirst({
-      where: eq(users.id, id)
+      where: eq(users.id, id),
+      // Any signed-in user can call this, so contact and health details stay out.
+      columns: { id: true, name: true, image: true, role: true, bio: true, createdAt: true },
     });
     return user || null;
   } catch (error) {

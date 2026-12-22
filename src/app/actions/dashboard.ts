@@ -32,7 +32,7 @@ export async function getDashboardData() {
   const [registrations, featuredEvents, activities, userStats, leaderboard, peopleSuggestions] = await Promise.all([
     getUserRegistrations(),
     getEvents({ limit: 4 }),
-    getActivityFeed({ userId, limit: 5 }),
+    getActivityFeed(5),
     getUserStats(userId),
     getLeaderboard(5),
     getAIConnectionRecommendations(userId)

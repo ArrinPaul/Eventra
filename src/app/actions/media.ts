@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { eventMedia, events, users } from '@/lib/db/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
-import { validateRole, validateEventOwnership, validateStaffPermission } from '@/lib/auth-utils';
+import { requireEventView, validateStaffPermission } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@clerk/nextjs/server';
 
@@ -50,6 +50,7 @@ export async function uploadEventMedia(data: {
   }
 
   try {
+    await requireEventView(data.eventId);
     // 1. Check if user is organizer/staff (Auto-approve) or attendee
     const event = await db.query.events.findFirst({
       where: eq(events.id, data.eventId)
@@ -86,6 +87,7 @@ export async function uploadEventMedia(data: {
  */
 export async function getEventGallery(eventId: string) {
   try {
+    await requireEventView(eventId);
     const result = await db
       .select({
         id: eventMedia.id,

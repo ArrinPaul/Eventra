@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { waitlist, users } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import { validateEventOwnership } from '@/lib/auth-utils';
-import { autoPromoteFromWaitlist } from './registrations';
+import { autoPromoteFromWaitlist } from '@/lib/waitlist';
 
 /**
  * Get the waitlist for an event

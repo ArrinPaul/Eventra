@@ -13,7 +13,7 @@ export async function moderateContent(content: string) {
   try {
     await enforceRateLimit({ userId: moderator.id, scope: 'ai:moderate', limit: 30 });
   } catch {
-    return { isFlagged: false, approved: true, reason: 'Rate limited' };
+    return { isFlagged: false, approved: false, reason: 'Too many checks. Try again in a minute.' };
   }
 
   try {
@@ -24,6 +24,6 @@ export async function moderateContent(content: string) {
     };
   } catch (error) {
     console.error('Moderation Error:', error);
-    return { isFlagged: false, approved: true }; // Default to safe if AI fails
+    return { isFlagged: false, approved: false, reason: 'Moderation is unavailable, so this was not checked.' };
   }
 }

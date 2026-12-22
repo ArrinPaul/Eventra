@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { agendaSessions, agendaBookmarks, events, users } from '@/lib/db/schema';
 import { eq, and, desc, asc, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { requireAuth, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { requireAuth, requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 
 export interface CreateAgendaSessionInput {
@@ -123,6 +123,7 @@ export async function deleteAgendaSession(sessionId: string) {
  */
 export async function getEventAgenda(eventId: string) {
   try {
+    await requireEventView(eventId);
     let currentUserId: string | null = null;
     try {
       const user = await requireAuth();
@@ -139,10 +140,10 @@ export async function getEventAgenda(eventId: string) {
       },
     });
 
-    const formatted = sessions.map((s) => ({
+    const formatted = sessions.map(({ bookmarks, ...s }) => ({
       ...s,
-      bookmarkCount: s.bookmarks.length,
-      isBookmarked: currentUserId ? s.bookmarks.some((b) => b.userId === currentUserId) : false,
+      bookmarkCount: bookmarks.length,
+      isBookmarked: currentUserId ? bookmarks.some((b) => b.userId === currentUserId) : false,
     }));
 
     // Extract unique tracks

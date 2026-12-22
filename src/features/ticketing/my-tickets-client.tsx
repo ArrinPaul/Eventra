@@ -37,9 +37,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { format, isPast, isToday } from 'date-fns';
 import { QRCodeSVG } from 'qrcode.react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { useToast } from '@/hooks/use-toast';
 import { cancelRegistration } from '@/app/actions/registrations';
-import { cn } from '@/core/utils/utils';
+import { cn, escapeHtml } from '@/core/utils/utils';
 import Link from 'next/link';
 import { AddToCalendarButton } from '@/components/shared/add-to-calendar-button';
 
@@ -190,10 +191,11 @@ export default function MyTicketsClient({ initialTickets = [] }: { initialTicket
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
     const eventDate = getTicketEventDate(ticket);
+    const qr = renderToStaticMarkup(<QRCodeSVG value={ticket.qrCode || ticket.ticketNumber} size={200} level="H" />);
     printWindow.document.write(`
       <html>
         <head>
-          <title>Access Token - ${ticket.event?.title}</title>
+          <title>Ticket - ${escapeHtml(ticket.event?.title)}</title>
           <style>
             body { font-family: 'Inter', sans-serif; padding: 40px; background: #f6f5f4; color: #1a1a1a; display: flex; justify-content: center; }
             .ticket { width: 400px; background: #fff; border: 1px solid #e6e6e6; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.05); }
@@ -211,37 +213,27 @@ export default function MyTicketsClient({ initialTickets = [] }: { initialTicket
           <div class="ticket">
             <div class="header">
                <div style="font-size: 10px; font-weight: 900; letter-spacing: 0.3em; margin-bottom: 12px;">ACCESS TOKEN</div>
-               <h1 class="title">${ticket.event?.title}</h1>
-               <div style="font-size: 12px; opacity: 0.8; font-weight: 600;">Authorized Personnel: ${user?.name}</div>
+               <h1 class="title">${escapeHtml(ticket.event?.title)}</h1>
+               <div style="font-size: 12px; opacity: 0.8; font-weight: 600;">Authorized Personnel: ${escapeHtml(user?.name)}</div>
             </div>
             <div class="content">
                <div class="meta">
-                  <div><div class="label">Sync Coordinate</div><div class="value">${ticket.event?.location?.venue || 'Virtual Mesh'}</div></div>
+                  <div><div class="label">Sync Coordinate</div><div class="value">${escapeHtml(ticket.event?.location?.venue || 'Online')}</div></div>
                   <div><div class="label">Temporal Point</div><div class="value">${format(eventDate, 'PPPP')}</div></div>
                </div>
             </div>
             <div class="qr-zone">
-               <div id="qrcode"></div>
-               <div style="margin-top: 24px; font-family: monospace; font-size: 16px; font-weight: 800; letter-spacing: 0.2em;">${ticket.ticketNumber}</div>
+               <div>${qr}</div>
+               <div style="margin-top: 24px; font-family: monospace; font-size: 16px; font-weight: 800; letter-spacing: 0.2em;">${escapeHtml(ticket.ticketNumber)}</div>
             </div>
             <div class="footer">Verified by Eventra Protocol</div>
           </div>
-          <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-          <script>
-            window.onload = function() {
-              var typeNumber = 4;
-              var errorCorrectionLevel = 'H';
-              var qr = qrcode(typeNumber, errorCorrectionLevel);
-              qr.addData('${ticket.ticketNumber}');
-              qr.make();
-              document.getElementById('qrcode').innerHTML = qr.createImgTag(5);
-              setTimeout(() => { window.print(); window.close(); }, 500);
-            }
-          </script>
         </body>
       </html>
     `);
     printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
   };
 
   const filterTickets = (tab: string) => {

@@ -39,6 +39,8 @@ import { useRealtimeBroadcast } from '@/hooks/use-realtime-subscription';
 import { WebRTCStageManager } from '@/core/utils/webrtc-stage';
 
 interface LiveStageClientProps {
+  isHost: boolean;
+  channel: string;
   event: {
     id: string;
     title: string;
@@ -57,7 +59,7 @@ interface ChatMessage {
   isHost?: boolean;
 }
 
-export default function LiveStageClient({ event }: LiveStageClientProps) {
+export default function LiveStageClient({ event, isHost: isOrganizer, channel }: LiveStageClientProps) {
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -89,11 +91,12 @@ export default function LiveStageClient({ event }: LiveStageClientProps) {
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const webrtcManagerRef = useRef<WebRTCStageManager | null>(null);
 
-  const isOrganizer = user && (user.id === event.organizerId || user.role === 'admin');
 
   // Realtime Broadcast Channel for Live Stage Events & Presence
   const { broadcast, onlineCount } = useRealtimeBroadcast(
-    `stage:${event.id}`,
+    // shortcut: the name is secret to ticket holders, but one of them could still fake a host
+    // message. Move to signed channel access if that is ever abused.
+    channel,
     {
       presenceData: {
         userId: user?.id,

@@ -118,7 +118,7 @@ export async function getAIRecommendations(userId?: string): Promise<AIEventReco
       candidateEvents = await db.execute(sql`
         SELECT id, title, description, category
         FROM events
-        WHERE status = 'published'
+        WHERE status = 'published' AND visibility = 'public'
           AND embedding IS NOT NULL
           ${excludedIds.length > 0 ? sql`AND id NOT IN (${sql.join(excludedIds.map(id => sql`${id}`), sql`, `)})` : sql``}
         ORDER BY embedding <=> ${userVector}::vector
@@ -134,7 +134,8 @@ export async function getAIRecommendations(userId?: string): Promise<AIEventReco
         })
         .from(events)
         .where(and(
-          ne(events.status, 'cancelled'),
+          eq(events.status, 'published'),
+          eq(events.visibility, 'public'),
           excludedIds.length > 0 ? sql`id NOT IN (${sql.join(excludedIds.map(id => sql`${id}`), sql`, `)})` : sql``
         ))
         .limit(15);

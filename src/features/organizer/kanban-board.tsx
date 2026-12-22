@@ -34,7 +34,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { getEventTasks, saveEventTasks, updateTaskColumn } from '@/app/actions/kanban-tasks';
+import { getEventTasks, saveEventTasks } from '@/app/actions/kanban-tasks';
 import { generateEventTasks } from '@/app/actions/ai-tasks';
 
 const COLUMNS = [

@@ -26,6 +26,7 @@ export async function globalSearch(query: string) {
       .where(
         and(
           eq(events.status, 'published'),
+          eq(events.visibility, 'public'),
           or(
             ilike(events.title, searchTerm),
             ilike(events.description, searchTerm)

@@ -38,7 +38,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/core/utils/utils';
 import { getNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification } from '@/app/actions/notifications';
-import { supabase } from '@/lib/supabase/client';
+import { usePolling } from '@/hooks/use-polling';
 
 export function NotificationBell() {
   const { user } = useAuth();
@@ -57,34 +57,9 @@ export function NotificationBell() {
 
   useEffect(() => {
     fetchNotifications();
+  }, [fetchNotifications]);
 
-    if (!user) return;
-
-    // Real-time subscription
-    const channel = supabase
-      .channel(`notifs:${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          setNotifications((prev) => [payload.new, ...prev]);
-          toast({
-            title: payload.new.title,
-            description: payload.new.message,
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [fetchNotifications, toast, user]);
+  usePolling(fetchNotifications, 60_000, !!user);
 
   const unreadCount = notificationsRaw.filter(n => !n.read).length;
 

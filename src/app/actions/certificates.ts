@@ -53,7 +53,7 @@ export async function upsertCertificateTemplate(data: {
           description: data.description,
           layout: data.layout,
           html: data.html,
-          isDefault: data.isDefault ?? false,
+          isDefault: user.role === 'admin' && !!data.isDefault,
           updatedAt: new Date(),
         })
         .where(eq(certificateTemplates.id, data.id))
@@ -70,7 +70,7 @@ export async function upsertCertificateTemplate(data: {
           description: data.description,
           layout: data.layout,
           html: data.html,
-          isDefault: data.isDefault ?? false,
+          isDefault: user.role === 'admin' && !!data.isDefault,
         })
         .returning();
       

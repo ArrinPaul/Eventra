@@ -1,8 +1,8 @@
 import { UserRole } from '@/types';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
-import { events, eventStaff, users } from '@/lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { events, eventStaff, tickets, users } from '@/lib/db/schema';
+import { eq, and, ne } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
 /**
@@ -114,6 +114,52 @@ export async function canAccessEventManagement(userId: string, eventId: string):
     where: and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)),
   });
   return !!staff;
+}
+
+/**
+ * Drafts are visible to the event's team only. Private events are also visible
+ * to people who hold a ticket. Everything else is open to anyone with the link.
+ */
+export async function canViewEvent(event: { id: string; status: string; visibility: string }): Promise<boolean> {
+  if (event.status !== 'draft' && event.visibility !== 'private') return true;
+
+  const { userId } = await auth();
+  if (!userId) return false;
+  if (await canAccessEventManagement(userId, event.id)) return true;
+  if (event.status === 'draft') return false;
+
+  const ticket = await db.query.tickets.findFirst({
+    where: and(eq(tickets.eventId, event.id), eq(tickets.userId, userId), ne(tickets.status, 'cancelled')),
+    columns: { id: true },
+  });
+  return !!ticket;
+}
+
+/**
+ * Guard for anything that belongs to an event (discussion, agenda, gallery...).
+ */
+export async function requireEventView(eventId: string) {
+  const event = await db.query.events.findFirst({
+    where: eq(events.id, eventId),
+    columns: { id: true, status: true, visibility: true },
+  });
+  if (!event || !(await canViewEvent(event))) throw new Error('Event not found');
+}
+
+/**
+ * Stricter than validateEventOwnership, which also lets staff in: for deleting
+ * the event and deciding who is on its team.
+ */
+export async function requireEventOwner(eventId: string) {
+  const user = await requireAuth();
+  if (user.role === 'admin') return user;
+
+  const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
+  if (!event) throw new Error('Event not found');
+  if (event.organizerId !== user.id && !event.coOrganizerIds?.includes(user.id)) {
+    throw new Error('Unauthorized: Only the event organizer can do this');
+  }
+  return user;
 }
 
 /**

@@ -54,19 +54,15 @@ export async function saveEventTasks(eventId: string, tasks: any[]) {
   }
 }
 
-export async function updateTaskColumn(taskId: string, column: string) {
-  const task = await db.query.kanbanTasks.findFirst({
-    where: eq(kanbanTasks.taskId, taskId),
-    columns: { eventId: true },
-  });
-  if (!task) return { success: false, error: 'Task not found' };
-  await validateEventOwnership(task.eventId);
+// `taskId` is only unique within one event's board.
+export async function updateTaskColumn(eventId: string, taskId: string, column: string) {
+  await validateEventOwnership(eventId);
 
   try {
     await db
       .update(kanbanTasks)
       .set({ column, updatedAt: new Date() })
-      .where(eq(kanbanTasks.taskId, taskId));
+      .where(and(eq(kanbanTasks.eventId, eventId), eq(kanbanTasks.taskId, taskId)));
 
     return { success: true };
   } catch (error) {

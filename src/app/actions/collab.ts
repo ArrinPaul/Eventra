@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { eventStaff, users, events } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
-import { validateEventOwnership } from '@/lib/auth-utils';
+import { requireEventOwner, validateEventOwnership } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 
 function sanitizeCollabError(error: any, fallback: string): never {
@@ -25,7 +25,7 @@ function sanitizeCollabError(error: any, fallback: string): never {
  * Add a user to event staff
  */
 export async function addEventStaff(eventId: string, email: string, role: string) {
-  await validateEventOwnership(eventId);
+  await requireEventOwner(eventId);
 
   try {
     // 1. Find user by email
@@ -77,7 +77,7 @@ export async function updateEventStaff(staffId: string, data: { role?: string, p
     });
 
     if (!staff) throw new Error('Staff record not found');
-    await validateEventOwnership(staff.eventId);
+    await requireEventOwner(staff.eventId);
 
     const [updated] = await db
       .update(eventStaff)
@@ -107,7 +107,7 @@ export async function removeEventStaff(staffId: string) {
 
     if (!staff) throw new Error('Staff record not found');
     
-    await validateEventOwnership(staff.eventId);
+    await requireEventOwner(staff.eventId);
 
     await db
       .delete(eventStaff)

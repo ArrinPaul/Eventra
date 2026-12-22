@@ -36,7 +36,9 @@ export default function SearchPage() {
     try {
       const result: any = await joinCommunity(communityId);
       if (result?.success) {
-        toast({ title: 'Joined', description: 'You are now a member of this community.' });
+        toast(result.pending
+          ? { title: 'Request sent', description: 'A community admin needs to approve it.' }
+          : { title: 'Joined', description: 'You are now a member of this community.' });
         router.push(`/community/${communityId}`);
       } else if (result?.message === 'Already a member') {
         router.push(`/community/${communityId}`);

@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { communities, communityMembers, posts, comments, users } from '@/lib/db/schema';
 import { auth } from '@clerk/nextjs/server';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { validateRole } from '@/lib/auth-utils';
 import { z } from 'zod';
@@ -31,6 +31,38 @@ const commentSchema = z.object({
   postId: z.string().uuid(),
   content: z.string().min(1).max(1000),
 });
+
+// --- ACCESS ---
+
+/** Someone waiting for approval has the role 'pending' and does not count as a member. */
+async function getMembership(communityId: string, userId: string) {
+  return db.query.communityMembers.findFirst({
+    where: and(
+      eq(communityMembers.communityId, communityId),
+      eq(communityMembers.userId, userId),
+      ne(communityMembers.role, 'pending')
+    ),
+  });
+}
+
+/** Anyone can read a public community. A private one needs approved membership. */
+async function canAccessCommunity(communityId: string) {
+  const community = await db.query.communities.findFirst({ where: eq(communities.id, communityId) });
+  if (!community) return false;
+  if (!community.isPrivate) return true;
+
+  const { userId } = await auth();
+  if (!userId) return false;
+  if (await getMembership(communityId, userId)) return true;
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { role: true } });
+  return user?.role === 'admin';
+}
+
+async function canAccessPost(postId: string) {
+  const post = await db.query.posts.findFirst({ where: eq(posts.id, postId), columns: { communityId: true } });
+  if (!post) return false;
+  return !post.communityId || canAccessCommunity(post.communityId);
+}
 
 // --- ACTIONS ---
 
@@ -95,7 +127,17 @@ export async function joinCommunity(communityId: string) {
       .where(and(eq(communityMembers.communityId, communityId), eq(communityMembers.userId, user.id)))
       .limit(1);
 
-    if (existing.length > 0) return { success: false, message: 'Already a member' };
+    if (existing.length > 0) {
+      return { success: false, message: existing[0].role === 'pending' ? 'Your request is waiting for approval' : 'Already a member' };
+    }
+
+    const community = await db.query.communities.findFirst({ where: eq(communities.id, communityId) });
+    if (!community) return { success: false, error: 'Community not found' };
+
+    if (community.isPrivate) {
+      await db.insert(communityMembers).values({ communityId, userId: user.id, role: 'pending' });
+      return { success: true, pending: true };
+    }
 
     await db.transaction(async (tx) => {
       await tx.insert(communityMembers).values({
@@ -126,6 +168,47 @@ export async function joinCommunity(communityId: string) {
 }
 
 /**
+ * People waiting to join a private community (community admins only)
+ */
+export async function getJoinRequests(communityId: string): Promise<CommunityMemberItem[]> {
+  const { userId } = await auth();
+  if (!userId || (await getMembership(communityId, userId))?.role !== 'admin') return [];
+
+  return db
+    .select({ id: users.id, name: users.name, image: users.image, role: communityMembers.role })
+    .from(communityMembers)
+    .innerJoin(users, eq(communityMembers.userId, users.id))
+    .where(and(eq(communityMembers.communityId, communityId), eq(communityMembers.role, 'pending')));
+}
+
+export async function respondToJoinRequest(communityId: string, requesterId: string, approve: boolean) {
+  const { userId } = await auth();
+  if (!userId || (await getMembership(communityId, userId))?.role !== 'admin') {
+    return { success: false, error: 'Only community admins can do this' };
+  }
+
+  const request = and(
+    eq(communityMembers.communityId, communityId),
+    eq(communityMembers.userId, requesterId),
+    eq(communityMembers.role, 'pending')
+  );
+
+  const handled = await db.transaction(async (tx) => {
+    if (!approve) return (await tx.delete(communityMembers).where(request).returning()).length > 0;
+    const [approved] = await tx.update(communityMembers).set({ role: 'member' }).where(request).returning();
+    if (!approved) return false;
+    await tx
+      .update(communities)
+      .set({ memberCount: sql`${communities.memberCount} + 1` })
+      .where(eq(communities.id, communityId));
+    return true;
+  });
+
+  revalidatePath(`/community/${communityId}`);
+  return handled ? { success: true } : { success: false, error: 'Request not found' };
+}
+
+/**
  * Create a post
  */
 export async function createPost(rawInput: any) {
@@ -138,30 +221,8 @@ export async function createPost(rawInput: any) {
 
   const data = validated.data;
 
-  // Security check: Verify if community is private and user is a member
-  if (data.communityId) {
-    try {
-      const community = await db.query.communities.findFirst({
-        where: eq(communities.id, data.communityId),
-      });
-
-      if (!community) return { success: false, error: 'Community not found' };
-
-      if (community.isPrivate && user.role !== 'admin') {
-        const membership = await db.query.communityMembers.findFirst({
-          where: and(
-            eq(communityMembers.communityId, data.communityId),
-            eq(communityMembers.userId, user.id)
-          ),
-        });
-
-        if (!membership) {
-          return { success: false, error: 'Access denied: You are not a member of this private community' };
-        }
-      }
-    } catch (err) {
-      return { success: false, error: 'Failed to verify community status' };
-    }
+  if (data.communityId && !(await canAccessCommunity(data.communityId))) {
+    return { success: false, error: 'You are not a member of this community' };
   }
 
   try {
@@ -202,6 +263,7 @@ export async function likePost(postId: string) {
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
+    if (!(await canAccessPost(postId))) return { success: false, error: 'Post not found' };
     await db
       .update(posts)
       .set({ likes: sql`${posts.likes} + 1` })
@@ -231,6 +293,7 @@ export async function createComment(rawInput: any) {
   const { postId, content } = validated.data;
 
   try {
+    if (!(await canAccessPost(postId))) return { success: false, error: 'Post not found' };
     const newComment = await db.insert(comments).values({
       postId,
       authorId: user.id,
@@ -258,33 +321,8 @@ export async function createComment(rawInput: any) {
  * Get community posts
  */
 export async function getCommunityPosts(communityId: string) {
-  const { userId } = await auth();
-
   try {
-    const community = await db.query.communities.findFirst({
-      where: eq(communities.id, communityId)
-    });
-
-    if (!community) return [];
-
-    if (community.isPrivate) {
-      if (!userId) return [];
-
-      const user = await db.query.users.findFirst({
-        where: eq(users.id, userId)
-      });
-      if (!user) return [];
-
-      if (user.role !== 'admin') {
-        const membership = await db.query.communityMembers.findFirst({
-          where: and(
-            eq(communityMembers.communityId, communityId),
-            eq(communityMembers.userId, userId)
-          )
-        });
-        if (!membership) return []; // Access denied
-      }
-    }
+    if (!(await canAccessCommunity(communityId))) return [];
 
     const result = await db
       .select({
@@ -312,6 +350,7 @@ export async function getCommunityPosts(communityId: string) {
  */
 export async function getPostComments(postId: string) {
   try {
+    if (!(await canAccessPost(postId))) return [];
     const result = await db
       .select({
         comment: comments,
@@ -413,33 +452,8 @@ export type CommunityMemberItem = {
 };
 
 export async function getCommunityMembers(communityId: string): Promise<CommunityMemberItem[]> {
-  const { userId } = await auth();
-
   try {
-    const community = await db.query.communities.findFirst({
-      where: eq(communities.id, communityId)
-    });
-
-    if (!community) return [];
-
-    if (community.isPrivate) {
-      if (!userId) return [];
-
-      const user = await db.query.users.findFirst({
-        where: eq(users.id, userId)
-      });
-      if (!user) return [];
-
-      if (user.role !== 'admin') {
-        const membership = await db.query.communityMembers.findFirst({
-          where: and(
-            eq(communityMembers.communityId, communityId),
-            eq(communityMembers.userId, userId)
-          )
-        });
-        if (!membership) return []; // Access denied
-      }
-    }
+    if (!(await canAccessCommunity(communityId))) return [];
 
     const rows = await db
       .select({
@@ -450,7 +464,7 @@ export async function getCommunityMembers(communityId: string): Promise<Communit
       })
       .from(communityMembers)
       .innerJoin(users, eq(communityMembers.userId, users.id))
-      .where(eq(communityMembers.communityId, communityId))
+      .where(and(eq(communityMembers.communityId, communityId), ne(communityMembers.role, 'pending')))
       .orderBy(desc(communityMembers.joinedAt));
 
     return rows;
@@ -465,11 +479,7 @@ export async function getMyCommunityMembership(communityId: string): Promise<boo
   if (!userId) return false;
 
   try {
-    const row = await db.query.communityMembers.findFirst({
-      where: and(eq(communityMembers.communityId, communityId), eq(communityMembers.userId, userId)),
-    });
-
-    return !!row;
+    return !!(await getMembership(communityId, userId));
   } catch (error) {
     console.error('getMyCommunityMembership Error:', error);
     return false;

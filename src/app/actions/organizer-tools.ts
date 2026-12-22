@@ -1,5 +1,6 @@
 'use server';
 
+import { randomBytes } from 'crypto';
 import { db } from '@/lib/db';
 import { activityFeed, notifications, tickets, events, users } from '@/lib/db/schema';
 import { and, desc, eq } from 'drizzle-orm';
@@ -192,7 +193,7 @@ export type WebhookItem = {
 };
 
 function randomSecret(): string {
-  return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  return randomBytes(32).toString('hex');
 }
 
 export async function listWebhooks(eventId?: string): Promise<WebhookItem[]> {

@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { escapeHtml as esc } from '@/core/utils/utils';
 
 const resendApiKey = process.env.RESEND_API_KEY;
 export const resend = resendApiKey ? new Resend(resendApiKey) : null;
@@ -33,22 +34,6 @@ export async function sendEmail({ to, subject, html }: EmailPayload) {
     console.error('Email service error:', error);
     return { error: 'Internal Server Error', success: false };
   }
-}
-
-/**
- * Escape a value before it is interpolated into an email body.
- *
- * Every template below builds raw HTML, and several of the values come from
- * users (event titles, display names, organiser announcements), so they have to
- * be escaped or an announcement can inject markup into the recipient's inbox.
- */
-function esc(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 /**

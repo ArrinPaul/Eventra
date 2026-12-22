@@ -27,7 +27,7 @@ import { useToast } from '@/hooks/use-toast';
 import { UserPicker } from './user-picker';
 import { getChatRooms, getChatMessages, sendMessage, createChatRoom } from '@/app/actions/chat';
 import { useStorage } from '@/lib/storage';
-import { supabase } from '@/lib/supabase/client';
+import { usePolling } from '@/hooks/use-polling';
 
 export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: string }) {
   const { user } = useAuth();
@@ -48,7 +48,7 @@ export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: 
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const userCacheRef = useRef<Record<string, { id: string, name: string | null, image: string | null }>>({});
+  const activeRoomRef = useRef<string | null>(null);
 
   const [newRoom, setNewRoom] = useState({ name: '', type: 'group' as const });
 
@@ -62,130 +62,37 @@ export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: 
     loadRooms();
   }, []);
 
-  // 2. Fetch Messages when room changes
+  const scrollToBottom = (behavior: ScrollBehavior) =>
+    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior }), 100);
+
+  // 2. Fetch messages when the room changes
   useEffect(() => {
+    activeRoomRef.current = selectedRoomId;
     if (!selectedRoomId) return;
 
-    async function loadMessages() {
-      setLoadingMessages(true);
-      const msgs = await getChatMessages(selectedRoomId!);
-      
-      // Cache users from historical messages
-      msgs.forEach(m => {
-        if (m.sender && !userCacheRef.current[m.sender.id]) {
-          userCacheRef.current[m.sender.id] = m.sender;
-        }
-      });
-
+    setMessages([]);
+    setLoadingMessages(true);
+    getChatMessages(selectedRoomId).then((msgs) => {
+      if (activeRoomRef.current !== selectedRoomId) return;
       setMessages(msgs);
       setLoadingMessages(false);
-      
-      // Scroll to bottom after loading
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-      }, 100);
-    }
-    loadMessages();
+      scrollToBottom('auto');
+    });
+  }, [selectedRoomId]);
 
-    // 3. Real-time Subscription with Reconnection Logic
-    let cancelled = false;
-    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    const subscribeToRoom = () => {
-      if (cancelled) return;
-
-      // supabase.channel() dedupes by topic: if a channel for this room's
-      // topic already exists (e.g. an abandoned instance from a prior
-      // effect run — React 18 dev mode double-invokes this effect, and
-      // removeChannel() below is async, so it may not have finished
-      // detaching the old one yet), it returns that same already-subscribed
-      // channel instead of a fresh one. Calling `.on()` on an
-      // already-subscribed channel throws, so make sure none is left over
-      // before creating a new one.
-      const topic = `realtime:room:${selectedRoomId}`;
-      const stale = supabase.getChannels().find((c) => c.topic === topic);
-      if (stale) {
-        supabase.removeChannel(stale);
-      }
-
-      channel = supabase
-        .channel(`room:${selectedRoomId}`, {
-          config: {
-            presence: { key: user?.id },
-          }
-        })
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'chat_messages',
-            filter: `room_id=eq.${selectedRoomId}`,
-          },
-          async (payload) => {
-            const newest = payload.new as any;
-            const senderId = newest.sender_id;
-            let senderInfo = userCacheRef.current[senderId];
-
-            if (!senderInfo) {
-              const { data: userData } = await supabase
-                .from('users')
-                .select('id, name, image')
-                .eq('id', senderId)
-                .single();
-              
-              senderInfo = userData || { id: senderId, name: 'Unknown', image: null };
-              userCacheRef.current[senderId] = senderInfo;
-            }
-
-            const formattedMsg = {
-              message: {
-                id: newest.id,
-                content: newest.content,
-                imageUrl: newest.image_url,
-                senderId: newest.sender_id,
-                createdAt: newest.created_at,
-              },
-              sender: senderInfo
-            };
-
-            setMessages((prev) => {
-              if (prev.some(m => m.message.id === formattedMsg.message.id)) return prev;
-              return [...prev, formattedMsg];
-            });
-            
-            setTimeout(() => {
-              messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
-          }
-        )
-        .subscribe(async (status) => {
-          if (cancelled) return;
-          if (status === 'SUBSCRIBED') {
-            if (process.env.NODE_ENV === 'development') {
-              console.log(`Subscribed to room:${selectedRoomId}`);
-            }
-          }
-          if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
-            console.warn(`Connection ${status} for room:${selectedRoomId}, retrying...`);
-            // The subscribe callback can fire CLOSED/CHANNEL_ERROR more than
-            // once for the same channel; clear any retry already scheduled
-            // so repeated errors don't stack up multiple pending resubscribes.
-            if (retryTimeout) clearTimeout(retryTimeout);
-            retryTimeout = setTimeout(subscribeToRoom, 3000);
-          }
-        });
-    };
-
-    subscribeToRoom();
-
-    return () => {
-      cancelled = true;
-      if (retryTimeout) clearTimeout(retryTimeout);
-      if (channel) supabase.removeChannel(channel);
-    };
-  }, [selectedRoomId, user?.id]);
+  // 3. Pick up new messages
+  usePolling(async () => {
+    const room = selectedRoomId!;
+    const latest = await getChatMessages(room);
+    if (activeRoomRef.current !== room || latest.length === 0) return;
+    const known = new Set(messages.map((m) => m.message.id));
+    if (latest.every((m) => known.has(m.message.id))) return;
+    setMessages((prev) => {
+      const ids = new Set(prev.map((m) => m.message.id));
+      return [...prev, ...latest.filter((m) => !ids.has(m.message.id))];
+    });
+    scrollToBottom('smooth');
+  }, 4000, !!selectedRoomId);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -193,7 +100,7 @@ export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: 
 
     setIsUploading(true);
     try {
-      const url = await uploadFile(file, 'eventra-uploads', 'any');
+      const url = await uploadFile(file, 'any');
       setPendingFile({ url, type: file.type, name: file.name });
     } catch (e) {
       toast({ title: 'Upload failed', variant: 'destructive' });
@@ -237,12 +144,8 @@ export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: 
         throw new Error(result.error || 'Failed to send');
       }
 
-      // Render immediately instead of waiting on the realtime round-trip —
-      // that subscription can lag or drop, and the sender should always see
-      // their own message land. The realtime INSERT handler dedupes by
-      // message id, so this won't double up when it also arrives that way.
+      // Render immediately instead of waiting for the next refresh, which skips known ids.
       const sent = result.message;
-      userCacheRef.current[user.id] = { id: user.id, name: user.name ?? null, image: user.image ?? null };
       setMessages((prev) => {
         if (prev.some((m) => m.message.id === sent.id)) return prev;
         return [
@@ -255,7 +158,7 @@ export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: 
               senderId: sent.senderId,
               createdAt: sent.createdAt,
             },
-            sender: userCacheRef.current[user.id],
+            sender: { id: user.id, name: user.name ?? null, image: user.image ?? null },
           },
         ];
       });
