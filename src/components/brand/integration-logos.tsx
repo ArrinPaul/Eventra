@@ -161,15 +161,6 @@ export function TwilioLogo({ className }: BrandLogoProps) {
   );
 }
 
-export function DodoLogo({ className }: BrandLogoProps) {
-  return (
-    <svg className={cn("w-5 h-5", className)} viewBox="0 0 24 24" fill="none">
-      <rect width="24" height="24" rx="6" fill="#0052FF" />
-      <path d="M8 7h4.5a5 5 0 0 1 5 5 5 5 0 0 1-5 5H8V7z" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export function QrCodeLogo({ className }: BrandLogoProps) {
   return (
     <svg className={cn("w-5 h-5", className)} viewBox="0 0 24 24" fill="currentColor">

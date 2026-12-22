@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { RevenueDashboard } from '@/features/organizer/revenue-dashboard';
+import { RegistrationDashboard } from '@/features/organizer/registration-dashboard';
 
 export default function OrganizerAnalyticsDashboard() {
   return (
@@ -12,7 +12,7 @@ export default function OrganizerAnalyticsDashboard() {
           <p className="text-muted-foreground mt-1">Real-time insights for your event ecosystem</p>
         </div>
       </div>
-      <RevenueDashboard />
+      <RegistrationDashboard />
     </div>
   );
 }

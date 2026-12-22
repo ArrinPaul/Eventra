@@ -25,13 +25,11 @@ import Papa from 'papaparse';
 interface GuestListManagerProps {
   eventId: string;
   eventTitle: string;
-  ticketTiers: any[];
 }
 
-export function GuestListManagerClient({ eventId, eventTitle, ticketTiers }: GuestListManagerProps) {
+export function GuestListManagerClient({ eventId, eventTitle }: GuestListManagerProps) {
   const { toast } = useToast();
   const [isImporting, setIsInviting] = useState(false);
-  const [selectedTierId, setSelectedTierId] = useState<string>('');
   const [previewData, setPreviewData] = useState<any[]>([]);
   const [importResults, setImportResults] = useState<{ success: number, failed: number, errors: string[] } | null>(null);
 
@@ -63,7 +61,6 @@ export function GuestListManagerClient({ eventId, eventTitle, ticketTiers }: Gue
         const guestList = rows.map(row => ({
           email: row.email || row.Email,
           name: row.name || row.Name,
-          tierId: selectedTierId || undefined
         })).filter(g => !!g.email);
 
         try {
@@ -119,20 +116,6 @@ export function GuestListManagerClient({ eventId, eventTitle, ticketTiers }: Gue
                   onChange={handleFileChange}
                   className="bg-card border-border"
                 />
-             </div>
-
-             <div className="space-y-2">
-                <Label>Assign Ticket Tier (Optional)</Label>
-                <select 
-                  className="w-full bg-card border border-border rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"
-                  value={selectedTierId}
-                  onChange={e => setSelectedTierId(e.target.value)}
-                >
-                  <option value="" className="bg-card">No Tier / General</option>
-                  {ticketTiers.map(tier => (
-                    <option key={tier.id} value={tier.id} className="bg-card">{tier.name} (${tier.price})</option>
-                  ))}
-                </select>
              </div>
 
              <div className="flex gap-4">

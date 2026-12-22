@@ -12,7 +12,7 @@ This document describes what the code does today, including places where behavio
 2. [Ticket signing and check-in](#2-ticket-signing-and-check-in)
 3. [Capacity control and the waitlist](#3-capacity-control-and-the-waitlist)
 4. [Event lifecycle](#4-event-lifecycle)
-5. [Pricing, promo codes and payouts](#5-pricing-promo-codes-and-payouts)
+5. [Pricing](#5-pricing)
 6. [Recommendations and matchmaking](#6-recommendations-and-matchmaking)
 7. [Hybrid GPS and AI location prediction](#7-hybrid-gps-and-ai-location-prediction)
 8. [Venue map pathfinding](#8-venue-map-pathfinding)
@@ -31,7 +31,6 @@ This document describes what the code does today, including places where behavio
 | Capacity | `src/app/actions/registrations.ts` | Atomic conditional `UPDATE` |
 | Waitlist | `src/app/actions/registrations.ts` | First in, first out, 24-hour reservation |
 | Lifecycle | `src/app/actions/event-lifecycle.ts` | Time-based status transitions |
-| Discounts and fees | `src/core/utils/promo-codes.ts`, `payouts.ts` | Clamped arithmetic, cent rounding |
 | Recommendations | `src/app/actions/ai-recommendations.ts`, `matchmaking.ts` | pgvector cosine distance, then an LLM re-rank |
 | Location | `src/lib/hybrid-prediction.ts`, `gps-utils.ts` | Weighted GPS plus AI score |
 | Map routes | `src/features/map/pathfinding.ts` | Breadth-first search |
@@ -69,9 +68,9 @@ WHERE id = $1
 RETURNING *;
 ```
 
-If no row is returned the event is full and the surrounding transaction is rolled back. A capacity of `-1` means unlimited. Ticket tiers use the same pattern, and the payment webhook applies it to both event and tier.
+If no row is returned the event is full and the surrounding transaction is rolled back. A capacity of `-1` means unlimited. The same update locks the event row, so a second request from the same person waits, then sees the first ticket and stops.
 
-**Waitlist.** When an event or tier is full and the waitlist is enabled, the person joins the waitlist with a position number. When a spot frees up (a ticket cancellation or an expired reservation):
+**Waitlist.** When an event is full and the waitlist is enabled, the person joins the waitlist with a position number. When a spot frees up (a ticket cancellation or an expired reservation):
 
 1. The next entry by `position` with status `waiting` is chosen (first in, first out).
 2. Its status becomes `reserved` with an expiry 24 hours ahead, and the person is notified with a link to claim the spot.
@@ -101,23 +100,9 @@ Each run:
 
 The job only performs the two time-based transitions above. Moving an event out of `draft` is manual: an organizer publishes it, or an admin approves or rejects it in the moderation queue. There is no `archived` status in the code. The cron endpoint requires `CRON_SECRET` in production and returns `500` if it is unset.
 
-## 5. Pricing, promo codes and payouts
+## 5. Pricing
 
-**Tier pricing.** A paid checkout is priced from the selected ticket tier. The expected amount is passed through payment metadata, and the webhook compares it with the amount actually settled. A mismatch is logged and not rejected.
-
-**Promo discounts** take a type, a value and the order amount:
-
-$$d = \begin{cases} A \cdot \min\bigl(100, \max(0, v)\bigr)/100 & \text{percentage} \\ \max(0, v) & \text{fixed} \end{cases},\qquad d^{*} = \min(A, \max(0, d)),\qquad \text{final} = A - d^{*}$$
-
-with results rounded to cents. For example, 20% off a 50.00 order gives a discount of 10.00 and a final price of 40.00, and a fixed 60.00 discount on 50.00 gives a discount of 50.00 and a final price of 0.00. The discount can never exceed the order.
-
-Redemption is counted with a conditional `UPDATE` that increments `used_count` only while it is below `max_uses`, the code is active and it has not expired.
-
-**Platform fee and payouts.** The platform keeps 5% of gross sales, rounded to cents, and the minimum payout is 100:
-
-$$\text{fee} = \frac{\mathrm{round}(100 \cdot g \cdot 0.05)}{100},\qquad \text{net} = \max(0,\ g - \text{fee})$$
-
-For a gross of 1,234.56 the fee is 61.73 and the net is 1,172.83.
+Every event is free. Checkout, promo codes, refunds and payouts were removed.
 
 ## 6. Recommendations and matchmaking
 
@@ -245,7 +230,6 @@ A fixed window can let a burst of up to twice the limit through around a window 
 - **Entry codes are 6 digits** (§2). The audit left this as a usability trade-off.
 - **Ticket numbers are not secret.** They use `Math.random`, and security rests on the HMAC, not on the number being hard to guess.
 - **The lifecycle job needs a scheduler** (§4), and there is no archive step.
-- **Paid checkout and promo discounts are not wired into the UI.** The server logic and the maths in §5 are tested, but no page calls them (see the README's project status).
 - **Recommendation caching is not active.** The cache table, key builder and freshness check exist, but nothing reads or writes the cache, so every call re-runs the vector query and the LLM.
 - **No vector index.** The schema defines no HNSW or IVFFlat index, so nearest-neighbour queries scan every row. This is fine for small data and slow at scale.
 - **Embeddings can go stale.** A user's embedding is created once and not refreshed when their bio or interests change.

@@ -34,7 +34,7 @@ export async function generateAndSaveReport(eventId: string, highlights?: string
 }
 
 export async function getEventReports(eventId: string) {
-  // Reports include revenue and attendance figures.
+  // Reports include attendance figures.
   await validateEventOwnership(eventId);
 
   try {

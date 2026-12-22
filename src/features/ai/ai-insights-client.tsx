@@ -102,8 +102,8 @@ export function AIInsightsClient({ eventId }: AIInsightsClientProps) {
     y += 7;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
-    doc.text(`Total Revenue: $${report.kpis.totalRevenue}`, margin, y);
-    doc.text(`Total Attendees: ${report.kpis.totalAttendees}`, margin + 60, y);
+    doc.text(`Total Attendees: ${report.kpis.totalAttendees}`, margin, y);
+    doc.text(`Average Rating: ${report.kpis.averageRating}`, margin + 60, y);
     doc.text(`Capacity Usage: ${report.kpis.capacityUtilization}%`, margin + 120, y);
     y += 10;
 
@@ -129,17 +129,6 @@ export function AIInsightsClient({ eventId }: AIInsightsClientProps) {
     y += 5;
     doc.text(`Key Themes: ${report.sentiment.keyThemes.join(", ")}`, margin, y);
     y += 15;
-
-    // Tier Breakdown
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "bold");
-    doc.text("TICKET SALES BREAKDOWN", margin, y);
-    y += 7;
-    doc.setFont("helvetica", "normal");
-    report.tierBreakdown.forEach((tier: any) => {
-      doc.text(`${tier.name}: ${tier.sold} sold ($${tier.revenue})`, margin, y);
-      y += 5;
-    });
 
     // Footer
     doc.setFontSize(8);
@@ -302,12 +291,12 @@ export function AIInsightsClient({ eventId }: AIInsightsClientProps) {
                      
                      <div className="grid grid-cols-2 gap-3">
                         <div className="p-3 bg-card rounded-lg border border-border/50 text-center">
-                           <p className="text-[10px] text-muted-foreground uppercase">Revenue</p>
-                           <p className="text-lg font-bold">${report.kpis.totalRevenue}</p>
+                           <p className="text-[10px] text-muted-foreground uppercase">Attendees</p>
+                           <p className="text-lg font-bold">{report.kpis.totalAttendees}</p>
                         </div>
                         <div className="p-3 bg-card rounded-lg border border-border/50 text-center">
-                           <p className="text-[10px] text-muted-foreground uppercase">NPS Score</p>
-                           <p className="text-lg font-bold">+{report.sentiment.overallSentiment === 'positive' ? '68' : '24'}</p>
+                           <p className="text-[10px] text-muted-foreground uppercase">Average Rating</p>
+                           <p className="text-lg font-bold">{report.kpis.averageRating}</p>
                         </div>
                      </div>
 

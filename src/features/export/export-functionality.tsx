@@ -70,15 +70,14 @@ export default function ExportFunctionality({ initialEvents = [], initialTickets
       if (format === 'json') {
         downloadFile(JSON.stringify(initialTickets, null, 2), 'my-tickets.json', 'application/json');
       } else {
-        const headers = ['Event', 'Ticket Number', 'Status', 'Purchase Date', 'Price'];
+        const headers = ['Event', 'Ticket Number', 'Status', 'Purchase Date'];
         const csvContent = [
           headers.join(','),
           ...initialTickets.map((t: any) => [
             `"${t.event?.title || 'Unknown'}"`,
             t.ticketNumber,
             t.status,
-            new Date(t.purchaseDate).toLocaleDateString(),
-            t.price
+            new Date(t.purchaseDate).toLocaleDateString()
           ].join(','))
         ].join('\n');
         downloadFile(csvContent, 'my-tickets.csv', 'text/csv');

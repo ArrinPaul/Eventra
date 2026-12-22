@@ -19,16 +19,6 @@ export const eventWizardSchema = z.object({
   
   // Ticketing
   capacity: z.number().min(1, 'Capacity must be at least 1'),
-  isFree: z.boolean(),
-  price: z.number().min(0).default(0),
-  ticketTiers: z.array(z.object({
-    id: z.string(),
-    name: z.string(),
-    price: z.number(),
-    quantity: z.number(),
-    description: z.string().optional(),
-  })).default([]),
-  
   // Settings
   visibility: z.enum(['public', 'private', 'unlisted']),
   targetAudience: z.string(),
@@ -53,12 +43,9 @@ export const defaultEventValues: EventWizardData = {
   endTime: '17:00',
   locationType: 'physical',
   capacity: 100,
-  isFree: true,
-  price: 0,
   visibility: 'public',
   targetAudience: 'all',
   requiresApproval: false,
   enableWaitlist: false,
-  ticketTiers: [],
 };
 

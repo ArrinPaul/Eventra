@@ -2,8 +2,8 @@
 
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
-import { events, eventFeedback, tickets, ticketTiers } from '@/lib/db/schema';
-import { eq, and, gte, sql, sum } from 'drizzle-orm';
+import { events, eventFeedback, tickets } from '@/lib/db/schema';
+import { eq, and, gte, sql } from 'drizzle-orm';
 import { 
   eventSummarizerFlow, 
   socialMediaPostFlow, 
@@ -170,21 +170,11 @@ export async function generateFullEventReport(eventId: string) {
   await validateEventOwnership(eventId);
 
   try {
-    // 1. Fetch Event & Financial Data
+    // 1. Fetch Event
     const event = await db.query.events.findFirst({
       where: eq(events.id, eventId),
-      with: {
-        ticketTiers: true
-      }
     });
     if (!event) throw new Error('Event not found');
-
-    const revenueData = await db
-      .select({ total: sum(tickets.price) })
-      .from(tickets)
-      .where(eq(tickets.eventId, eventId));
-    
-    const totalRevenue = Number(revenueData[0]?.total || 0);
 
     // 2. Fetch Feedback
     const feedbackList = await db
@@ -216,15 +206,9 @@ export async function generateFullEventReport(eventId: string) {
       kpis: {
         totalAttendees: event.registeredCount,
         capacityUtilization: event.capacity > 0 ? (event.registeredCount / event.capacity * 100).toFixed(1) : '0',
-        totalRevenue: totalRevenue.toFixed(2),
         averageRating: feedbackList.length > 0 ? (feedbackList.reduce((acc, f) => acc + f.rating, 0) / feedbackList.length).toFixed(1) : 'N/A'
       },
       sentiment: sentiment,
-      tierBreakdown: event.ticketTiers.map(t => ({
-        name: t.name,
-        sold: t.registeredCount,
-        revenue: (t.registeredCount * Number(t.price)).toFixed(2)
-      }))
     };
 
     return { success: true, report };

@@ -28,9 +28,7 @@ import {
   Sparkles,
   Award,
   MessageSquare,
-  DollarSign,
   Eye,
-  Tag,
   Contact2,
   Building2,
   Clock,
@@ -68,8 +66,6 @@ const sidebarGroups = [
     items: [
       { title: 'Analytics', href: '/organizer/analytics', icon: BarChart3 },
       { title: 'Ticketing', href: '/ticketing', icon: Ticket },
-      { title: 'Promo Codes', href: '/organizer/promos', icon: Tag },
-      { title: 'Payouts', href: '/organizer/payouts', icon: DollarSign },
       { title: 'Settings', href: '/settings', icon: Settings },
     ],
   },

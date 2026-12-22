@@ -2,8 +2,8 @@
 
 import { validateRole } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
-import { events, tickets, ticketTiers, users, chatMessages, userBadges, eventFeedback } from '@/lib/db/schema';
-import { and, eq, gte, lt, sql, sum } from 'drizzle-orm';
+import { events, tickets, users, chatMessages, userBadges, eventFeedback } from '@/lib/db/schema';
+import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import { ai } from '@/lib/ai';
 
 export interface PlatformAnalytics {
@@ -112,81 +112,6 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
   }
 }
 
-export interface OrganizerAnalytics {
-  totalEvents: number;
-  totalRegistrations: number;
-  totalRevenue: number;
-  averageRegistrationRate: number;
-  aiInsights: string;
-  popularEvents: Array<{ title: string; count: number }>;
-}
-
-export async function getOrganizerAnalytics(organizerId: string): Promise<OrganizerAnalytics> {
-  // Guard: Organizers or Admins only
-  const user = await validateRole(['organizer', 'admin']);
-  
-  // Ensure they only see their own analytics unless admin
-  if (user.role !== 'admin' && user.id !== organizerId) {
-    throw new Error('Forbidden: Access denied');
-  }
-
-  try {
-    // 1. Get stats
-    const organizerEvents = await db
-      .select()
-      .from(events)
-      .where(eq(events.organizerId, organizerId));
-
-    const totalEvents = organizerEvents.length;
-    const totalRegistrations = organizerEvents.reduce((acc, e) => acc + e.registeredCount, 0);
-    
-    // Revenue (Sum of all confirmed registrations for organizer's events)
-    const revenueData = await db
-      .select({ total: sum(tickets.price) })
-      .from(tickets)
-      .innerJoin(events, eq(tickets.eventId, events.id))
-      .where(eq(events.organizerId, organizerId));
-    
-    const totalRevenue = Number(revenueData[0]?.total || 0);
-
-    const averageRegistrationRate = totalEvents > 0 
-      ? (organizerEvents.reduce((acc, e) => acc + (e.capacity > 0 ? (e.registeredCount / e.capacity) : 0), 0) / totalEvents) * 100 
-      : 0;
-
-    const popularEvents = organizerEvents
-      .sort((a, b) => b.registeredCount - a.registeredCount)
-      .slice(0, 5)
-      .map(e => ({ title: e.title, count: e.registeredCount }));
-
-    // 2. Get AI Insights
-    const aiInsights = await getAIAnalyticsInsights({
-      totalEvents,
-      totalRegistrations,
-      totalRevenue,
-      popularEvents
-    });
-
-    return {
-      totalEvents,
-      totalRegistrations,
-      totalRevenue,
-      averageRegistrationRate,
-      aiInsights,
-      popularEvents,
-    };
-  } catch (error) {
-    console.error('Analytics Error:', error);
-    return {
-      totalEvents: 0,
-      totalRegistrations: 0,
-      totalRevenue: 0,
-      averageRegistrationRate: 0,
-      aiInsights: 'Failed to load analytics',
-      popularEvents: [],
-    };
-  }
-}
-
 export async function getAIAnalyticsInsights(data: any) { 
   await validateRole(['organizer', 'admin']);
   
@@ -195,7 +120,7 @@ export async function getAIAnalyticsInsights(data: any) {
       Analyze these organizer metrics and provide 2-3 sentences of strategic advice.
       Metrics: ${JSON.stringify(data)}
       
-      Focus on growth, revenue optimization, and attendee engagement.
+      Focus on growth and attendee engagement.
     `;
     
     const result = await ai.generate(prompt);
@@ -206,130 +131,63 @@ export async function getAIAnalyticsInsights(data: any) {
   }
 }
 
-export interface OrganizerRevenueDashboard {
-  totalRevenue: number;
-  revenueTrend: number;
-  ticketTrend: number;
-  revenueByEvent: Array<{ title: string; revenue: number; ticketCount: number }>;
-  dailyRevenue: Array<{ date: string; amount: number }>;
-  revenueByTier: Record<string, number>;
+export interface OrganizerRegistrationDashboard {
+  totalRegistrations: number;
+  registrationTrend: number;
+  checkInRate: number;
+  byEvent: Array<{ title: string; registrations: number; checkedIn: number }>;
+  daily: Array<{ date: string; count: number }>;
 }
 
-export async function getOrganizerRevenueDashboard(): Promise<OrganizerRevenueDashboard> {
+export async function getOrganizerRegistrationDashboard(): Promise<OrganizerRegistrationDashboard> {
   const user = await validateRole(['organizer', 'admin']);
 
-  try {
-    const now = new Date();
-    const currentStart = new Date(now);
-    currentStart.setDate(currentStart.getDate() - 30);
+  const now = Date.now();
+  const currentStart = new Date(now - 30 * 24 * 60 * 60 * 1000);
+  const previousStart = new Date(now - 60 * 24 * 60 * 60 * 1000);
+  const active = ne(tickets.status, 'cancelled');
 
-    const previousStart = new Date(now);
-    previousStart.setDate(previousStart.getDate() - 60);
-
-    const currentTotals = await db
+  const [[trend], byEvent, daily] = await Promise.all([
+    db
       .select({
-        revenue: sql<string>`COALESCE(SUM(${tickets.price}::numeric), 0)`,
-        count: sql<string>`COUNT(${tickets.id})`,
+        current: sql<number>`count(*) filter (where ${gte(tickets.purchaseDate, currentStart)})::int`,
+        previous: sql<number>`count(*) filter (where ${lt(tickets.purchaseDate, currentStart)})::int`,
       })
       .from(tickets)
       .innerJoin(events, eq(tickets.eventId, events.id))
-      .where(
-        and(
-          eq(events.organizerId, user.id),
-          eq(tickets.status, 'confirmed'),
-          gte(tickets.purchaseDate, currentStart)
-        )
-      );
-
-    const previousTotals = await db
-      .select({
-        revenue: sql<string>`COALESCE(SUM(${tickets.price}::numeric), 0)`,
-        count: sql<string>`COUNT(${tickets.id})`,
-      })
-      .from(tickets)
-      .innerJoin(events, eq(tickets.eventId, events.id))
-      .where(
-        and(
-          eq(events.organizerId, user.id),
-          eq(tickets.status, 'confirmed'),
-          gte(tickets.purchaseDate, previousStart),
-          lt(tickets.purchaseDate, currentStart)
-        )
-      );
-
-    const currentRevenue = Number(currentTotals[0]?.revenue || 0);
-    const previousRevenue = Number(previousTotals[0]?.revenue || 0);
-    const currentTickets = Number(currentTotals[0]?.count || 0);
-    const previousTickets = Number(previousTotals[0]?.count || 0);
-
-    const revenueTrend = previousRevenue > 0 ? ((currentRevenue - previousRevenue) / previousRevenue) * 100 : currentRevenue > 0 ? 100 : 0;
-    const ticketTrend = previousTickets > 0 ? ((currentTickets - previousTickets) / previousTickets) * 100 : currentTickets > 0 ? 100 : 0;
-
-    const byEventRows = await db
+      .where(and(eq(events.organizerId, user.id), active, gte(tickets.purchaseDate, previousStart))),
+    db
       .select({
         title: events.title,
-        revenue: sql<string>`COALESCE(SUM(${tickets.price}::numeric), 0)`,
-        ticketCount: sql<string>`COUNT(${tickets.id})`,
+        registrations: sql<number>`count(${tickets.id})::int`,
+        checkedIn: sql<number>`count(*) filter (where ${eq(tickets.status, 'checked-in')})::int`,
       })
       .from(events)
-      .leftJoin(tickets, and(eq(tickets.eventId, events.id), eq(tickets.status, 'confirmed')))
+      .leftJoin(tickets, and(eq(tickets.eventId, events.id), active))
       .where(eq(events.organizerId, user.id))
-      .groupBy(events.id, events.title);
-
-    const dailyRows = await db
+      .groupBy(events.id, events.title)
+      .orderBy(desc(sql`count(${tickets.id})`)),
+    db
       .select({
-        day: sql<string>`DATE(${tickets.purchaseDate})::text`,
-        amount: sql<string>`COALESCE(SUM(${tickets.price}::numeric), 0)`,
+        date: sql<string>`date(${tickets.purchaseDate})::text`,
+        count: sql<number>`count(*)::int`,
       })
       .from(tickets)
       .innerJoin(events, eq(tickets.eventId, events.id))
-      .where(
-        and(
-          eq(events.organizerId, user.id),
-          eq(tickets.status, 'confirmed'),
-          gte(tickets.purchaseDate, currentStart)
-        )
-      )
-      .groupBy(sql`DATE(${tickets.purchaseDate})`)
-      .orderBy(sql`DATE(${tickets.purchaseDate})`);
+      .where(and(eq(events.organizerId, user.id), active, gte(tickets.purchaseDate, currentStart)))
+      .groupBy(sql`date(${tickets.purchaseDate})`)
+      .orderBy(sql`date(${tickets.purchaseDate})`),
+  ]);
 
-    const tierRows = await db
-      .select({
-        tierName: ticketTiers.name,
-        amount: sql<string>`COALESCE(SUM(${tickets.price}::numeric), 0)`,
-      })
-      .from(tickets)
-      .innerJoin(events, eq(tickets.eventId, events.id))
-      .leftJoin(ticketTiers, eq(tickets.tierId, ticketTiers.id))
-      .where(and(eq(events.organizerId, user.id), eq(tickets.status, 'confirmed')))
-      .groupBy(ticketTiers.name);
+  const totalRegistrations = byEvent.reduce((sum, e) => sum + e.registrations, 0);
+  const checkedIn = byEvent.reduce((sum, e) => sum + e.checkedIn, 0);
+  const { current, previous } = trend;
 
-    return {
-      totalRevenue: currentRevenue,
-      revenueTrend,
-      ticketTrend,
-      revenueByEvent: byEventRows.map((row) => ({
-        title: row.title,
-        revenue: Number(row.revenue || 0),
-        ticketCount: Number(row.ticketCount || 0),
-      })),
-      dailyRevenue: dailyRows.map((row) => ({
-        date: row.day,
-        amount: Number(row.amount || 0),
-      })),
-      revenueByTier: Object.fromEntries(
-        tierRows.map((row) => [row.tierName || 'General', Number(row.amount || 0)])
-      ),
-    };
-  } catch (error) {
-    console.error('getOrganizerRevenueDashboard Error:', error);
-    return {
-      totalRevenue: 0,
-      revenueTrend: 0,
-      ticketTrend: 0,
-      revenueByEvent: [],
-      dailyRevenue: [],
-      revenueByTier: {},
-    };
-  }
+  return {
+    totalRegistrations,
+    registrationTrend: previous > 0 ? Math.round(((current - previous) / previous) * 100) : current > 0 ? 100 : 0,
+    checkInRate: totalRegistrations > 0 ? Math.round((checkedIn / totalRegistrations) * 100) : 0,
+    byEvent,
+    daily,
+  };
 }

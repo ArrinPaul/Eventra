@@ -661,7 +661,6 @@ export const aiTaskGenerationFlow = ai.defineFlow(
       endDate: z.string(),
       capacity: z.number(),
       isOnline: z.boolean(),
-      isPaid: z.boolean(),
     }),
     outputSchema: z.object({
       tasks: z.array(z.object({
@@ -690,7 +689,6 @@ export const aiTaskGenerationFlow = ai.defineFlow(
       - Dates: ${input.startDate} to ${input.endDate}
       - Capacity: ${input.capacity}
       - Online: ${input.isOnline}
-      - Paid: ${input.isPaid}
       
       Generate 4-5 main tasks with 2-4 subtasks each.
       Distribute tasks across columns: planning, developing, reviewing, finished.
@@ -766,7 +764,7 @@ function getFallbackTasks(eventType: string) {
       priority: 'medium' as const,
       estimatedDuration: '3-5 days',
       subtasks: [
-        { id: 'sub-3-1', content: 'Configure ticket tiers', completed: false },
+        { id: 'sub-3-1', content: 'Set registration capacity', completed: false },
         { id: 'sub-3-2', content: 'Test payment flow', completed: false },
       ],
     },
@@ -809,8 +807,6 @@ export const aiReportGenerationFlow = ai.defineFlow(
       category: z.string(),
       totalAttendees: z.number(),
       capacity: z.number(),
-      totalRevenue: z.number(),
-      budget: z.number(),
       feedback: z.array(z.object({
         rating: z.number(),
         comment: z.string().optional(),
@@ -820,7 +816,6 @@ export const aiReportGenerationFlow = ai.defineFlow(
     outputSchema: z.object({
       executiveSummary: z.string(),
       performanceAnalysis: z.string(),
-      financialSummary: z.string(),
       feedbackAnalysis: z.string(),
       keyAchievements: z.string(),
       recommendations: z.string(),
@@ -834,20 +829,17 @@ export const aiReportGenerationFlow = ai.defineFlow(
       - Category: ${input.category}
       - Description: ${input.eventDescription}
       - Total Attendees: ${input.totalAttendees} / ${input.capacity}
-      - Revenue: $${input.totalRevenue}
-      - Budget: $${input.budget}
       ${input.feedback ? `- Feedback: ${JSON.stringify(input.feedback)}` : ''}
       ${input.keyHighlights ? `- Key Highlights: ${input.keyHighlights.join(', ')}` : ''}
       
-      Generate 6 sections:
+      Generate 5 sections:
       1. Executive Summary - Overall overview
       2. Performance Analysis - Attendance, engagement metrics
-      3. Financial Summary - Revenue, budget, ROI
-      4. Feedback Analysis - Attendee satisfaction
-      5. Key Achievements - Major successes
-      6. Recommendations - Improvement suggestions
+      3. Feedback Analysis - Attendee satisfaction
+      4. Key Achievements - Major successes
+      5. Recommendations - Improvement suggestions
       
-      Return as JSON with all 6 sections.
+      Return as JSON with all 5 sections.
     `;
 
     const result = await safeGenerate('aiReportGenerationFlow', {
@@ -857,7 +849,6 @@ export const aiReportGenerationFlow = ai.defineFlow(
         schema: z.object({
           executiveSummary: z.string(),
           performanceAnalysis: z.string(),
-          financialSummary: z.string(),
           feedbackAnalysis: z.string(),
           keyAchievements: z.string(),
           recommendations: z.string(),
@@ -868,7 +859,6 @@ export const aiReportGenerationFlow = ai.defineFlow(
     return (result?.output as any) || {
       executiveSummary: 'Report generation is temporarily unavailable.',
       performanceAnalysis: '',
-      financialSummary: '',
       feedbackAnalysis: '',
       keyAchievements: '',
       recommendations: '',

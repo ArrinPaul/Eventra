@@ -97,13 +97,12 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
     doc.setFont('helvetica', 'normal');
     doc.text(`Generated: ${format(new Date(report.generatedAt), 'PPpp')}`, 105, y, { align: 'center' });
     y += 10;
-    doc.text(`Attendees: ${report.totalAttendees} | Revenue: $${report.totalRevenue} | Rating: ${report.averageRating?.toFixed(1) || 'N/A'}/5`, 105, y, { align: 'center' });
+    doc.text(`Attendees: ${report.totalAttendees} | Rating: ${report.averageRating?.toFixed(1) || 'N/A'}/5`, 105, y, { align: 'center' });
     y += 15;
 
     const sections = [
       { key: 'executiveSummary', title: 'Executive Summary' },
       { key: 'performanceAnalysis', title: 'Performance Analysis' },
-      { key: 'financialSummary', title: 'Financial Summary' },
       { key: 'feedbackAnalysis', title: 'Feedback Analysis' },
       { key: 'keyAchievements', title: 'Key Achievements' },
       { key: 'recommendations', title: 'Recommendations' },
@@ -135,7 +134,6 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
   const sections = [
     { key: 'executiveSummary', title: 'Executive Summary', icon: FileText },
     { key: 'performanceAnalysis', title: 'Performance Analysis', icon: BarChart3 },
-    { key: 'financialSummary', title: 'Financial Summary', icon: TrendingUp },
     { key: 'feedbackAnalysis', title: 'Feedback Analysis', icon: MessageSquare },
     { key: 'keyAchievements', title: 'Key Achievements', icon: Sparkles },
     { key: 'recommendations', title: 'Recommendations', icon: TrendingUp },
@@ -195,7 +193,6 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
               <span><strong>Event:</strong> {report.eventTitle}</span>
               <span><strong>Attendees:</strong> {report.totalAttendees}</span>
-              <span><strong>Revenue:</strong> ${report.totalRevenue}</span>
               {report.averageRating > 0 && <span><strong>Rating:</strong> {report.averageRating.toFixed(1)}/5</span>}
             </div>
           )}

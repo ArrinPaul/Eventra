@@ -32,7 +32,6 @@ import {
   GeminiLogo,
   ResendLogo,
   TwilioLogo,
-  DodoLogo,
   QrCodeLogo,
 } from '@/components/brand/integration-logos';
 import { format } from 'date-fns';
@@ -61,9 +60,9 @@ const MODULES = [
   { id: 'networking', title: 'Networking', icon: Users, description: 'Attendees find each other by shared sessions and interests, then message in real time — no separate app.' },
   { id: 'gamification', title: 'Gamification', icon: Award, description: 'XP, levels and badges tied to real actions: checking in, attending sessions, giving feedback.' },
   { id: 'schedule', title: 'Agenda', icon: Calendar, description: 'Multi-track schedules per attendee, with conflicts flagged before the event starts, not during it.' },
-  { id: 'analytics', title: 'Analytics', icon: BarChart3, description: 'Revenue, check-ins and feedback NPS in one ledger, reconciled against real ticket and payout records.' },
+  { id: 'analytics', title: 'Analytics', icon: BarChart3, description: 'Registrations, check-ins and feedback NPS in one place, taken from real ticket records.' },
   { id: 'ai', title: 'AI workspace', icon: Sparkles, description: 'Gemini drafts agendas, summarizes feedback and moderates posts — with a hand-written fallback if it fails.' },
-  { id: 'security', title: 'Security', icon: ShieldCheck, description: 'Clerk-backed roles, signed entry codes, and payouts that only the event’s own organizers can trigger.' },
+  { id: 'security', title: 'Security', icon: ShieldCheck, description: 'Clerk-backed roles, signed QR tickets, and event tools that only the event’s own team can use.' },
 ];
 
 const AI_TOOLS = [
@@ -84,7 +83,6 @@ const STATS = [
 const LOG_ROWS = [
   { id: 'TKT-7F2KQ1', action: 'Ticket issued', detail: 'Confirmed seat, tier: General', status: 'Confirmed' },
   { id: 'CHK-0391', action: 'Entry code verified', detail: 'Scanned at Hall B check-in', status: 'Verified' },
-  { id: 'PAY-1842', action: 'Payout batch released', detail: '₹124,500 to organizer account', status: 'Processing' },
   { id: 'WLT-0027', action: 'Waitlist seat promoted', detail: 'Auto-filled within 24h window', status: 'Promoted' },
   { id: 'AI-5510', action: 'Agenda draft generated', detail: 'Gemini, 3-track conference', status: 'Ready' },
   { id: 'CRT-2290', action: 'Certificates sent', detail: 'Bulk batch, 212 recipients', status: 'Sent' },
@@ -94,7 +92,6 @@ const INTEGRATIONS = [
   { name: 'Clerk', role: 'Identity & roles', Icon: ClerkLogo },
   { name: 'Supabase', role: 'Realtime & storage', Icon: SupabaseLogo },
   { name: 'Google Gemini', role: 'AI drafting & moderation', Icon: GeminiLogo },
-  { name: 'Dodo Payments', role: 'Checkout & payouts', Icon: DodoLogo },
   { name: 'Resend', role: 'Transactional email', Icon: ResendLogo },
   { name: 'Twilio', role: 'SMS alerts', Icon: TwilioLogo },
   { name: 'Google Calendar', role: 'Schedule sync', Icon: GoogleCalendarLogo },
@@ -292,7 +289,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                 variants={FADE_UP}
                 className="text-[17px] sm:text-[20px] leading-snug"
               >
-                The operations layer for live events — ticketing, check-in, networking and payouts, run from one board.
+                The operations layer for live events — ticketing, check-in, networking and certificates, run from one board.
               </motion.p>
             </Tile>
             <Tile className="flex items-start p-6" style={{ background: ACCENT, color: INK }}>

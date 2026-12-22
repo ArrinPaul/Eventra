@@ -15,8 +15,8 @@ import { useDebounce } from '@/hooks/use-debounce';
 interface EventItem {
   id: string; title: string; description: string; category: string;
   type: string; startDate: Date; endDate: Date; location: any;
-  capacity: number; registeredCount: number; price: string;
-  imageUrl: string | null; isPaid: boolean; status: string;
+  capacity: number; registeredCount: number;
+  imageUrl: string | null; status: string;
 }
 
 const PAGE_SIZE = 9;

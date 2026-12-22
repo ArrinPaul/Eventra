@@ -638,6 +638,8 @@ export const eventUpdates = pgTable('event_updates', {
 }));
 
 // --- Orders (Payment Transactions) ---
+// Payments were removed. `orders`, `payouts`, `promo_codes`, `ticket_tiers` and the price columns stay
+// only so existing rows survive until they are backed up and dropped on purpose.
 
 export const orders = pgTable('orders', {
   id: uuid('id').primaryKey().defaultRandom(),

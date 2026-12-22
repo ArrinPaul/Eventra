@@ -71,7 +71,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
   const availablePermissions = [
     { id: 'scan_tickets', label: 'Scan Tickets', desc: 'Allow user to use check-in scanner.' },
     { id: 'manage_content', label: 'Manage Content', desc: 'Edit event details and agenda.' },
-    { id: 'view_analytics', label: 'View Analytics', desc: 'Access revenue and feedback reports.' },
+    { id: 'view_analytics', label: 'View Analytics', desc: 'Access registration and feedback reports.' },
     { id: 'manage_staff', label: 'Manage Staff', desc: 'Add or remove other staff members.' },
   ];
 

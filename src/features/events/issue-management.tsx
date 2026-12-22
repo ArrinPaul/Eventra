@@ -46,7 +46,6 @@ const CATEGORIES = [
   { value: 'event-info', label: 'Event Information', icon: FileText },
   { value: 'tickets-registration', label: 'Tickets & Registration', icon: AlertTriangle },
   { value: 'event-experience', label: 'Event Experience', icon: MessageSquare },
-  { value: 'payments', label: 'Payments', icon: CreditCard },
   { value: 'other', label: 'Other', icon: HelpCircle },
 ];
 

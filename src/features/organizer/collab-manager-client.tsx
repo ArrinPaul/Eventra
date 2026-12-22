@@ -12,10 +12,9 @@ import { useRouter } from 'next/navigation';
 interface CollabManagerProps {
   eventId: string;
   eventTitle: string;
-  ticketTiers: any[];
 }
 
-export function CollabManagerClient({ eventId, eventTitle, ticketTiers }: CollabManagerProps) {
+export function CollabManagerClient({ eventId, eventTitle }: CollabManagerProps) {
   const router = useRouter();
 
   return (
@@ -79,7 +78,7 @@ export function CollabManagerClient({ eventId, eventTitle, ticketTiers }: Collab
                 </div>
              </div>
              <div className="p-8">
-                <GuestListManagerClient eventId={eventId} eventTitle={eventTitle} ticketTiers={ticketTiers} />
+                <GuestListManagerClient eventId={eventId} eventTitle={eventTitle} />
              </div>
           </div>
         </TabsContent>

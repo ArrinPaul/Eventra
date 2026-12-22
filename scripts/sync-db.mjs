@@ -38,28 +38,6 @@ try {
   await sql`DROP TABLE IF EXISTS "verificationToken" CASCADE;`;
   console.log('✓ deprecated NextAuth tables dropped successfully');
 
-  // 4. Create promo_codes table if it doesn't exist
-  await sql`
-    CREATE TABLE IF NOT EXISTS promo_codes (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      event_id uuid REFERENCES events(id) ON DELETE CASCADE,
-      code text NOT NULL,
-      discount_type text DEFAULT 'percentage' NOT NULL,
-      discount_value numeric(10, 2) NOT NULL,
-      max_uses integer,
-      used_count integer DEFAULT 0 NOT NULL,
-      min_order_amount numeric(10, 2) DEFAULT '0' NOT NULL,
-      expires_at timestamp with time zone,
-      is_active boolean DEFAULT true NOT NULL,
-      created_by text REFERENCES users(id),
-      created_at timestamp with time zone DEFAULT now() NOT NULL,
-      updated_at timestamp with time zone DEFAULT now() NOT NULL
-    );
-  `;
-  await sql`CREATE INDEX IF NOT EXISTS promo_codes_event_code_idx ON promo_codes(event_id, code);`;
-  await sql`CREATE INDEX IF NOT EXISTS promo_codes_code_idx ON promo_codes(code);`;
-  console.log('✓ promo_codes table synced successfully');
-
   // 5. Create networking_meetings table if it doesn't exist
   await sql`
     CREATE TABLE IF NOT EXISTS networking_meetings (
