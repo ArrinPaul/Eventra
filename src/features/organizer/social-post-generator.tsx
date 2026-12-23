@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Loader2, Sparkles, Copy, Check, MessageSquare, Briefcase, Camera, Share2, Send } from 'lucide-react';
-import { generateSocialMediaPosts, distributeSocialPost } from '@/app/actions/event-insights';
+import { generateSocialMediaPosts } from '@/app/actions/event-insights';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export function SocialPostGenerator({ eventId }: { eventId: string }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [sharing, setSharing] = useState<number | null>(null);
   const [posts, setPosts] = useState<any[] | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
@@ -37,26 +36,19 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
     }
   };
 
-  const handleShare = async (content: string, platform: string, index: number) => {
-    setSharing(index);
-    try {
-      const pLower = platform.toLowerCase();
-      if (pLower.includes('x') || pLower.includes('twitter')) {
-        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(content)}`, '_blank');
-      } else if (pLower.includes('linkedin')) {
-        window.open(`https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(content)}`, '_blank');
-      } else if (pLower.includes('whatsapp')) {
-        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(content)}`, '_blank');
-      }
-
-      const result = await distributeSocialPost(eventId, platform.toLowerCase(), content);
-      if (result.success) {
-        toast({ title: `Shared to ${platform}!`, description: 'Your update has been launched.' });
-      }
-    } catch (e: any) {
-      toast({ title: 'Distribution failed', description: e.message, variant: 'destructive' });
-    } finally {
-      setSharing(null);
+  /** Opens the network with the text filled in. The organizer presses post. */
+  const handleShare = async (content: string, platform: string) => {
+    const link = `${window.location.origin}/events/${eventId}`;
+    const text = encodeURIComponent(content);
+    if (platform.startsWith('X')) {
+      window.open(`https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(link)}`, '_blank', 'noopener');
+    } else if (platform === 'LinkedIn') {
+      window.open(`https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(`${content}\n\n${link}`)}`, '_blank', 'noopener');
+    } else {
+      // Instagram has no share link for the web.
+      await navigator.clipboard.writeText(`${content}\n\n${link}`);
+      toast({ title: 'Text copied', description: 'Paste it into your new Instagram post.' });
+      window.open('https://www.instagram.com/', '_blank', 'noopener');
     }
   };
 
@@ -111,11 +103,10 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
                     <Button 
                       size="sm" 
                       className="flex-1 bg-purple-600 hover:bg-purple-500 h-8 text-[10px]"
-                      onClick={() => handleShare(p.content, p.platform, i)}
-                      disabled={sharing === i}
+                      onClick={() => handleShare(p.content, p.platform)}
                     >
-                      {sharing === i ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Send className="h-3 w-3 mr-1" />}
-                      Share Now
+                      <Send className="h-3 w-3 mr-1" />
+                      {p.platform === 'Instagram' ? 'Copy and open' : 'Open and share'}
                     </Button>
                     <Button 
                       variant="outline"

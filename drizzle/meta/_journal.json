@@ -64,6 +64,13 @@
       "when": 1798046981126,
       "tag": "0008_event_day",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798047659890,
+      "tag": "0009_saved_events_and_preferences",
+      "breakpoints": true
     }
   ]
 }

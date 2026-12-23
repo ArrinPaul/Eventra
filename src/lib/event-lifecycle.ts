@@ -6,10 +6,11 @@ import { events, notifications, rateLimits, stageMessages, stagePresence, ticket
 import { constructAnnouncementEmail, constructFeedbackEmail, sendBulkEmail, type EmailPayload } from '@/core/services/email';
 import { autoPromoteFromWaitlist } from './waitlist';
 import { logger } from '@/lib/logger';
+import { wants, type Preferences } from '@/lib/preferences';
 
-const getAttendees = (eventId: string) =>
+const getAttendees = (eventId: string, preference: keyof Preferences) =>
   db
-    .select({ userId: users.id, name: users.name, email: users.email })
+    .select({ userId: users.id, name: users.name, email: users.email, wantsEmail: sql<boolean>`${wants(preference)}` })
     .from(tickets)
     .innerJoin(users, eq(tickets.userId, users.id))
     .where(and(eq(tickets.eventId, eventId), inArray(tickets.status, ['confirmed', 'checked-in'])));
@@ -18,13 +19,14 @@ type Attendee = Awaited<ReturnType<typeof getAttendees>>[number];
 
 async function tellAttendees(
   eventId: string,
+  preference: keyof Preferences,
   notification: { title: string; message: string; link: string },
   toEmail: (attendee: Attendee) => Omit<EmailPayload, 'to'>
 ) {
-  const attendees = await getAttendees(eventId);
+  const attendees = await getAttendees(eventId, preference);
   if (attendees.length === 0) return 0;
   await db.insert(notifications).values(attendees.map(({ userId }) => ({ userId, type: 'system', ...notification })));
-  return (await sendBulkEmail(attendees.map((attendee) => ({ to: attendee.email, ...toEmail(attendee) })))).sent;
+  return (await sendBulkEmail(attendees.filter((a) => a.wantsEmail).map((attendee) => ({ to: attendee.email, ...toEmail(attendee) })))).sent;
 }
 
 const steps = {
@@ -50,6 +52,7 @@ const steps = {
       const url = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002'}${link}`;
       await tellAttendees(
         id,
+        'email',
         { title: `Feedback: ${title}`, message: `We hope you enjoyed ${title}! Share your thoughts with the organizers.`, link },
         ({ name }) => constructFeedbackEmail(name || 'Attendee', title, url)
       );
@@ -67,7 +70,7 @@ const steps = {
 
     for (const { id, title } of rows) {
       const message = `${title} starts within the next 24 hours. Have your ticket ready.`;
-      await tellAttendees(id, { title: `Reminder: ${title}`, message, link: `/events/${id}` }, ({ name }) =>
+      await tellAttendees(id, 'eventReminders', { title: `Reminder: ${title}`, message, link: `/events/${id}` }, ({ name }) =>
         constructAnnouncementEmail(name || 'Attendee', title, message, 'reminder')
       );
     }

@@ -10,6 +10,7 @@ import { canViewEvent, requireAuth, validateRole, validateEventOwnership } from 
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { autoPromoteFromWaitlist, isQueued } from '@/lib/waitlist';
 import { LIVE_STATUSES } from '@/lib/event-options';
+import { sendWebhooks } from '@/lib/webhooks';
 
 import { logActivity } from '@/lib/activity-log';
 import { awardXP } from '@/lib/gamification/awards';
@@ -187,6 +188,8 @@ export async function registerForEvent(eventId: string) {
         html: emailContent.html,
       }).catch((err: unknown) => logger.error('Failed to send confirmation email', err));
     }
+
+    sendWebhooks(eventId, 'registration.created', { ticketNumber, userId: user.id, name: user.name, email: user.email });
 
     // Log Activity
     await logActivity({
@@ -460,6 +463,30 @@ export async function getRegistrationStatus(eventId: string) {
   } catch (error) {
     return null;
   }
+}
+
+/** Everyone registered for an event, for the organizer to download. */
+export async function getAttendeeExport(eventId: string) {
+  await validateEventOwnership(eventId);
+  const rows = await db
+    .select({
+      name: users.name,
+      email: users.email,
+      ticket: tickets.ticketNumber,
+      status: tickets.status,
+      registeredAt: tickets.purchaseDate,
+      checkedInAt: tickets.verifiedAt,
+    })
+    .from(tickets)
+    .innerJoin(users, eq(users.id, tickets.userId))
+    .where(eq(tickets.eventId, eventId))
+    .orderBy(tickets.purchaseDate);
+  return rows.map((row) => ({
+    ...row,
+    name: row.name ?? '',
+    registeredAt: row.registeredAt.toISOString(),
+    checkedInAt: row.checkedInAt?.toISOString() ?? '',
+  }));
 }
 
 /**

@@ -40,6 +40,7 @@ import { EventGallery } from './event-gallery';
 import { AnnouncementBanner } from './announcement-banner';
 import { generateEventSummary } from '@/app/actions/event-insights';
 import { registerForEvent, getRegistrationStatus } from '@/app/actions/registrations';
+import { isEventSaved, toggleSavedEvent } from '@/app/actions/saved-events';
 import { cloneEvent } from '@/app/actions/events';
 import { ExpoHallGrid } from '@/features/sponsors/expo-hall-grid';
 import { MultiTrackAgenda } from '@/features/agenda/multi-track-agenda';
@@ -59,6 +60,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
   const [registering, setRegistering] = useState(false);
   const [registration, setRegistration] = useState<any>(null);
   const [cloning, setCloning] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [showChatbot, setShowChatbot] = useState(false);
   const [generatingSummary, setGeneratingSummary] = useState(false);
   const [sponsors, setSponsors] = useState<any[]>([]);
@@ -66,6 +68,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
   useEffect(() => {
     async function checkStatus() {
       if (user?.id) {
+        isEventSaved(eventId).then(setSaved).catch(() => {});
         const res = await getRegistrationStatus(eventId);
         if (res) {
           setRegistration(res);
@@ -120,6 +123,18 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
       });
     } finally {
       setRegistering(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    try {
+      setSaved((await toggleSavedEvent(eventId)).saved);
+    } catch {
+      toast({ title: 'The event was not saved', variant: 'destructive' });
     }
   };
 
@@ -497,7 +512,9 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
                     }}
                     className="flex-1 rounded-xl h-12 border-border shadow-sm"
                   />
-                  <Button variant="outline" className="flex-1 rounded-xl h-12 border-border shadow-sm"><Heart className="w-4 h-4 mr-2 text-muted-foreground" /> Save</Button>
+                  <Button variant="outline" className="flex-1 rounded-xl h-12 border-border shadow-sm" onClick={handleSave} aria-pressed={saved}>
+                    <Heart className={cn("w-4 h-4 mr-2", saved ? "fill-primary text-primary" : "text-muted-foreground")} /> {saved ? 'Saved' : 'Save'}
+                  </Button>
                 </div>
               </div>
 

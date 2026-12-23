@@ -26,17 +26,13 @@ interface MyEventCardProps {
   event: EventraEvent;
   variant?: 'upcoming' | 'past' | 'wishlist';
   onRemoveWishlist?: (eventId: string) => void;
-  onRate?: (eventId: string, rating: number) => void;
 }
 
 export function MyEventCard({ 
   event, 
   variant = 'upcoming',
-  onRemoveWishlist,
-  onRate
+  onRemoveWishlist
 }: MyEventCardProps) {
-  const [rating, setRating] = useState(0);
-  const [hoverRating, setHoverRating] = useState(0);
 
   const parseDate = (dateVal: any): Date => {
     if (!dateVal) return new Date();
@@ -69,11 +65,6 @@ export function MyEventCard({
   };
 
   const liveStatus = variant === 'upcoming' ? getLiveStatus() : null;
-
-  const handleRating = (stars: number) => {
-    setRating(stars);
-    onRate?.(event.id, stars);
-  };
 
   return (
     <div className="group h-full bg-background border border-border/80 rounded-[2.5rem] overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-500 flex flex-col hover:-translate-y-1">
@@ -144,29 +135,9 @@ export function MyEventCard({
 
         <div className="mt-8 pt-6 border-t border-border/60 flex flex-col gap-4">
           {variant === 'past' && (
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Your Rating</span>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    onClick={() => handleRating(star)}
-                    onMouseEnter={() => setHoverRating(star)}
-                    onMouseLeave={() => setHoverRating(0)}
-                    className="transition-transform active:scale-90"
-                  >
-                    <Star 
-                      className={cn(
-                        "h-4 w-4",
-                        (hoverRating >= star || rating >= star)
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-muted-foreground/30"
-                      )}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
+            <Button asChild variant="link" className="h-auto justify-start p-0">
+              <Link href={`/events/${event.id}/feedback`}><Star className="mr-2 h-4 w-4" /> Rate this event</Link>
+            </Button>
           )}
 
           <div className="flex gap-3">

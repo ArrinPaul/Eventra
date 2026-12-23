@@ -15,6 +15,7 @@ import { awardXP } from '@/lib/gamification/awards';
 import { LIVE_STATUSES } from '@/lib/event-options';
 import { fillFreeSeats } from '@/lib/waitlist';
 import { runLater } from '@/lib/background';
+import { sendWebhooks } from '@/lib/webhooks';
 import { constructAnnouncementEmail, sendBulkEmail } from '@/core/services/email';
 
 export type ActionResponse<T> = {
@@ -356,6 +357,7 @@ export async function deleteEvent(id: string): Promise<{ success: boolean; cance
       return { cancelled: true, title: event.title, attendees: holders.filter((h) => h.status === 'confirmed') };
     });
 
+    if (cancelled) sendWebhooks(id, 'event.cancelled', { title });
     if (attendees.length > 0) {
       const message = `${title} was cancelled by the organizer. Your ticket is no longer valid.`;
       await db.insert(notifications).values(attendees.map(({ userId }) => ({ userId, title: 'Event cancelled', message, type: 'alert' })));

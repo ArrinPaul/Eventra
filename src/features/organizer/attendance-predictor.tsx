@@ -18,19 +18,7 @@ export function AttendancePredictor({ eventId }: { eventId: string }) {
     setLoading(true);
     try {
       const result = await getPredictiveAttendance(eventId);
-      setPrediction({
-        predictedShowRate: result.confidenceScore * 100,
-        predictedAttendance: result.predictedTotal,
-        insights: [
-          'Current registration momentum suggests a healthy turnout.',
-          'Reminder notifications 24h before start can improve attendance.',
-        ],
-        recommendations: [
-          'Send a pre-event reminder email to registered attendees.',
-          'Share parking/venue details to reduce no-shows.',
-        ],
-      });
-      toast({ title: 'Attendance prediction ready!' });
+      setPrediction({ predictedShowRate: result.showRate * 100, predictedAttendance: result.predictedTotal, insights: result.factors });
     } catch (e: any) {
       toast({ title: 'Prediction failed', description: e.message, variant: 'destructive' });
     } finally {
@@ -46,7 +34,7 @@ export function AttendancePredictor({ eventId }: { eventId: string }) {
           Predictive Attendance
         </CardTitle>
         <CardDescription className="text-muted-foreground text-xs">
-          AI-driven estimate of how many registrants will actually attend.
+          How many registered people will come, based on your finished events.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -74,26 +62,13 @@ export function AttendancePredictor({ eventId }: { eventId: string }) {
 
             <div className="space-y-3">
               <p className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                <Info className="h-3 w-3" /> AI Insights
+                <Info className="h-3 w-3" /> Based on
               </p>
               <ul className="space-y-2">
                 {prediction.insights.map((insight: string, i: number) => (
                   <li key={i} className="text-xs text-muted-foreground flex gap-2">
                     <span className="text-emerald-500 mt-0.5">•</span>
                     {insight}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="space-y-3 pt-2 border-t border-border/50">
-              <p className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                <CheckCircle2 className="h-3 w-3" /> Recommendations
-              </p>
-              <ul className="space-y-2">
-                {prediction.recommendations.map((rec: string, i: number) => (
-                  <li key={i} className="text-xs text-foreground/80 bg-card p-2 rounded-lg border border-border/50">
-                    {rec}
                   </li>
                 ))}
               </ul>

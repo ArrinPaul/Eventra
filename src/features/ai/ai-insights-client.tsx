@@ -157,7 +157,7 @@ export function AIInsightsClient({ eventId }: AIInsightsClientProps) {
             <div className="space-y-2">
               <Badge className="bg-cyan-500 hover:bg-cyan-400">AI Predictive Engine</Badge>
               <h2 className="text-3xl font-black">Attendance Forecasting</h2>
-              <p className="text-cyan-100/70 max-w-md">Our neural network analyzes your current registration trends and historical data to predict final turnout.</p>
+              <p className="text-cyan-100/70 max-w-md">See how many registered people are likely to come, based on your finished events.</p>
             </div>
 
             <div className="flex items-center gap-6 bg-background/20 p-6 rounded-2xl border border-border/50 backdrop-blur-md">
@@ -165,7 +165,7 @@ export function AIInsightsClient({ eventId }: AIInsightsClientProps) {
                 <div className="text-center">
                    <p className="text-[10px] uppercase font-bold text-primary tracking-widest mb-1">Predicted Total</p>
                    <p className="text-5xl font-black">{prediction.predictedTotal}</p>
-                   <p className="text-xs text-emerald-400 mt-1 font-bold">Confidence: {prediction.confidenceScore}%</p>
+                   <p className="text-xs text-emerald-400 mt-1 font-bold">{Math.round(prediction.showRate * 100)}% of registered people</p>
                 </div>
               ) : (
                 <Button 
