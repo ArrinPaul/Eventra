@@ -1,11 +1,11 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { events, notifications, tickets, users, waitlist } from '@/lib/db/schema';
+import { events, tickets, users, waitlist } from '@/lib/db/schema';
 import { eq, desc, and, or, ilike, inArray, sql, getTableColumns } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { generateEmbedding } from '@/lib/ai';
 import { RRule } from 'rrule';
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import { fillFreeSeats } from '@/lib/waitlist';
 import { runLater } from '@/lib/background';
 import { sendWebhooks } from '@/lib/webhooks';
 import { constructAnnouncementEmail, sendBulkEmail } from '@/core/services/email';
+import { notify } from '@/lib/notify';
 
 export type ActionResponse<T> = {
   success: boolean;
@@ -360,7 +361,7 @@ export async function deleteEvent(id: string): Promise<{ success: boolean; cance
     if (cancelled) sendWebhooks(id, 'event.cancelled', { title });
     if (attendees.length > 0) {
       const message = `${title} was cancelled by the organizer. Your ticket is no longer valid.`;
-      await db.insert(notifications).values(attendees.map(({ userId }) => ({ userId, title: 'Event cancelled', message, type: 'alert' })));
+      await notify(attendees.map(({ userId }) => ({ userId, title: 'Event cancelled', message, type: 'alert' })));
       await sendBulkEmail(attendees.map(({ name, email }) => ({ to: email, ...constructAnnouncementEmail(name || 'Attendee', title, message, 'urgent') })));
     }
 

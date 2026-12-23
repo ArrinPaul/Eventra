@@ -1,13 +1,14 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { tickets, events, users, notifications, certificateTemplates } from '@/lib/db/schema';
+import { tickets, events, users, certificateTemplates } from '@/lib/db/schema';
 import { eq, and, count, desc, isNull, sql } from 'drizzle-orm';
 import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { certificatePersonalizedMessageFlow } from '@/lib/ai';
 import { revalidatePath } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { sendEmail, constructCertificateEmail } from '@/core/services/email';
+import { notify } from '@/lib/notify';
 
 /**
  * Create or update a certificate template
@@ -184,7 +185,7 @@ async function writeCertificate(ticketId: string, user: { id: string; name: stri
   const message = personalizedMessage || `Thank you for taking part in ${eventTitle}.`;
 
   await db.update(tickets).set({ personalizedMessage: message, updatedAt: new Date() }).where(eq(tickets.id, ticketId));
-  await db.insert(notifications).values({
+  await notify({
     userId: user.id,
     title: 'Your Certificate is Ready!',
     message: `Congratulations! Your certificate for ${eventTitle} is now available for download.`,
@@ -232,7 +233,7 @@ export async function sendCertificateEmail(ticketId: string) {
     }
 
     // Create notification
-    await db.insert(notifications).values({
+    await notify({
       userId: user.id,
       title: 'Certificate Email Sent',
       message: `Your certificate for ${event.title} has been sent to your email.`,

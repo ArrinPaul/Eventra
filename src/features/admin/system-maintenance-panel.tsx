@@ -20,7 +20,8 @@ import {
   Settings
 } from 'lucide-react';
 import { getSystemHealth, type SystemHealth } from '@/app/actions/health';
-import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@/app/actions/admin';
+import { getSystemSettings, updateSystemSettings } from '@/app/actions/admin';
+import type { SystemSettings } from '@/lib/settings';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/core/utils/utils';
 
@@ -61,8 +62,9 @@ export function SystemMaintenancePanel() {
         maintenanceMode: val,
         lastMaintenanceAt: val ? null : new Date().toISOString()
       });
-      if (result.success) {
-        setSettings(result.settings as SystemSettings);
+      if (!result.success) throw new Error(result.error);
+      {
+        setSettings(result.settings);
         toast({ 
           title: val ? "Maintenance Mode Active" : "Maintenance Mode Disabled",
           variant: val ? "destructive" : "default"

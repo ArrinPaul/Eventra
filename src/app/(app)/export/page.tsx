@@ -1,7 +1,7 @@
 import ExportFunctionality from '@/features/export/export-functionality';
 import { getEvents } from '@/app/actions/events';
 import { getUserRegistrations } from '@/app/actions/registrations';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
 export default async function ExportPage() {

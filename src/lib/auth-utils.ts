@@ -1,5 +1,6 @@
 import { UserRole } from '@/types';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { events, eventStaff, tickets, users } from '@/lib/db/schema';
 import { eq, and, ne } from 'drizzle-orm';

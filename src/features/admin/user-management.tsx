@@ -68,7 +68,7 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/core/utils/utils';
-import { listAdminUsers, updateAdminUserRole } from '@/app/actions/admin';
+import { listAdminUsers, setUserBan, updateAdminUserRole } from '@/app/actions/admin';
 
 interface UserFilters {
   search: string;
@@ -96,14 +96,10 @@ export default function UserManagement() {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [totalCount, setTotalCount] = useState(0);
+  const [bannedCount, setBannedCount] = useState(0);
   const [usersRaw, setUsersRaw] = useState<any[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isMoreLoading, setIsMoreLoading] = useState(false);
-
-  const updateStatusMutation = async (data: { userId: string; status: string }) => {
-    // Basic status update would go here, currently uses placeholder response
-    return { success: true };
-  };
 
   useEffect(() => {
     let mounted = true;
@@ -119,6 +115,7 @@ export default function UserManagement() {
       if (!mounted) return;
       setUsersRaw(result.users);
       setTotalCount(result.totalCount);
+      setBannedCount(result.bannedCount);
       setPage(1);
       setIsInitialLoading(false);
     }
@@ -142,6 +139,7 @@ export default function UserManagement() {
       });
       setUsersRaw(prev => [...prev, ...result.users]);
       setTotalCount(result.totalCount);
+      setBannedCount(result.bannedCount);
       setPage(nextPage);
     } catch (error) {
       console.error(error);
@@ -173,9 +171,9 @@ export default function UserManagement() {
 
   const stats = useMemo(() => ({
     total: totalCount,
-    active: totalCount, // Simplified
-    banned: 0, // Simplified
-  }), [totalCount]);
+    active: totalCount - bannedCount,
+    banned: bannedCount,
+  }), [totalCount, bannedCount]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -201,18 +199,21 @@ export default function UserManagement() {
     }
   };
 
-  const handleChangeStatus = async (userId: string, newStatus: string) => {
+  const handleBan = async (userId: string, reason: string | null) => {
     try {
-      await updateStatusMutation({ userId: userId as any, status: newStatus });
-      toast({ title: 'Status updates are not supported by current schema', variant: 'destructive' });
+      const result = await setUserBan(userId, reason);
+      if (!result.success) throw new Error(result.error);
+      setUsersRaw((prev) => prev.map((u) => (u.id === userId ? { ...u, status: reason === null ? 'active' : 'banned' } : u)));
+      setBannedCount((n) => n + (reason === null ? -1 : 1));
+      toast({ title: reason === null ? 'User can sign in again' : 'User banned' });
     } catch (e) {
-      toast({ title: 'Update Failed', variant: 'destructive' });
+      toast({ title: 'Update Failed', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
     }
   };
 
   const handleBanUser = async () => {
     if (!selectedUser || !banReason) return;
-    await handleChangeStatus(selectedUser.id, 'banned');
+    await handleBan(selectedUser.id, banReason);
     setShowBanDialog(false);
     setBanReason('');
     setSelectedUser(null);
@@ -274,8 +275,11 @@ export default function UserManagement() {
                                 {(user.role === 'organizer' || user.role === 'admin') && (
                                   <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'attendee')}>Remove {user.role} role</DropdownMenuItem>
                                 )}
-                                <DropdownMenuItem onClick={() => handleChangeStatus(user.id, 'suspended')}>Suspend</DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => { setSelectedUser(user); setShowBanDialog(true); }} className="text-red-600">Ban User</DropdownMenuItem>
+                                {user.status === 'banned' ? (
+                                  <DropdownMenuItem onClick={() => handleBan(user.id, null)}>Lift ban</DropdownMenuItem>
+                                ) : (
+                                  <DropdownMenuItem onClick={() => { setSelectedUser(user); setShowBanDialog(true); }} className="text-red-600">Ban User</DropdownMenuItem>
+                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TableCell>

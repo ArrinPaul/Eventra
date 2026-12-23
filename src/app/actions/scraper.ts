@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { events } from '@/lib/db/schema';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { validateRole } from '@/lib/auth-utils';
 import { generateEmbedding } from '@/lib/ai';
 import { revalidatePath } from 'next/cache';

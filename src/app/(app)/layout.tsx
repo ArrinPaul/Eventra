@@ -1,41 +1,25 @@
-'use client';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/use-auth';
-import { Sidebar } from '@/components/layout/sidebar';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
+import { redirect } from 'next/navigation';
+import { SignOutButton } from '@clerk/nextjs';
+import { AppShell } from '@/components/layout/app-shell';
+import { Button } from '@/components/ui/button';
+import { getViewer } from '@/lib/auth';
+import { getSettings } from '@/lib/settings';
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, isAuthenticated } = useAuth();
-  const router = useRouter();
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer();
+  const { supportEmail, maintenanceMode, lastMaintenanceAt: _last, ...features } = await getSettings();
 
-  useEffect(() => {
-    if (!loading && isAuthenticated && user && !user.onboardingCompleted) {
-      router.push('/onboarding');
-    }
-  }, [user, loading, isAuthenticated, router]);
-
-  if (loading) {
+  if (viewer.blocked === 'banned') {
     return (
-      <div className="flex items-center justify-center h-screen bg-notion-canvas-soft">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 rounded-full border-2 border-notion-hairline border-t-notion-primary animate-spin" />
-          <p className="text-body-sm text-notion-ink-muted uppercase font-black tracking-widest text-[10px]">Syncing Workspace...</p>
-        </div>
-      </div>
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
+        <h1 className="text-3xl font-bold tracking-tight">Your account is blocked</h1>
+        {viewer.banReason && <p>Reason: {viewer.banReason}</p>}
+        {supportEmail && <p className="text-muted-foreground">If this is a mistake, write to {supportEmail}.</p>}
+        <SignOutButton><Button variant="outline" className="w-fit">Sign out</Button></SignOutButton>
+      </main>
     );
   }
+  if (viewer.blocked === 'maintenance' || (maintenanceMode && !viewer.userId)) redirect('/maintenance');
 
-  return (
-    <div className="min-h-screen bg-background flex overflow-x-hidden w-full">
-      <ErrorBoundary>
-        <Sidebar />
-      </ErrorBoundary>
-      <main className="flex-1 md:ml-[260px] transition-[margin] duration-300 min-w-0 pt-14 md:pt-0">
-        <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 md:p-10">
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </div>
-      </main>
-    </div>
-  );
+  return <AppShell features={features}>{children}</AppShell>;
 }

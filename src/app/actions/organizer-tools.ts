@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'crypto';
 import { db } from '@/lib/db';
-import { activityFeed, notifications, tickets, events, users } from '@/lib/db/schema';
+import { activityFeed, tickets, events, users } from '@/lib/db/schema';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { wants } from '@/lib/preferences';
@@ -10,6 +10,7 @@ import { WEBHOOK_EVENTS } from '@/lib/webhooks';
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
+import { notify } from '@/lib/notify';
 
 export type AnnouncementType = 'info' | 'warning' | 'urgent';
 
@@ -99,7 +100,7 @@ export async function createAnnouncement(input: {
           type: input.type === 'urgent' ? 'alert' : 'info',
           link: `/events/${input.eventId}`
         }));
-        await tx.insert(notifications).values(notifs);
+        await notify(notifs, tx);
       }
 
       return { row, attendees };

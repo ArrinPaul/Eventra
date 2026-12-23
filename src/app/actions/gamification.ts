@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { users, badges, userBadges, tickets, posts } from '@/lib/db/schema';
 import { eq, and, desc, count } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 
 /**
  * Get gamification stats for a specific user

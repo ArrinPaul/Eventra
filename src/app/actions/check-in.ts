@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { tickets, events, eventStaff, notifications, users } from '@/lib/db/schema';
+import { tickets, events, eventStaff, users } from '@/lib/db/schema';
 import { eq, and, arrayContains, desc, inArray, sql, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth, validateStaffPermission } from '@/lib/auth-utils';
@@ -12,6 +12,7 @@ import { parseQrPayload } from '@/core/utils/crypto';
 import { logger } from '@/lib/logger';
 import { formatDistanceToNow } from 'date-fns';
 import { sendWebhooks } from '@/lib/webhooks';
+import { notify } from '@/lib/notify';
 
 /**
  * Events this person may scan tickets for: their own, ones they co-organize, and
@@ -124,7 +125,7 @@ export async function checkInTicket(payload: string, eventId: string, options: {
         content: `Checked into ${event.title}`,
         metadata: { ticketNumber: ticket.ticketNumber },
       }),
-      db.insert(notifications).values({
+      notify({
         userId: ticket.userId,
         title: 'How was the event?',
         message: `We hope you're enjoying ${event.title}! Don't forget to share your feedback.`,

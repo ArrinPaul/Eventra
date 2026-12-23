@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { follows, users } from '@/lib/db/schema';
 import { and, eq, ne, or, sql } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { createChatRoom, sendMessage } from './chat';
 import { wants } from '@/lib/preferences';
 

@@ -13,6 +13,7 @@ import { db } from '@/lib/db';
 import { users, notifications, badges, userBadges, tickets, posts } from '@/lib/db/schema';
 import { eq, and, sql, desc, count } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { isEnabled } from '@/lib/settings';
 import { logActivity } from '@/lib/activity-log';
 
 /**
@@ -125,6 +126,7 @@ export async function checkAndAwardBadges(userId: string) {
  */
 export async function awardXP(userId: string, amount: number, reason: string) {
   try {
+    if (!(await isEnabled('gamificationEnabled'))) return null;
     // Counted in the database, so two awards at the same moment both count.
     const xp = sql`${users.xp} + ${amount}::int`;
     const [user] = await db

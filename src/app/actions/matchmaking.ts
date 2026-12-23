@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { ne, eq, and } from 'drizzle-orm';
 import { matchmakingFlow, generateEmbedding } from '@/lib/ai';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { sql } from 'drizzle-orm';
 
 /**

@@ -2,10 +2,11 @@
 
 import { db } from '@/lib/db';
 import { chatRooms, chatMessages, users, chatParticipants } from '@/lib/db/schema';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { eq, and, desc, ne, sql, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { FEATURE_OFF, isEnabled } from '@/lib/settings';
 import { alias } from 'drizzle-orm/pg-core';
 import { aiChatbotFlow } from '@/lib/ai';
 
@@ -105,6 +106,7 @@ export async function sendMessage(rawInput: any) {
   const { userId } = await auth();
   if (!userId) throw new Error('Authentication required');
 
+  if (!(await isEnabled('chatEnabled'))) return { success: false, error: FEATURE_OFF };
   const validated = sendMessageSchema.safeParse(rawInput);
   if (!validated.success) return { success: false, error: 'Invalid message' };
 
@@ -189,6 +191,7 @@ export async function createChatRoom(rawInput: any) {
   const validated = createRoomSchema.safeParse(rawInput);
   if (!validated.success) throw new Error('Invalid room data');
 
+  if (!(await isEnabled('chatEnabled'))) throw new Error(FEATURE_OFF);
   const { name, type, eventId, participantIds } = validated.data;
 
   if (type === 'direct') {

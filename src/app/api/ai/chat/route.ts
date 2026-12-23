@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { aiChatSessions, aiChatMessages } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {

@@ -6,6 +6,7 @@ import { and, desc, eq, ilike, or, inArray, sql } from 'drizzle-orm';
 import { validateRole } from '@/lib/auth-utils';
 import { syncUserToClerk } from '@/lib/clerk-sync';
 import { LIVE_STATUSES } from '@/lib/event-options';
+import { getSettings, settingsSchema, type SystemSettings } from '@/lib/settings';
 import { z } from 'zod';
 
 export type ActionResponse<T> = {
@@ -19,6 +20,7 @@ export type AdminUserRow = {
   name: string | null;
   email: string;
   role: string;
+  status: string;
   points: number;
   level: number;
   image?: string | null;
@@ -30,7 +32,7 @@ export async function listAdminUsers(filters?: {
   role?: string;
   page?: number;
   pageSize?: number;
-}): Promise<{ users: AdminUserRow[]; totalCount: number }> {
+}): Promise<{ users: AdminUserRow[]; totalCount: number; bannedCount: number }> {
   await validateRole(['admin']);
 
   const page = filters?.page ?? 1;
@@ -49,7 +51,7 @@ export async function listAdminUsers(filters?: {
     const whereClause = conditions.length ? and(...conditions) : undefined;
 
     const [countResult] = await db
-      .select({ count: sql<number>`count(*)::int` })
+      .select({ count: sql<number>`count(*)::int`, banned: sql<number>`(count(*) filter (where ${users.status} = 'banned'))::int` })
       .from(users)
       .where(whereClause);
 
@@ -59,6 +61,7 @@ export async function listAdminUsers(filters?: {
         name: users.name,
         email: users.email,
         role: users.role,
+        status: users.status,
         points: users.points,
         level: users.level,
         image: users.image,
@@ -70,10 +73,10 @@ export async function listAdminUsers(filters?: {
       .limit(pageSize)
       .offset(offset);
 
-    return { users: rows, totalCount: countResult.count };
+    return { users: rows, totalCount: countResult.count, bannedCount: countResult.banned };
   } catch (error) {
     console.error('listAdminUsers Error:', error);
-    return { users: [], totalCount: 0 };
+    return { users: [], totalCount: 0, bannedCount: 0 };
   }
 }
 
@@ -87,6 +90,7 @@ export async function getUsersByEmails(emails: string[]): Promise<AdminUserRow[]
         name: users.name,
         email: users.email,
         role: users.role,
+        status: users.status,
         points: users.points,
         level: users.level,
         image: users.image,
@@ -110,6 +114,7 @@ export async function getUsersByIds(ids: string[]): Promise<AdminUserRow[]> {
         name: users.name,
         email: users.email,
         role: users.role,
+        status: users.status,
         points: users.points,
         level: users.level,
         image: users.image,
@@ -132,6 +137,7 @@ export async function getUserByEmail(email: string): Promise<AdminUserRow | null
         name: users.name,
         email: users.email,
         role: users.role,
+        status: users.status,
         points: users.points,
         level: users.level,
         image: users.image,
@@ -239,66 +245,48 @@ export async function moderateEventStatus(eventId: string, action: 'approve' | '
   }
 }
 
-export type SystemSettings = {
-  siteName: string;
-  supportEmail: string;
-  chatEnabled: boolean;
-  feedEnabled: boolean;
-  gamificationEnabled: boolean;
-  aiRecommendations: boolean;
-  maintenanceMode: boolean;
-  lastMaintenanceAt: string | null;
-};
-
-const defaultSettings: SystemSettings = {
-  siteName: 'Eventra',
-  supportEmail: 'support@eventra.app',
-  chatEnabled: true,
-  feedEnabled: true,
-  gamificationEnabled: true,
-  aiRecommendations: true,
-  maintenanceMode: false,
-  lastMaintenanceAt: null,
-};
-
 export async function getSystemSettings(): Promise<SystemSettings> {
   await validateRole(['admin']);
-
-  try {
-    const latest = await db.query.activityFeed.findFirst({
-      where: and(eq(activityFeed.type, 'admin_setting'), eq(activityFeed.targetId, 'global')),
-      orderBy: (table, { desc }) => [desc(table.createdAt)],
-    });
-
-    const raw = (latest?.metadata ?? {}) as Partial<SystemSettings>;
-    return {
-      ...defaultSettings,
-      ...raw,
-    };
-  } catch (error) {
-    console.error('getSystemSettings Error:', error);
-    return defaultSettings;
-  }
+  return getSettings();
 }
 
-export async function updateSystemSettings(partial: Partial<SystemSettings>) {
+export async function updateSystemSettings(changes: Partial<SystemSettings>): Promise<{ success: boolean; settings: SystemSettings; error?: string }> {
   const user = await validateRole(['admin']);
+  const current = await getSettings();
+  const parsed = settingsSchema.safeParse({ ...current, ...changes });
+  if (!parsed.success) return { success: false, settings: current, error: parsed.error.issues[0].message };
 
-  try {
-    const merged = { ...(await getSystemSettings()), ...partial };
+  await db.insert(activityFeed).values({
+    userId: user.id,
+    actorId: user.id,
+    type: 'admin_setting',
+    targetId: 'global',
+    content: 'Updated admin settings',
+    metadata: parsed.data,
+  });
+  return { success: true, settings: parsed.data };
+}
 
-    await db.insert(activityFeed).values({
-      userId: user.id as string,
-      actorId: user.id as string,
-      type: 'admin_setting',
-      targetId: 'global',
-      content: 'Updated admin settings',
-      metadata: merged,
-    });
+/** Blocks someone from using the app and unpublishes their events, or lets them back in when `reason` is null. */
+export async function setUserBan(userId: string, reason: string | null): Promise<{ success: boolean; error?: string }> {
+  const admin = await validateRole(['admin']);
+  if (userId === admin.id) return { success: false, error: 'You cannot ban yourself' };
 
-    return { success: true, settings: merged };
-  } catch (error) {
-    console.error('updateSystemSettings Error:', error);
-    return { success: false, settings: await getSystemSettings() };
-  }
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId));
+    if (!user) return { success: false, error: 'User not found' };
+    if (reason !== null && user.role === 'admin') return { success: false, error: 'Remove the admin role first' };
+
+    await tx
+      .update(users)
+      .set({ status: reason === null ? 'active' : 'banned', banReason: reason?.trim().slice(0, 500) ?? null, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+    if (reason !== null) {
+      await tx
+        .update(events)
+        .set({ status: 'draft', updatedAt: new Date() })
+        .where(and(eq(events.organizerId, userId), inArray(events.status, LIVE_STATUSES)));
+    }
+    return { success: true };
+  });
 }

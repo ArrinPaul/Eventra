@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { reports, events } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';

@@ -32,7 +32,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     database: { status: 'down', latency: 0 },
     ai: { status: 'unconfigured', model: 'gemini-1.5-flash' },
     email: { status: 'unconfigured', provider: 'Resend' },
-    storage: { status: 'operational' }, // Local/DB storage is always up if DB is up
+    storage: { status: process.env.BLOB_READ_WRITE_TOKEN ? 'operational' : 'unconfigured' },
   };
 
   // 1. Check Database

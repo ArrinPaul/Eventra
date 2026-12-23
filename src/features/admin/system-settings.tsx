@@ -42,8 +42,7 @@ export default function SystemSettings() {
 
   const settings = useMemo(() => {
     const base: Record<string, string> = {
-      siteName: 'Eventra',
-      supportEmail: 'support@eventra.app',
+      supportEmail: '',
       chatEnabled: 'true',
       feedEnabled: 'true',
       gamificationEnabled: 'true',
@@ -66,13 +65,12 @@ export default function SystemSettings() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await Promise.all(
-        Object.entries(localChanges).map(([key, value]) => 
-          updateSystemSettings({ [key]: value === 'true' ? true : value === 'false' ? false : value } as any)
-        )
+      const changes = Object.fromEntries(
+        Object.entries(localChanges).map(([key, value]) => [key, value === 'true' ? true : value === 'false' ? false : value])
       );
-      const settings = await getSystemSettings();
-      setSettingsRaw(Object.entries(settings).map(([key, value]) => ({ key, value: String(value) })));
+      const result = await updateSystemSettings(changes);
+      if (!result.success) throw new Error(result.error);
+      setSettingsRaw(Object.entries(result.settings).map(([key, value]) => ({ key, value: String(value) })));
       setLocalChanges({});
       toast({ title: t('settingsSaved') });
     } catch (e) {
@@ -107,10 +105,6 @@ export default function SystemSettings() {
           <Card className="bg-card border-border text-foreground">
             <CardHeader><CardTitle>{t('general')}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>{t('siteName')}</Label>
-                <Input value={settings.siteName} onChange={e => handleUpdate('siteName', e.target.value)} className="bg-card border-border" />
-              </div>
               <div className="space-y-2">
                 <Label>{t('supportEmail')}</Label>
                 <Input value={settings.supportEmail} onChange={e => handleUpdate('supportEmail', e.target.value)} className="bg-card border-border" />
