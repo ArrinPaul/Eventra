@@ -71,24 +71,24 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
   return (
     <div className="space-y-8 text-foreground">
       <div>
-        <h1 className="text-3xl font-black">Feedback Analytics</h1>
-        <p className="text-muted-foreground">Insights and attendee satisfaction for <span className="text-foreground font-bold">{eventTitle}</span></p>
+        <h1 className="text-h1 font-semibold">Feedback</h1>
+        <p className="text-muted-foreground">What people said about <span className="text-foreground font-semibold">{eventTitle}</span></p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card className="bg-card border-border text-foreground">
           <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Average Rating</p>
-              <Star className="h-4 w-4 text-amber-400 fill-current" />
+              <p className="text-xs font-semibold text-muted-foreground">Average rating</p>
+              <Star className="h-4 w-4 text-data-warning fill-current" />
             </div>
             <div className="flex items-baseline gap-2">
-              <p className="text-4xl font-black">{averageRating}</p>
+              <p className="text-h1 font-semibold">{averageRating}</p>
               <p className="text-muted-foreground text-sm">/ 5.0</p>
             </div>
             <div className="mt-4 flex gap-1">
               {[1, 2, 3, 4, 5].map(i => (
-                <Star key={i} className={cn("h-3 w-3", i <= Math.round(Number(averageRating)) ? "text-amber-400 fill-current" : "text-gray-700")} />
+                <Star key={i} className={cn("h-3 w-3", i <= Math.round(Number(averageRating)) ? "text-data-warning fill-current" : "text-muted-foreground")} />
               ))}
             </div>
           </CardContent>
@@ -97,18 +97,18 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
         <Card className="bg-card border-border text-foreground">
           <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Net Promoter Score</p>
+              <p className="text-xs font-semibold text-muted-foreground">Recommendation score</p>
               <Activity className="h-4 w-4 text-primary" />
             </div>
-            <p className="text-4xl font-black">{nps}</p>
+            <p className="text-h1 font-semibold">{nps}</p>
             <div className="mt-4">
                <Badge className={cn(
-                 "text-[10px]",
-                 nps > 50 ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" : 
-                 nps > 0 ? "bg-amber-500/10 text-amber-500 border-amber-500/20" : 
-                 "bg-destructive/10 text-destructive border-red-500/20"
+                 "text-xs",
+                 nps > 50 ? "bg-data-positive-soft text-data-positive border-data-positive/30" : 
+                 nps > 0 ? "bg-data-warning-soft text-data-warning border-data-warning/30" : 
+                 "bg-destructive/10 text-destructive border-data-negative/30"
                )}>
-                 {nps > 50 ? "Excellent" : nps > 0 ? "Good" : "Needs Improvement"}
+                 {nps > 50 ? "Excellent" : nps > 0 ? "Good" : 'Needs improvement'}
                </Badge>
             </div>
           </CardContent>
@@ -117,12 +117,12 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
         <Card className="bg-card border-border text-foreground">
           <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Total Responses</p>
-              <Users className="h-4 w-4 text-purple-400" />
+              <p className="text-xs font-semibold text-muted-foreground">Total responses</p>
+              <Users className="h-4 w-4 text-muted-foreground" />
             </div>
-            <p className="text-4xl font-black">{total}</p>
+            <p className="text-h1 font-semibold">{total}</p>
             <p className="text-xs text-muted-foreground mt-4 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-emerald-500" /> 12% increase from last event
+              <TrendingUp className="h-3 w-3 text-data-positive" /> 12% increase from last event
             </p>
           </CardContent>
         </Card>
@@ -130,21 +130,21 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
         <Card className="bg-card border-border text-foreground">
           <CardContent className="p-6">
              <div className="flex justify-between items-start mb-4">
-                <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Sentiment</p>
-                <Smile className="h-4 w-4 text-emerald-400" />
+                <p className="text-xs font-semibold text-muted-foreground">Sentiment</p>
+                <Smile className="h-4 w-4 text-data-positive" />
              </div>
              <div className="flex items-center gap-4">
                 <div className="flex flex-col items-center">
-                   <Smile className="h-6 w-6 text-emerald-500 mb-1" />
-                   <span className="text-[10px] text-muted-foreground">65%</span>
+                   <Smile className="h-6 w-6 text-data-positive mb-1" />
+                   <span className="text-xs text-muted-foreground">65%</span>
                 </div>
                 <div className="flex flex-col items-center">
-                   <Meh className="h-6 w-6 text-amber-500 mb-1" />
-                   <span className="text-[10px] text-muted-foreground">25%</span>
+                   <Meh className="h-6 w-6 text-data-warning mb-1" />
+                   <span className="text-xs text-muted-foreground">25%</span>
                 </div>
                 <div className="flex flex-col items-center">
                    <Frown className="h-6 w-6 text-destructive mb-1" />
-                   <span className="text-[10px] text-muted-foreground">10%</span>
+                   <span className="text-xs text-muted-foreground">10%</span>
                 </div>
              </div>
           </CardContent>
@@ -155,8 +155,8 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
         {/* Rating Distribution Chart */}
         <Card className="bg-card border-border text-foreground">
           <CardHeader>
-            <CardTitle>Rating Distribution</CardTitle>
-            <CardDescription>Frequency of each star rating.</CardDescription>
+            <CardTitle>Rating distribution</CardTitle>
+            <CardDescription>How many people gave each rating.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[300px] w-full">
@@ -190,8 +190,8 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
         {/* Satisfaction Trend Chart */}
         <Card className="bg-card border-border text-foreground">
           <CardHeader>
-            <CardTitle>Satisfaction Trend</CardTitle>
-            <CardDescription>Rating flow over time.</CardDescription>
+            <CardTitle>Rating over time</CardTitle>
+            <CardDescription>Average per day.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[300px] w-full">
@@ -226,8 +226,8 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
       <Card className="bg-card border-border text-foreground">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Recent Feedback</CardTitle>
-            <CardDescription>Individual attendee comments and ratings.</CardDescription>
+            <CardTitle>Recent feedback</CardTitle>
+            <CardDescription></CardDescription>
           </div>
           <Badge variant="outline" className="border-border text-muted-foreground">
             {feedbackList.length} total
@@ -240,20 +240,20 @@ export function FeedbackAnalyticsDashboard({ data, eventTitle }: FeedbackAnalyti
                    <div className="flex justify-between items-start">
                       <div className="flex gap-1">
                          {[1, 2, 3, 4, 5].map(star => (
-                           <Star key={star} className={cn("h-3 w-3", star <= feedback.rating ? "text-amber-400 fill-current" : "text-gray-700")} />
+                           <Star key={star} className={cn("h-3 w-3", star <= feedback.rating ? "text-data-warning fill-current" : "text-muted-foreground")} />
                          ))}
                       </div>
-                      <span className="text-[10px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {new Date(feedback.createdAt).toLocaleString()}
                       </span>
                    </div>
                    {feedback.comment && (
-                     <p className="text-sm text-foreground/80 italic">"{feedback.comment}"</p>
+                     <p className="text-sm text-foreground/80">"{feedback.comment}"</p>
                    )}
                    {feedback.responses && Object.keys(feedback.responses).length > 0 && (
                      <div className="pt-2 border-t border-border/50 grid grid-cols-1 md:grid-cols-2 gap-2">
                         {Object.entries(feedback.responses).map(([qId, val]: [string, any]) => (
-                          <div key={qId} className="text-[10px]">
+                          <div key={qId} className="text-xs">
                              <span className="text-muted-foreground">Q-{qId}:</span> <span className="text-primary">{val}</span>
                           </div>
                         ))}

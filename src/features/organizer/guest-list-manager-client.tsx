@@ -49,7 +49,7 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
       skipEmptyLines: true,
       complete: (results) => {
         setPreviewData(results.data.slice(0, 10)); // Show first 10 for preview
-        toast({ title: "File Parsed", description: `Found ${results.data.length} records.` });
+        toast({ title: 'File read', description: `Found ${results.data.length} records.` });
       }
     });
   };
@@ -74,11 +74,11 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
           const res = await importAttendees(eventId, guestList);
           setImportResults(res);
           toast({ 
-            title: "Import Complete", 
+            title: 'Import complete', 
             description: `Successfully imported ${res.success} guests.` 
           });
         } catch (error: any) {
-          toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+          toast({ title: 'Import failed', description: error.message, variant: "destructive" });
         } finally {
           setIsInviting(false);
         }
@@ -109,17 +109,17 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
         {/* Upload Card */}
         <Card className="bg-card border-border text-foreground">
           <CardHeader>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
-              <FileUp size={20} className="text-emerald-400" />
-              Bulk Guest Import
+            <CardTitle className="text-xl font-semibold flex items-center gap-2">
+              <FileUp size={20} className="text-data-positive" />
+              Import guests
             </CardTitle>
-            <CardDescription>Upload a CSV file to bulk-register attendees for {eventTitle}.</CardDescription>
+            <CardDescription>Register many people at once for {eventTitle}.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
              <div className="p-6 border-2 border-dashed border-border rounded-xl bg-card text-center space-y-4">
                 <Users className="mx-auto h-12 w-12 text-muted-foreground" />
                 <div className="space-y-2">
-                   <p className="text-sm font-bold">Select CSV File</p>
+                   <p className="text-sm font-semibold">Select CSV file</p>
                    <p className="text-xs text-muted-foreground">Columns required: email, name (optional)</p>
                 </div>
                 <Input 
@@ -136,12 +136,12 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
                    <Download className="w-4 h-4 mr-2" /> Template
                 </Button>
                 <Button 
-                  className="flex-[2] bg-emerald-600 hover:bg-emerald-500 text-foreground" 
+                  className="flex-[2] bg-data-positive hover:bg-data-positive text-foreground" 
                   onClick={handleImport}
                   disabled={isImporting || previewData.length === 0}
                 >
                   {isImporting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                  Import Guests
+                  Import guests
                 </Button>
              </div>
           </CardContent>
@@ -150,36 +150,36 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
         {/* Preview / Results Card */}
         <Card className="bg-card border-border text-foreground overflow-hidden">
           <CardHeader className="border-b border-border/50">
-             <CardTitle className="text-sm font-bold flex items-center gap-2">
+             <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 {importResults ? <Info size={16} className="text-primary" /> : <TableIcon size={16} className="text-muted-foreground" />}
-                {importResults ? "Import Summary" : "CSV Preview (First 10)"}
+                {importResults ? 'Import summary' : 'First 10 rows'}
              </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
              {importResults ? (
                <div className="p-6 space-y-6">
                   <div className="grid grid-cols-2 gap-4">
-                     <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
-                        <p className="text-xs text-muted-foreground uppercase font-black mb-1">Success</p>
-                        <p className="text-3xl font-black text-emerald-500">{importResults.success}</p>
+                     <div className="p-4 rounded-lg bg-data-positive-soft border border-data-positive/30 text-center">
+                        <p className="text-xs text-muted-foreground font-semibold mb-1">Saved</p>
+                        <p className="text-h1 font-semibold text-data-positive">{importResults.success}</p>
                      </div>
-                     <div className="p-4 rounded-lg bg-destructive/10 border border-red-500/20 text-center">
-                        <p className="text-xs text-muted-foreground uppercase font-black mb-1">Failed</p>
-                        <p className="text-3xl font-black text-destructive">{importResults.failed}</p>
+                     <div className="p-4 rounded-lg bg-destructive/10 border border-data-negative/30 text-center">
+                        <p className="text-xs text-muted-foreground font-semibold mb-1">Failed</p>
+                        <p className="text-h1 font-semibold text-destructive">{importResults.failed}</p>
                      </div>
                   </div>
 
                   {importResults.errors.length > 0 && (
                     <div className="space-y-2">
-                       <p className="text-xs font-bold text-muted-foreground uppercase">Error Logs</p>
-                       <div className="max-h-48 overflow-y-auto rounded-lg bg-background/40 border border-border/50 p-3 font-mono text-[10px] text-destructive">
+                       <p className="text-xs font-semibold text-muted-foreground">What went wrong</p>
+                       <div className="max-h-48 overflow-y-auto rounded-lg bg-background/40 border border-border/50 p-3 font-mono text-xs text-destructive">
                           {importResults.errors.map((err, i) => <div key={i}>{err}</div>)}
                        </div>
                     </div>
                   )}
 
                   <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setImportResults(null)}>
-                     Clear and Upload New
+                     Choose another file
                   </Button>
                </div>
              ) : previewData.length > 0 ? (
@@ -187,16 +187,16 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
                    {previewData.map((row, i) => (
                      <div key={i} className="px-6 py-3 flex justify-between items-center hover:bg-card transition-colors">
                         <div>
-                           <p className="text-sm font-bold">{row.name || 'No Name'}</p>
+                           <p className="text-sm font-semibold">{row.name || 'No name'}</p>
                            <p className="text-xs text-muted-foreground">{row.email}</p>
                         </div>
-                        <Badge variant="outline" className="text-[10px] border-border opacity-50">Row {i + 1}</Badge>
+                        <Badge variant="outline" className="text-xs border-border opacity-50">Row {i + 1}</Badge>
                      </div>
                    ))}
                 </div>
              ) : (
-                <div className="py-24 text-center text-gray-600">
-                   <p className="text-sm italic">No file selected for preview.</p>
+                <div className="py-24 text-center text-muted-foreground">
+                   <p className="text-sm">Choose a file to see it here.</p>
                 </div>
              )}
           </CardContent>

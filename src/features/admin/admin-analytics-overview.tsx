@@ -57,7 +57,7 @@ export default function AdminAnalyticsOverview() {
   }
 
   if (loading || !data) {
-    return <div className="p-20 text-center text-muted-foreground"><RefreshCw className="animate-spin h-8 w-8 mx-auto mb-4" /> Loading platform analytics...</div>;
+    return <div className="p-20 text-center text-muted-foreground"><RefreshCw className="animate-spin h-8 w-8 mx-auto mb-4" /> Loading</div>;
   }
 
   const { stats, detailed } = data;
@@ -73,26 +73,26 @@ export default function AdminAnalyticsOverview() {
     <div className="space-y-6 text-foreground pb-10">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Platform Insights</h2>
-          <p className="text-muted-foreground">Comprehensive overview of platform growth and user engagement</p>
+          <h2 className="text-h1 font-semibold">Analytics</h2>
+          <p className="text-muted-foreground">People, events and registrations across Eventra</p>
         </div>
       </div>
 
       {/* Top Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Users', value: stats.totalUsers, icon: Users, color: 'text-blue-400' },
-          { label: 'Active Events', value: stats.activeEvents, icon: Calendar, color: 'text-success' },
-          { label: 'Registrations', value: stats.totalRegistrations, icon: Ticket, color: 'text-amber-400' },
+          { label: 'Total users', value: stats.totalUsers, icon: Users, color: 'text-muted-foreground' },
+          { label: 'Active events', value: stats.activeEvents, icon: Calendar, color: 'text-success' },
+          { label: 'Registrations', value: stats.totalRegistrations, icon: Ticket, color: 'text-data-warning' },
           { label: 'Growth', value: `${(stats as any).userTrend || 0}%`, icon: TrendingUp, color: (stats as any).userTrend >= 0 ? 'text-primary' : 'text-destructive' },
         ].map((s, i) => (
           <Card key={i} className="bg-card border-border text-foreground overflow-hidden">
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-2">
-                <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">{s.label}</p>
+                <p className="text-xs font-semibold text-muted-foreground">{s.label}</p>
                 <s.icon className={`h-4 w-4 ${s.color}`} />
               </div>
-              <p className="text-3xl font-bold">{s.value}</p>
+              <p className="text-h1 font-semibold">{s.value}</p>
             </CardContent>
           </Card>
         ))}
@@ -100,16 +100,16 @@ export default function AdminAnalyticsOverview() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-card border-border text-foreground p-1">
-          <TabsTrigger value="overview" className="data-[state=active]:bg-primary">Growth Overview</TabsTrigger>
-          <TabsTrigger value="engagement" className="data-[state=active]:bg-primary">User Engagement</TabsTrigger>
+          <TabsTrigger value="overview" className="data-[state=active]:bg-primary">Growth overview</TabsTrigger>
+          <TabsTrigger value="engagement" className="data-[state=active]:bg-primary">User engagement</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="lg:col-span-2 bg-card border-border text-foreground">
               <CardHeader>
-                <CardTitle className="text-lg">User Acquisition</CardTitle>
-                <CardDescription className="text-muted-foreground">New user signups over time</CardDescription>
+                <CardTitle className="text-lg">New accounts</CardTitle>
+                <CardDescription className="text-muted-foreground">New accounts per month</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="h-[300px] w-full">
@@ -131,8 +131,8 @@ export default function AdminAnalyticsOverview() {
 
             <Card className="bg-card border-border text-foreground">
               <CardHeader>
-                <CardTitle className="text-lg">User Distribution</CardTitle>
-                <CardDescription className="text-muted-foreground">By persona</CardDescription>
+                <CardTitle className="text-lg">People</CardTitle>
+                <CardDescription className="text-muted-foreground">By role</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="h-[300px] w-full">
@@ -162,7 +162,7 @@ export default function AdminAnalyticsOverview() {
                         <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                         <span className="capitalize text-muted-foreground">{role}</span>
                       </div>
-                      <span className="font-bold">{count as number}</span>
+                      <span className="font-semibold">{count as number}</span>
                     </div>
                   ))}
                 </div>
@@ -175,8 +175,8 @@ export default function AdminAnalyticsOverview() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card className="bg-card border-border text-foreground">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2"><Activity className="w-4 h-4 text-purple-400" /> Activity Volume</CardTitle>
-                <CardDescription className="text-muted-foreground">Total interactions on platform</CardDescription>
+                <CardTitle className="text-lg flex items-center gap-2"><Activity className="w-4 h-4 text-muted-foreground" /> Activity</CardTitle>
+                <CardDescription className="text-muted-foreground">Registrations, messages and reviews</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="h-[300px] w-full">
@@ -201,15 +201,15 @@ export default function AdminAnalyticsOverview() {
 
             <Card className="bg-card border-border text-foreground">
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2"><PieChartIcon className="w-4 h-4 text-amber-400" /> Event Status</CardTitle>
-                <CardDescription className="text-muted-foreground">Current event lifecycle distribution</CardDescription>
+                <CardTitle className="text-lg flex items-center gap-2"><PieChartIcon className="w-4 h-4 text-data-warning" /> Event status</CardTitle>
+                <CardDescription className="text-muted-foreground">Events by status</CardDescription>
               </CardHeader>
               <CardContent className="flex items-center justify-center py-6">
                 <div className="grid grid-cols-2 gap-8">
                   {Object.entries(detailed.eventsByStatus).map(([status, count], i) => (
                     <div key={status} className="text-center">
-                      <div className={`text-2xl font-bold ${status === 'published' ? 'text-success' : 'text-muted-foreground'}`}>{count as number}</div>
-                      <div className="text-[10px] uppercase font-black tracking-widest text-gray-600">{status}</div>
+                      <div className={`text-2xl font-semibold ${status === 'published' ? 'text-success' : 'text-muted-foreground'}`}>{count as number}</div>
+                      <div className="text-xs font-semibold text-muted-foreground">{status}</div>
                     </div>
                   ))}
                 </div>
@@ -220,7 +220,7 @@ export default function AdminAnalyticsOverview() {
           {detailed.engagementTrends && detailed.engagementTrends.length > 0 && (
             <Card className="bg-card border-border text-foreground">
               <CardHeader>
-                <CardTitle className="text-lg">30-Day Engagement Trend</CardTitle>
+                <CardTitle className="text-lg">30-Day engagement trend</CardTitle>
                 <CardDescription className="text-muted-foreground">Registrations, messages, and reviews over time</CardDescription>
               </CardHeader>
               <CardContent>
@@ -245,7 +245,7 @@ export default function AdminAnalyticsOverview() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card className="bg-card border-border text-foreground">
                 <CardHeader>
-                  <CardTitle className="text-lg">Attendee Demographics by Role</CardTitle>
+                  <CardTitle className="text-lg">People by role</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {Object.entries(detailed.demographics.byRole || {}).map(([role, count]) => (
@@ -259,7 +259,7 @@ export default function AdminAnalyticsOverview() {
 
               <Card className="bg-card border-border text-foreground">
                 <CardHeader>
-                  <CardTitle className="text-lg">Attendee Demographics by Country</CardTitle>
+                  <CardTitle className="text-lg">People by country</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {Object.entries(detailed.demographics.byCountry || {}).slice(0, 8).map(([country, count]) => (

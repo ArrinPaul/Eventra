@@ -1,6 +1,6 @@
 import 'server-only';
 import { inArray } from 'drizzle-orm';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import { db } from '@/lib/db';
 import { notifications, pushSubscriptions } from '@/lib/db/schema';
 import { runLater } from '@/lib/background';
@@ -27,7 +27,7 @@ export async function push(rows: Notification[]) {
         .filter((row) => row.userId === device.userId)
         .map(async (row) => {
           try {
-            await webpush.sendNotification(
+            await sendNotification(
               { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
               JSON.stringify({ title: row.title, body: row.message, url: row.link ?? '/notifications' }),
               { vapidDetails: { subject, publicKey, privateKey }, timeout: 10_000 }

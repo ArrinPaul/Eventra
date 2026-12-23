@@ -5,8 +5,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 
 export const metadata = {
-  title: 'Verify Certificate | Eventra',
-  description: 'Verify the authenticity of a certificate',
+  title: 'Verify certificate',
+  description: 'Check that a certificate is real.',
 };
 
 export default async function VerifyCertificatePage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
@@ -16,7 +16,7 @@ export default async function VerifyCertificatePage({ searchParams }: { searchPa
   return (
     <div className="container max-w-xl space-y-8 py-12">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">Verify a certificate</h1>
+        <h1 className="text-h1 font-semibold">Verify a certificate</h1>
         <p className="text-muted-foreground">Enter the code printed on the certificate to check that Eventra issued it.</p>
       </div>
       <form className="flex gap-3">

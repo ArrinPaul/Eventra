@@ -48,14 +48,14 @@ export function AIInsightsWidget({
   }, [fetchInsights]);
 
   return (
-    <Card className={cn("bg-gradient-to-br from-cyan-900/20 to-purple-900/20 border-primary/30 overflow-hidden", className)}>
+    <Card className={cn("border-primary/30 overflow-hidden", className)}>
       <CardHeader className="pb-3 border-b border-border/50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="bg-primary/20 p-2 rounded-lg">
               <Brain className="h-4 w-4 text-primary" />
             </div>
-            <CardTitle className="text-lg font-bold text-foreground">{title}</CardTitle>
+            <CardTitle className="text-lg font-semibold text-foreground">{title}</CardTitle>
           </div>
           <Button 
             variant="ghost" 
@@ -71,28 +71,28 @@ export function AIInsightsWidget({
       <CardContent className="pt-6">
         {loading ? (
           <div className="space-y-2">
-            <div className="h-4 bg-card rounded w-full animate-pulse" />
-            <div className="h-4 bg-card rounded w-5/6 animate-pulse" />
+            <div className="h-4 bg-card rounded w-full" />
+            <div className="h-4 bg-card rounded w-5/6" />
           </div>
         ) : (
           <div className="space-y-4">
             <div className="flex gap-4">
               <div className="mt-1">
-                <Sparkles className="h-5 w-5 text-warning animate-pulse" />
+                <Sparkles className="h-5 w-5 text-warning" />
               </div>
-              <p className="text-gray-200 text-sm leading-relaxed italic">
+              <p className="text-muted-foreground text-sm leading-relaxed">
                 {insight || "No data available yet to generate insights."}
               </p>
             </div>
             
             <div className="flex items-center gap-2 pt-2">
-              <Badge variant="outline" className="text-[10px] border-primary/30 text-primary bg-primary/10">
+              <Badge variant="outline" className="text-xs border-primary/30 text-primary bg-primary/10">
                 <Zap className="w-3 h-3 mr-1" />
-                Live Analysis
+                Summary
               </Badge>
-              <Badge variant="outline" className="text-[10px] border-purple-500/30 text-purple-400 bg-purple-500/5">
+              <Badge variant="outline" className="text-xs border-border text-muted-foreground bg-muted">
                 <TrendingUp className="w-3 h-3 mr-1" />
-                Audience Trends
+                Who comes
               </Badge>
             </div>
           </div>

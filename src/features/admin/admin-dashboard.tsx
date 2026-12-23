@@ -75,20 +75,20 @@ export default function AdminDashboardClient() {
     };
 
     if (adminUser?.role !== 'admin' && adminUser !== undefined) {
-        return <div className="container py-20 text-center text-foreground">Unauthorized Access</div>;
+        return <div className="container py-20 text-center text-foreground">You cannot open this page</div>;
     }
 
     return (
         <div className="container py-8 space-y-6 text-foreground">
             <div>
-                <h1 className="text-4xl font-bold font-headline mb-2 text-foreground">Admin Dashboard</h1>
-                <p className="text-muted-foreground">Manage platform settings, users, events, and analytics.</p>
+                <h1 className="text-h1 font-semibold font-headline mb-2 text-foreground">Admin</h1>
+                <p className="text-muted-foreground">People, events and settings for all of Eventra.</p>
             </div>
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
                 <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1">
                     <TabsTrigger value="dashboard" className="gap-2"><LayoutDashboard className="w-4 h-4" /> Dashboard</TabsTrigger>
-                    <TabsTrigger value="ingestion" className="gap-2"><Globe className="w-4 h-4" /> Ingestion</TabsTrigger>
+                    <TabsTrigger value="ingestion" className="gap-2"><Globe className="w-4 h-4" /> Import</TabsTrigger>
                     <TabsTrigger value="users" className="gap-2"><Users className="w-4 h-4" /> Users</TabsTrigger>
                     <TabsTrigger value="moderation" className="gap-2"><Flag className="w-4 h-4" /> Moderation</TabsTrigger>
                     <TabsTrigger value="analytics" className="gap-2"><BarChart3 className="w-4 h-4" /> Analytics</TabsTrigger>
@@ -101,11 +101,11 @@ export default function AdminDashboardClient() {
                     ) : (
                         <div className="grid grid-cols-1 gap-8">
                             <div>
-                                <h2 className="text-2xl font-bold font-headline mb-4 text-foreground">Participants</h2>
+                                <h2 className="text-2xl font-semibold font-headline mb-4 text-foreground">Participants</h2>
                                 <div className="flex flex-col md:flex-row gap-4 mb-6">
                                     <div className="relative flex-1">
                                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                        <Input placeholder="Search attendees..." className="pl-10 text-foreground" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                                        <Input placeholder="Search attendees" className="pl-10 text-foreground" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                                     </div>
                                     <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" /> Export CSV</Button>
                                 </div>
@@ -117,7 +117,7 @@ export default function AdminDashboardClient() {
                                                 <TableHead className="text-foreground">Name</TableHead>
                                                 <TableHead className="text-foreground">Email</TableHead>
                                                 <TableHead className="text-foreground">Role</TableHead>
-                                                <TableHead className="text-center text-foreground">Checked In</TableHead>
+                                                <TableHead className="text-center text-foreground">Checked in</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>

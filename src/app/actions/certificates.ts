@@ -288,6 +288,8 @@ export async function getUserCertificates() {
         certificateNumber: tickets.ticketNumber,
         personalizedMessage: tickets.personalizedMessage,
         issueDate: tickets.updatedAt,
+        // The design the organizer saved last for this event.
+        templateHtml: sql<string | null>`(select html from certificate_templates where event_id = ${events.id} order by updated_at desc limit 1)`,
         event: {
           title: events.title,
           startDate: events.startDate,

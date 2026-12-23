@@ -93,7 +93,7 @@ export default function InteractiveCampusMap({
 
   return (
     <div 
-      className="relative w-full h-[600px] bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-800 overflow-hidden cursor-grab active:cursor-grabbing"
+      className="relative w-full h-[600px] from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-800 overflow-hidden cursor-grab active:cursor-grabbing"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -111,7 +111,7 @@ export default function InteractiveCampusMap({
         {/* Background Grid */}
         <defs>
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.5" className="text-slate-300 dark:text-slate-700" />
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.5" className="text-muted-foreground" />
           </pattern>
           
           {/* Glow filter for selected items */}
@@ -135,11 +135,11 @@ export default function InteractiveCampusMap({
         {/* Roads/Paths Background */}
         <g className="roads">
           {/* Vertical main road */}
-          <rect x="420" y="0" width="40" height="600" fill="currentColor" className="text-slate-300 dark:text-slate-700" rx="4" />
+          <rect x="420" y="0" width="40" height="600" fill="currentColor" className="text-muted-foreground" rx="4" />
           {/* Horizontal main road */}
-          <rect x="0" y="340" width="800" height="40" fill="currentColor" className="text-slate-300 dark:text-slate-700" rx="4" />
+          <rect x="0" y="340" width="800" height="40" fill="currentColor" className="text-muted-foreground" rx="4" />
           {/* Cross road */}
-          <rect x="200" y="140" width="400" height="30" fill="currentColor" className="text-slate-300 dark:text-slate-700" rx="4" />
+          <rect x="200" y="140" width="400" height="30" fill="currentColor" className="text-muted-foreground" rx="4" />
         </g>
 
         {/* Campus Boundary */}
@@ -152,7 +152,7 @@ export default function InteractiveCampusMap({
           stroke="currentColor" 
           strokeWidth="3" 
           strokeDasharray="10 5"
-          className="text-slate-400 dark:text-slate-600"
+          className="text-muted-foreground"
           rx="20"
         />
 
@@ -186,7 +186,7 @@ export default function InteractiveCampusMap({
                 stroke={isSelected ? '#ffffff' : isHovered ? '#ffffff80' : 'transparent'}
                 strokeWidth={isSelected ? 3 : 2}
                 rx="8"
-                className="cursor-pointer transition-all"
+                className="cursor-pointer transition-colors"
                 filter={isSelected ? 'url(#glow)' : undefined}
                 onMouseEnter={() => setHoveredZone(zone.id)}
                 onMouseLeave={() => setHoveredZone(null)}
@@ -207,7 +207,7 @@ export default function InteractiveCampusMap({
                 y={zone.coordinates.y + zone.coordinates.height / 2}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                className="text-[10px] font-medium fill-white pointer-events-none select-none"
+                className="text-xs font-medium fill-white pointer-events-none select-none"
                 style={{ textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}
               >
                 {zone.name.length > 15 ? zone.name.substring(0, 12) + '...' : zone.name}
@@ -221,14 +221,14 @@ export default function InteractiveCampusMap({
                     cy={zone.coordinates.y + 8}
                     r="8"
                     fill="#ef4444"
-                    className="animate-pulse"
+                    className=""
                   />
                   <text
                     x={zone.coordinates.x + zone.coordinates.width - 8}
                     y={zone.coordinates.y + 8}
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    className="text-[8px] font-bold fill-white pointer-events-none"
+                    className="text-xs font-semibold fill-white pointer-events-none"
                   >
                     {liveEvents.length}
                   </text>
@@ -293,7 +293,7 @@ export default function InteractiveCampusMap({
                 
                 {/* Live pulse */}
                 {isLive && (
-                  <circle cx="0" cy="-2" r="6" fill="none" stroke="#ef4444" strokeWidth="2" className="animate-ping opacity-75" />
+                  <circle cx="0" cy="-2" r="6" fill="none" stroke="#ef4444" strokeWidth="2" className="opacity-75" />
                 )}
               </motion.g>
             </motion.g>
@@ -352,7 +352,7 @@ export default function InteractiveCampusMap({
                     y={node.y}
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    className="text-[10px] font-bold fill-white pointer-events-none"
+                    className="text-xs font-semibold fill-white pointer-events-none"
                   >
                     {index === 0 ? 'A' : 'B'}
                   </text>
@@ -379,7 +379,7 @@ export default function InteractiveCampusMap({
                     r="20"
                     fill="#3b82f6"
                     opacity="0.2"
-                    className="animate-ping"
+                    className=""
                   />
                   <circle
                     cx={center.x}
@@ -410,40 +410,40 @@ export default function InteractiveCampusMap({
 
         {/* Compass */}
         <g transform="translate(750, 50)">
-          <circle r="25" fill="currentColor" className="text-foreground dark:text-slate-800" stroke="currentColor" strokeWidth="2" />
-          <text x="0" y="-8" textAnchor="middle" className="text-[10px] font-bold fill-red-500">N</text>
-          <text x="0" y="14" textAnchor="middle" className="text-[8px] fill-slate-400">S</text>
-          <text x="-10" y="3" textAnchor="middle" className="text-[8px] fill-slate-400">W</text>
-          <text x="10" y="3" textAnchor="middle" className="text-[8px] fill-slate-400">E</text>
+          <circle r="25" fill="currentColor" className="text-foreground" stroke="currentColor" strokeWidth="2" />
+          <text x="0" y="-8" textAnchor="middle" className="text-xs font-semibold fill-data-negative">N</text>
+          <text x="0" y="14" textAnchor="middle" className="text-xs fill-border">S</text>
+          <text x="-10" y="3" textAnchor="middle" className="text-xs fill-border">W</text>
+          <text x="10" y="3" textAnchor="middle" className="text-xs fill-border">E</text>
           <path d="M0,-18 L3,-8 L0,-10 L-3,-8 Z" fill="#ef4444" />
           <path d="M0,18 L3,8 L0,10 L-3,8 Z" fill="#94a3b8" />
         </g>
 
         {/* Scale */}
         <g transform="translate(60, 560)">
-          <rect width="100" height="4" fill="currentColor" className="text-slate-600 dark:text-slate-400" />
-          <rect width="50" height="4" fill="currentColor" className="text-slate-400 dark:text-slate-500" />
-          <text x="0" y="16" className="text-[10px] fill-slate-500">0</text>
-          <text x="50" y="16" className="text-[10px] fill-slate-500">50m</text>
-          <text x="100" y="16" className="text-[10px] fill-slate-500">100m</text>
+          <rect width="100" height="4" fill="currentColor" className="text-muted-foreground" />
+          <rect width="50" height="4" fill="currentColor" className="text-muted-foreground" />
+          <text x="0" y="16" className="text-xs fill-border">0</text>
+          <text x="50" y="16" className="text-xs fill-border">50m</text>
+          <text x="100" y="16" className="text-xs fill-border">100m</text>
         </g>
 
         {/* Legend */}
         <g transform="translate(60, 80)">
-          <rect x="-10" y="-15" width="100" height="90" fill="currentColor" className="text-foreground/80 dark:text-slate-800/80" rx="8" />
-          <text x="0" y="0" className="text-[10px] font-medium fill-slate-700 dark:fill-slate-300">Legend</text>
+          <rect x="-10" y="-15" width="100" height="90" fill="currentColor" className="text-foreground/80" rx="8" />
+          <text x="0" y="0" className="text-xs font-medium fill-border">Legend</text>
           
           <circle cx="5" cy="18" r="4" fill="#22c55e" />
-          <text x="15" y="21" className="text-[9px] fill-slate-600 dark:fill-slate-400">Outdoor</text>
+          <text x="15" y="21" className="text-xs fill-border">Outdoor</text>
           
           <circle cx="5" cy="34" r="4" fill="#f59e0b" />
-          <text x="15" y="37" className="text-[9px] fill-slate-600 dark:fill-slate-400">Academic</text>
+          <text x="15" y="37" className="text-xs fill-border">Academic</text>
           
           <circle cx="5" cy="50" r="4" fill="#8b5cf6" />
-          <text x="15" y="53" className="text-[9px] fill-slate-600 dark:fill-slate-400">Library</text>
+          <text x="15" y="53" className="text-xs fill-border">Library</text>
           
           <circle cx="5" cy="66" r="4" fill="#ef4444" />
-          <text x="15" y="69" className="text-[9px] fill-slate-600 dark:fill-slate-400">Live Event</text>
+          <text x="15" y="69" className="text-xs fill-border">Live event</text>
         </g>
       </svg>
 
@@ -454,7 +454,7 @@ export default function InteractiveCampusMap({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="absolute bottom-4 left-4 bg-background/95 backdrop-blur border rounded-lg p-3 shadow-lg pointer-events-none"
+            className="absolute bottom-4 left-4 bg-background/95 border rounded-lg p-3 pointer-events-none"
           >
             {(() => {
               const zone = zones.find(z => z.id === hoveredZone);
@@ -468,8 +468,8 @@ export default function InteractiveCampusMap({
                   {liveEvents.length > 0 && (
                     <p className="text-xs text-destructive mt-1 flex items-center gap-1">
                       <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-data-negative opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-data-negative"></span>
                       </span>
                       {liveEvents.length} live event{liveEvents.length > 1 ? 's' : ''}
                     </p>

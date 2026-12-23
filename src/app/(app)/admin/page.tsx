@@ -17,7 +17,7 @@ export default function AdminPage() {
     if (loading || user?.role !== 'admin') {
         return (
             <div className="flex items-center justify-center h-screen text-foreground">
-                <p>Unauthorized access...</p>
+                <p>You cannot open this page.</p>
             </div>
         );
     }

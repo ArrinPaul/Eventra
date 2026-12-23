@@ -15,15 +15,15 @@ export default async function EventMapPage({ params }: { params: Promise<{ id: s
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Event Map</h1>
+            <h1 className="text-2xl font-semibold">Venue map</h1>
             <p className="text-muted-foreground">
-              No custom map configured for this event
+              This event has no map yet
             </p>
           </div>
           <Link href={`/events/${id}/map/edit`}>
             <Button>
               <Pencil className="h-4 w-4 mr-2" />
-              Create Map
+              Create map
             </Button>
           </Link>
         </div>
@@ -61,15 +61,15 @@ export default async function EventMapPage({ params }: { params: Promise<{ id: s
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Event Map</h1>
+          <h1 className="text-2xl font-semibold">Venue map</h1>
           <p className="text-muted-foreground">
-            Click a node to start, then click another to navigate
+            Pick where you are, then where you want to go
           </p>
         </div>
         <Link href={`/events/${id}/map/edit`}>
           <Button variant="outline">
             <Pencil className="h-4 w-4 mr-2" />
-            Edit Map
+            Edit map
           </Button>
         </Link>
       </div>

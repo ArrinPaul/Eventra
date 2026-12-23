@@ -1,30 +1,16 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { useState } from 'react';
+import { sendCertificateEmail } from '@/app/actions/certificates';
+import { EmptyState } from '@/components/shared/empty-state';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Badge } from '@/components/ui/badge';
-import { 
-  Download, 
-  Send, 
-  CheckCircle2, 
-  AlertCircle, 
-  Loader2, 
-  FileArchive,
-  Users,
-  Mail,
-  RefreshCw
-} from 'lucide-react';
+import { fillCertificate } from '@/core/utils/certificate-generator';
 import { useToast } from '@/hooks/use-toast';
-import JSZip from 'jszip';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
-import DOMPurify from 'dompurify';
-import { escapeHtml } from '@/core/utils/utils';
-import { sendCertificateEmail } from '@/app/actions/certificates';
+import { certificatePdf } from './certificate-pdf';
 
-interface Attendee {
+export interface CertificateAttendee {
   id: string;
   name: string;
   email: string;
@@ -37,261 +23,82 @@ interface BulkDistributionProps {
   eventId: string;
   eventTitle: string;
   eventDate: string;
-  initialAttendees: Attendee[];
+  initialAttendees: CertificateAttendee[];
   templateHtml: string;
 }
 
 export function BulkDistributionClient({ eventId, eventTitle, eventDate, initialAttendees, templateHtml }: BulkDistributionProps) {
   const { toast } = useToast();
-  const [attendees, setAttendees] = useState<Attendee[]>(initialAttendees);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [currentAction, setCurrentAction] = useState<'email' | 'zip' | null>(null);
+  const [attendees, setAttendees] = useState(initialAttendees);
+  const [work, setWork] = useState<{ label: string; done: number; total: number } | null>(null);
+  const ready = attendees.filter((a) => a.personalizedMessage);
+  const unsent = ready.filter((a) => a.status !== 'sent');
 
-  const stats = {
-    total: attendees.length,
-    ready: attendees.filter(a => !!a.personalizedMessage).length,
-    sent: attendees.filter(a => a.status === 'sent').length,
-    pending: attendees.filter(a => !a.personalizedMessage).length
+  const send = async (attendee: CertificateAttendee) => {
+    const status = await sendCertificateEmail(attendee.id).then(() => 'sent' as const, () => 'failed' as const);
+    setAttendees((all) => all.map((a) => (a.id === attendee.id ? { ...a, status } : a)));
+    return status === 'sent';
   };
 
-  const handleBulkEmail = async () => {
-    setCurrentAction('email');
-    setIsProcessing(true);
-    setProgress(0);
-
-    const readyAttendees = attendees.filter(a => !!a.personalizedMessage && a.status !== 'sent');
+  const sendAll = async () => {
     let failed = 0;
-    
-    for (let i = 0; i < readyAttendees.length; i++) {
-      const attendee = readyAttendees[i];
+    for (const [i, attendee] of unsent.entries()) {
+      setWork({ label: 'Sending emails', done: i, total: unsent.length });
+      if (!(await send(attendee))) failed++;
+    }
+    setWork(null);
+    toast({ title: failed ? `${failed} emails were not sent` : 'All emails sent', description: `${unsent.length - failed} of ${unsent.length} sent.`, variant: failed ? 'destructive' : 'default' });
+  };
+
+  const downloadAll = async () => {
+    const zip = new (await import('jszip')).default();
+    let failed = 0;
+    for (const [i, a] of ready.entries()) {
+      setWork({ label: 'Making the PDFs', done: i, total: ready.length });
       try {
-        await sendCertificateEmail(attendee.id);
-        setAttendees(prev => prev.map(a => a.id === attendee.id ? { ...a, status: 'sent' } : a));
-      } catch (error) {
+        const html = fillCertificate(templateHtml, { attendee_name: a.name, ticket_number: a.ticketNumber, custom_message: a.personalizedMessage ?? '', event_title: eventTitle, event_date: eventDate });
+        zip.file(`certificate-${a.ticketNumber}.pdf`, (await certificatePdf(html)).output('blob'));
+      } catch {
         failed++;
-        setAttendees(prev => prev.map(a => a.id === attendee.id ? { ...a, status: 'failed' } : a));
       }
-      setProgress(Math.round(((i + 1) / readyAttendees.length) * 100));
     }
-
-    toast({
-      title: failed ? `${failed} emails could not be sent` : 'All emails sent',
-      description: `Sent ${readyAttendees.length - failed} of ${readyAttendees.length}.`,
-      variant: failed ? 'destructive' : 'default',
-    });
-    setIsProcessing(false);
-    setCurrentAction(null);
-  };
-
-  const handleBulkDownload = async () => {
-    setCurrentAction('zip');
-    setIsProcessing(true);
-    setProgress(0);
-
-    const zip = new JSZip();
-    const readyAttendees = attendees.filter(a => !!a.personalizedMessage);
-    
-    const container = document.createElement('div');
-    container.style.position = 'fixed';
-    container.style.left = '-9999px';
-    container.style.top = '0';
-    container.style.width = '1123px'; // A4 Landscape
-    document.body.appendChild(container);
-
-    for (let i = 0; i < readyAttendees.length; i++) {
-      const attendee = readyAttendees[i];
-      
-      const values: Record<string, string> = {
-        attendee_name: attendee.name,
-        ticket_number: attendee.ticketNumber,
-        custom_message: attendee.personalizedMessage || '',
-        event_title: eventTitle,
-        event_date: eventDate,
-      };
-      // Names and titles come from users, and this runs in the organizer's session.
-      container.innerHTML = DOMPurify.sanitize(
-        templateHtml.replace(/{(\w+)}/g, (match, key) => (key in values ? escapeHtml(values[key]) : match)),
-        { ADD_TAGS: ['style'] }
-      );
-
-      try {
-        const canvas = await html2canvas(container, { scale: 2 });
-        const imgData = canvas.toDataURL('image/png');
-        
-        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-        const pageWidth = pdf.internal.pageSize.getWidth();
-        const pageHeight = pdf.internal.pageSize.getHeight();
-        
-        pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight);
-        const pdfBlob = pdf.output('blob');
-        
-        zip.file(`certificate-${attendee.ticketNumber}.pdf`, pdfBlob);
-      } catch (e) {
-        console.error(`Failed to generate PDF for ${attendee.name}`, e);
-      }
-      
-      setProgress(Math.round(((i + 1) / readyAttendees.length) * 100));
-    }
-
-    const zipBlob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(zipBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `certificates-${eventId}.zip`;
-    document.body.appendChild(link);
+    const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: `certificates-${eventId}.zip` });
     link.click();
-    document.body.removeChild(link);
-    document.body.removeChild(container);
-
-    toast({ title: "Download Ready", description: "ZIP archive generated." });
-    setIsProcessing(false);
-    setCurrentAction(null);
+    URL.revokeObjectURL(url);
+    setWork(null);
+    if (failed) toast({ title: `${failed} PDFs were not made`, variant: 'destructive' });
   };
+
+  if (attendees.length === 0) return <EmptyState title="Nobody has checked in yet" description="Certificates go to people who checked in at the event." />;
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-4 flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-full"><Users className="text-primary" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-bold uppercase">Total Checked-in</p>
-              <p className="text-2xl font-black">{stats.total}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-4 flex items-center gap-4">
-            <div className="p-3 bg-emerald-500/10 rounded-full"><CheckCircle2 className="text-emerald-500" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-bold uppercase">Ready to Issue</p>
-              <p className="text-2xl font-black">{stats.ready}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-4 flex items-center gap-4">
-            <div className="p-3 bg-blue-500/10 rounded-full"><Mail className="text-blue-500" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-bold uppercase">Emails Sent</p>
-              <p className="text-2xl font-black">{stats.sent}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-4 flex items-center gap-4">
-            <div className="p-3 bg-amber-500/10 rounded-full"><AlertCircle className="text-amber-500" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-bold uppercase">Pending AI</p>
-              <p className="text-2xl font-black">{stats.pending}</p>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-body-sm text-notion-ink-muted" role="status">
+          {work ? `${work.label}: ${work.done} of ${work.total}` : `${attendees.length} checked in, ${ready.length - unsent.length} sent${attendees.length > ready.length ? `, ${attendees.length - ready.length} still being prepared` : ''}`}
+        </p>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={downloadAll} disabled={!!work || ready.length === 0}>Download all (ZIP)</Button>
+          <Button onClick={sendAll} disabled={!!work || unsent.length === 0}>Email {unsent.length} {unsent.length === 1 ? 'person' : 'people'}</Button>
+        </div>
       </div>
-
-      <Card className="bg-card border-border text-foreground">
-        <CardHeader>
-          <CardTitle>Bulk Actions</CardTitle>
-          <CardDescription>Distribute certificates to all verified attendees at once.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {isProcessing && (
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>{currentAction === 'email' ? 'Sending Emails...' : 'Generating ZIP Archive...'}</span>
-                <span>{progress}%</span>
-              </div>
-              <Progress value={progress} className="h-2 bg-card" />
+      {work && <Progress value={(work.done / work.total) * 100} className="h-1" aria-label={work.label} />}
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+        {attendees.map((a) => (
+          <li key={a.id} className="flex items-center gap-4 p-4">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-body-sm font-medium text-notion-ink">{a.name}</p>
+              <p className="truncate text-caption text-notion-ink-muted">{a.email}</p>
+              {a.personalizedMessage && <p className="mt-1 line-clamp-2 text-caption text-notion-ink-secondary">{a.personalizedMessage}</p>}
             </div>
-          )}
-
-          <div className="flex flex-wrap gap-4">
-            <Button 
-              className="bg-primary hover:bg-primary/90 text-primary-foreground" 
-              onClick={handleBulkEmail}
-              disabled={isProcessing || stats.ready === 0}
-            >
-              {currentAction === 'email' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-              Send Certificates to All ({stats.ready})
-            </Button>
-            
-            <Button 
-              variant="outline" 
-              className="border-border hover:bg-card"
-              onClick={handleBulkDownload}
-              disabled={isProcessing || stats.ready === 0}
-            >
-              {currentAction === 'zip' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileArchive className="w-4 h-4 mr-2" />}
-              Download All as ZIP
-            </Button>
-
-            <Button variant="ghost" className="text-muted-foreground" onClick={() => window.location.reload()}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Refresh List
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-card text-muted-foreground font-bold uppercase text-[10px] tracking-widest">
-            <tr>
-              <th className="px-6 py-4">Attendee</th>
-              <th className="px-6 py-4">Ticket</th>
-              <th className="px-6 py-4">AI Message</th>
-              <th className="px-6 py-4">Status</th>
-              <th className="px-6 py-4 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5">
-            {attendees.map(attendee => (
-              <tr key={attendee.id} className="hover:bg-card transition-colors">
-                <td className="px-6 py-4">
-                  <p className="font-bold">{attendee.name}</p>
-                  <p className="text-xs text-muted-foreground">{attendee.email}</p>
-                </td>
-                <td className="px-6 py-4 font-mono text-primary">{attendee.ticketNumber}</td>
-                <td className="px-6 py-4">
-                  {attendee.personalizedMessage ? (
-                    <p className="max-w-xs truncate text-muted-foreground italic">"{attendee.personalizedMessage}"</p>
-                  ) : (
-                    <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">Processing AI...</Badge>
-                  )}
-                </td>
-                <td className="px-6 py-4">
-                  {attendee.status === 'sent' ? (
-                    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Sent</Badge>
-                  ) : attendee.status === 'failed' ? (
-                    <Badge className="bg-destructive/10 text-destructive border-red-500/20">Failed</Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-muted-foreground border-gray-500/20">Pending</Badge>
-                  )}
-                </td>
-                <td className="px-6 py-4 text-right">
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="h-8 w-8 p-0"
-                    onClick={async () => {
-                       try {
-                         await sendCertificateEmail(attendee.id);
-                         toast({ title: "Sent", description: `Email sent to ${attendee.name}` });
-                         setAttendees(prev => prev.map(a => a.id === attendee.id ? { ...a, status: 'sent' } : a));
-                       } catch (e) {
-                         toast({ title: "Error", description: "Failed to send", variant: "destructive" });
-                       }
-                    }}
-                  >
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            <Badge variant={a.status === 'sent' ? 'success' : a.status === 'failed' ? 'destructive' : 'secondary'}>
+              {a.status === 'sent' ? 'Sent' : a.status === 'failed' ? 'Not sent' : a.personalizedMessage ? 'Ready' : 'Preparing'}
+            </Badge>
+            <Button size="sm" variant="ghost" onClick={() => send(a)} disabled={!!work || !a.personalizedMessage}>{a.status === 'sent' ? 'Send again' : 'Send'}</Button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

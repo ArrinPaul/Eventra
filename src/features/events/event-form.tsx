@@ -41,7 +41,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const VISIBILITY = [
-  { value: 'public', label: 'Public: listed on Explore' },
+  { value: 'public', label: 'Public: listed on explore' },
   { value: 'unlisted', label: 'Unlisted: anyone with the link' },
   { value: 'private', label: 'Private: guest list only' },
 ];

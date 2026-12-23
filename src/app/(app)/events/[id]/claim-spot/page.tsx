@@ -1,5 +1,7 @@
 import { getEventById } from '@/app/actions/events';
 import { processWaitlistReservations } from '@/app/actions/registrations';
+import { PageHeader } from '@/components/layout/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { WaitlistClaimClient } from '@/features/events/waitlist-claim-client';
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
@@ -33,22 +35,14 @@ export default async function ClaimWaitlistSpotPage({ params }: { params: Promis
     )
   });
 
-  if (!reservation) {
-    return (
-      <div className="container py-20 text-center text-foreground">
-        <h1 className="text-2xl font-bold">No Reservation Found</h1>
-        <p className="text-muted-foreground mt-2">You don't have an active waitlist reservation for this event or it has already expired.</p>
-      </div>
-    );
+  if (!reservation?.expiresAt) {
+    return <EmptyState title="No seat is held for you" description="The time may have run out. You can join the waitlist again from the event page." actionLabel="Back to the event" actionHref={`/events/${id}`} />;
   }
 
   return (
-    <div className="container py-20">
-      <WaitlistClaimClient 
-        eventId={id} 
-        eventTitle={event.title} 
-        reservation={{ expiresAt: reservation.expiresAt! }} 
-      />
+    <div className="mx-auto max-w-md">
+      <PageHeader title="A seat opened up" description={event.title} back={{ href: `/events/${id}`, label: 'The event' }} />
+      <WaitlistClaimClient eventId={id} expiresAt={reservation.expiresAt.toISOString()} />
     </div>
   );
 }

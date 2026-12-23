@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { events, tickets, users, waitlist } from '@/lib/db/schema';
-import { eq, desc, and, or, ilike, inArray, sql, getTableColumns } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, inArray, sql, getTableColumns, asc, gte } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { auth } from '@/lib/auth';
@@ -82,6 +82,7 @@ export async function getEvents(filters?: {
     } else {
       conditions.push(inArray(events.status, LIVE_STATUSES));
       conditions.push(eq(events.visibility, 'public'));
+      conditions.push(gte(events.endDate, new Date()));
     }
 
     if (filters?.organizerId) {
@@ -124,14 +125,15 @@ export async function getEvents(filters?: {
 
     const result = await db.select(eventColumns).from(events)
       .where(and(...conditions))
-      .orderBy(desc(events.startDate))
+      .orderBy(isOwnListing ? desc(events.startDate) : asc(events.startDate))
       .limit(filters?.limit || 50)
       .offset(filters?.offset || 0);
 
     return result;
   } catch (error) {
     console.error('getEvents Error:', error);
-    return [];
+    // An empty list would tell people there are no events.
+    throw new Error('Events could not be loaded.');
   }
 }
 

@@ -2,27 +2,15 @@
 
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { CalendarPlus, Check, Plus } from 'lucide-react';
+import { CalendarPlus } from 'lucide-react';
 import { toggleSessionBookmark, type MyAgendaSession } from '@/app/actions/agenda';
-import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/layout/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { generateGoogleCalendarUrl } from '@/core/utils/calendar-export';
 import { useToast } from '@/hooks/use-toast';
-
-const stamp = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
-
-function googleCalendarUrl(session: MyAgendaSession) {
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: session.title,
-    details: session.description ?? '',
-    location: session.roomLocation ?? '',
-    dates: `${stamp(session.startTime)}/${stamp(session.endTime)}`,
-  });
-  return `https://www.google.com/calendar/render?${params}`;
-}
 
 export default function AgendaClient({ initialSessions }: { initialSessions: MyAgendaSession[] }) {
   const { toast } = useToast();
@@ -47,56 +35,51 @@ export default function AgendaClient({ initialSessions }: { initialSessions: MyA
   const days = new Map<string, MyAgendaSession[]>();
   for (const session of sessions) {
     if (onlyMine && !session.isBookmarked) continue;
-    const day = format(session.startTime, 'EEEE, d MMMM');
+    const day = format(session.startTime, 'EEEE d MMMM');
     days.set(day, [...(days.get(day) ?? []), session]);
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-2">
-          <h1 className="text-4xl font-bold tracking-tight">Agenda</h1>
-          <p className="text-muted-foreground">Sessions at the events you registered for.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Switch id="only-mine" checked={onlyMine} onCheckedChange={setOnlyMine} />
-          <Label htmlFor="only-mine">Only my plan</Label>
-        </div>
-      </div>
+    <>
+      <PageHeader title="Agenda" description="Sessions at the events you registered for">
+        <Label htmlFor="only-mine" className="text-caption">Only my plan</Label>
+        <Switch id="only-mine" checked={onlyMine} onCheckedChange={setOnlyMine} />
+      </PageHeader>
 
       {days.size === 0 && (
-        <p className="rounded-xl border border-dashed border-border p-16 text-center text-muted-foreground">
-          {onlyMine ? 'You have not added any sessions yet.' : 'No upcoming sessions. They show up here after you register for an event with an agenda.'}
-        </p>
+        <EmptyState
+          title={onlyMine ? 'Your plan is empty' : 'No upcoming sessions'}
+          description={onlyMine ? 'Turn off "Only my plan" and add the sessions you want to see.' : 'They show up here after you register for an event with an agenda.'}
+        />
       )}
 
-      {[...days].map(([day, list]) => (
-        <section key={day} className="space-y-4">
-          <h2 className="text-xl font-semibold">{day}</h2>
-          {list.map((session) => (
-            <Card key={session.id}>
-              <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-center">
-                <p className="shrink-0 font-mono text-sm md:w-32">{format(session.startTime, 'HH:mm')} to {format(session.endTime, 'HH:mm')}</p>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="font-semibold">{session.title}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {[session.eventTitle, session.speakerName, session.roomLocation ?? session.track].filter(Boolean).join(', ')}
-                  </p>
-                  {session.matches && <Badge variant="secondary">Matches your interest in {session.matches}</Badge>}
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="icon" asChild>
-                    <a href={googleCalendarUrl(session)} target="_blank" rel="noopener noreferrer" aria-label={`Add ${session.title} to Google Calendar`}><CalendarPlus className="h-4 w-4" /></a>
-                  </Button>
-                  <Button variant={session.isBookmarked ? 'secondary' : 'default'} onClick={() => toggle(session)}>
-                    {session.isBookmarked ? <><Check className="mr-2 h-4 w-4" /> In my plan</> : <><Plus className="mr-2 h-4 w-4" /> Add to plan</>}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </section>
-      ))}
-    </div>
+      <div className="space-y-8">
+        {[...days].map(([day, list]) => (
+          <section key={day}>
+            <h2 className="mb-3 text-h3 text-notion-ink">{day}</h2>
+            <ol className="divide-y divide-border rounded-xl border border-border bg-card">
+              {list.map((session) => (
+                <li key={session.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:gap-5">
+                  <p className="tabular shrink-0 font-mono text-caption text-notion-ink-secondary md:w-28">{format(session.startTime, 'HH:mm')} to {format(session.endTime, 'HH:mm')}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-body-sm font-medium text-notion-ink">{session.title}</p>
+                    <p className="text-caption text-notion-ink-muted">{[session.eventTitle, session.speakerName, session.roomLocation ?? session.track].filter(Boolean).join(' · ')}</p>
+                    {session.matches && <p className="mt-1 text-caption text-brand">You like {session.matches}</p>}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                      <a href={generateGoogleCalendarUrl(session)} target="_blank" rel="noopener noreferrer" aria-label={`Add ${session.title} to Google Calendar`} title="Add to Google Calendar"><CalendarPlus strokeWidth={1.5} /></a>
+                    </Button>
+                    <Button size="sm" variant={session.isBookmarked ? 'secondary' : 'outline'} aria-pressed={session.isBookmarked} onClick={() => toggle(session)}>
+                      {session.isBookmarked ? 'In my plan' : 'Add to plan'}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }

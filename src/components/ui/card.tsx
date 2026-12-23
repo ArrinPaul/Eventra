@@ -2,17 +2,16 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/core/utils/utils"
 
-// Separation comes from surface tone + soft shadow, not borders.
 const cardVariants = cva(
-  "rounded-2xl text-notion-ink transition-all duration-200",
+  "rounded-xl border border-border bg-card text-notion-ink",
   {
     variants: {
       variant: {
-        default: "bg-notion-surface shadow-notion-soft",
-        soft: "bg-notion-sunken",
-        elevated: "bg-notion-surface shadow-notion-elevated",
-        "elevated-hover": "bg-notion-surface shadow-notion-soft hover:shadow-notion-elevated hover:-translate-y-0.5",
-        outline: "bg-transparent border border-notion-hairline",
+        default: "",
+        soft: "border-transparent bg-notion-sunken",
+        elevated: "",
+        "elevated-hover": "transition-colors hover:border-input",
+        outline: "bg-transparent",
       },
     },
     defaultVariants: {
@@ -35,7 +34,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col space-y-1.5 p-6", className)}
+    className={cn("flex flex-col space-y-1 p-5", className)}
     {...props}
   />
 ))
@@ -72,7 +71,7 @@ const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
+  <div ref={ref} className={cn("p-5 pt-0", className)} {...props} />
 ))
 CardContent.displayName = "CardContent"
 
@@ -82,7 +81,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center p-6 pt-0", className)}
+    className={cn("flex items-center p-5 pt-0", className)}
     {...props}
   />
 ))

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortSponsorsByTier, tierBadgeStyles, tierPriority } from '@/core/utils/sponsors';
+import { sortSponsorsByTier, tierPriority } from '@/core/utils/sponsors';
 
 describe('Sponsor & Exhibitor Virtual Booth Engine', () => {
   it('correctly sorts sponsors according to tier hierarchy', () => {
@@ -50,14 +50,7 @@ describe('Sponsor & Exhibitor Virtual Booth Engine', () => {
     expect(sorted[2].name).toBe('Zeta Inc');
   });
 
-  it('provides distinct badge styling and labels for all tiers', () => {
-    expect(tierBadgeStyles.title.label).toBe('TITLE SPONSOR');
-    expect(tierBadgeStyles.platinum.label).toBe('PLATINUM');
-    expect(tierBadgeStyles.gold.label).toBe('GOLD');
-    expect(tierBadgeStyles.silver.label).toBe('SILVER');
-    expect(tierBadgeStyles.bronze.label).toBe('BRONZE');
-    expect(tierBadgeStyles.community.label).toBe('COMMUNITY PARTNER');
-
+  it('orders the tiers', () => {
     expect(tierPriority.title).toBeLessThan(tierPriority.platinum);
     expect(tierPriority.platinum).toBeLessThan(tierPriority.gold);
     expect(tierPriority.gold).toBeLessThan(tierPriority.silver);

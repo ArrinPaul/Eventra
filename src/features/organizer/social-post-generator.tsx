@@ -28,9 +28,9 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
           hashtags: ['#Eventra', '#Networking', '#TechEvent']
         };
       }));
-      toast({ title: 'Social posts generated!' });
+      toast({ title: 'Drafts ready' });
     } catch (e: any) {
-      toast({ title: 'Generation failed', description: e.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: e.message, variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -56,35 +56,35 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
     navigator.clipboard.writeText(content);
     setCopiedIndex(index);
     setTimeout(() => setCopiedIndex(null), 2000);
-    toast({ title: 'Copied to clipboard' });
+    toast({ title: 'Copied' });
   };
 
   return (
     <Card className="bg-card border-border text-foreground">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Share2 className="h-5 w-5 text-purple-400" />
-          AI Social Promo
+          <Share2 className="h-5 w-5 text-muted-foreground" />
+          Posts for social media
         </CardTitle>
         <CardDescription className="text-muted-foreground text-xs">
-          Generate platform-ready posts to promote your event.
+          Drafts to edit before you post them.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {!posts ? (
           <Button 
-            className="w-full bg-purple-600 hover:bg-purple-500"
+            className="w-full bg-primary hover:bg-primary"
             onClick={handleGenerate}
             disabled={loading}
           >
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-            Generate Promo Posts
+            Write drafts
           </Button>
         ) : (
           <Tabs defaultValue={posts[0].platform} className="w-full">
             <TabsList className="bg-card border-border w-full justify-start overflow-x-auto h-auto p-1">
               {posts.map((p) => (
-                <TabsTrigger key={p.platform} value={p.platform} className="text-[10px] data-[state=active]:bg-purple-600 py-1 px-3">
+                <TabsTrigger key={p.platform} value={p.platform} className="text-xs data-[state=active]:bg-primary py-1 px-3">
                   <p.icon className="h-3 w-3 mr-1" />
                   {p.platform.split(' ')[0]}
                 </TabsTrigger>
@@ -96,13 +96,13 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
                   <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">{p.content}</p>
                   <div className="mt-3 flex flex-wrap gap-1">
                     {p.hashtags.map((h: string) => (
-                      <span key={h} className="text-[10px] text-purple-400 font-medium">{h}</span>
+                      <span key={h} className="text-xs text-muted-foreground font-medium">{h}</span>
                     ))}
                   </div>
                   <div className="flex gap-2 mt-4">
                     <Button 
                       size="sm" 
-                      className="flex-1 bg-purple-600 hover:bg-purple-500 h-8 text-[10px]"
+                      className="flex-1 bg-primary hover:bg-primary h-8 text-xs"
                       onClick={() => handleShare(p.content, p.platform)}
                     >
                       <Send className="h-3 w-3 mr-1" />
@@ -111,10 +111,10 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
                     <Button 
                       variant="outline"
                       size="sm" 
-                      className="h-8 border-border text-[10px]"
+                      className="h-8 border-border text-xs"
                       onClick={() => handleCopy(p.content + '\n\n' + p.hashtags.join(' '), i)}
                     >
-                      {copiedIndex === i ? <Check className="h-3 w-3 text-green-400" /> : <Copy className="h-3 w-3" />}
+                      {copiedIndex === i ? <Check className="h-3 w-3 text-data-positive" /> : <Copy className="h-3 w-3" />}
                     </Button>
                   </div>
                 </div>
@@ -123,7 +123,7 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
             <Button 
               variant="link" 
               size="sm" 
-              className="text-muted-foreground text-[10px] w-full mt-2"
+              className="text-muted-foreground text-xs w-full mt-2"
               onClick={() => setPosts(null)}
             >
               Regenerate

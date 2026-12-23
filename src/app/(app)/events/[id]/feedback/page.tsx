@@ -1,32 +1,28 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getEventById } from '@/app/actions/events';
 import { getFeedbackTemplates } from '@/app/actions/feedback';
-import { FeedbackSubmissionForm } from '@/features/feedback/feedback-submission-form';
-import { notFound } from 'next/navigation';
-import { auth } from '@/lib/auth';
+import { PageHeader } from '@/components/layout/page-header';
+import { FeedbackForm, type FeedbackQuestion } from '@/features/feedback/feedback-form';
+
+export const metadata: Metadata = { title: 'Give feedback' };
 
 export default async function EventFeedbackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { userId } = await auth();
-  if (!userId) return <div>Please login to submit feedback.</div>;
-
   const event = await getEventById(id);
   if (!event) notFound();
 
   const templates = await getFeedbackTemplates(id);
-  // Use event-specific template or a default one
-  const template = templates.find(t => t.eventId === id) || templates[0] || {
-    title: "Event Feedback",
-    description: "Please share your thoughts with us.",
-    questions: []
-  };
+  const template = templates.find((t) => t.eventId === id) ?? templates[0];
 
   return (
-    <div className="container py-12">
-      <FeedbackSubmissionForm 
-        eventId={id} 
-        eventTitle={event.title} 
-        template={template as any} 
+    <div className="mx-auto max-w-xl">
+      <PageHeader
+        title={`How was ${event.title}?`}
+        description={template?.description ?? 'It takes about a minute. The organizer does not see your name.'}
+        back={{ href: `/events/${id}`, label: event.title }}
       />
+      <FeedbackForm eventId={id} questions={(template?.questions as FeedbackQuestion[]) ?? []} />
     </div>
   );
 }

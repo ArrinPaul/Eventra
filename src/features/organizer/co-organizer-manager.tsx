@@ -97,11 +97,11 @@ export function CoOrganizerManager({
         const updatedUsers = await getUsersByIds([...coOrganizerIds, targetUser.id]);
         setCoOrganizers(updatedUsers);
       } else {
-        toast({ title: "Error", description: "Failed to update event.", variant: "destructive" });
+        toast({ title: 'That did not work', description: "Failed to update event.", variant: "destructive" });
       }
     } catch (error) {
       console.error(error);
-      toast({ title: "Error", description: "Failed to add co-organizer.", variant: "destructive" });
+      toast({ title: 'That did not work', description: "Failed to add co-organizer.", variant: "destructive" });
     } finally {
       setIsSearching(false);
       setIsUpdating(false);
@@ -118,46 +118,46 @@ export function CoOrganizerManager({
         toast({ title: "Co-organizer removed" });
         setCoOrganizers(prev => prev.filter(u => u.id !== userId));
       } else {
-        toast({ title: "Error", description: "Failed to update event.", variant: "destructive" });
+        toast({ title: 'That did not work', description: "Failed to update event.", variant: "destructive" });
       }
     } catch (error) {
-      toast({ title: "Error", description: "Failed to remove co-organizer.", variant: "destructive" });
+      toast({ title: 'That did not work', description: "Failed to remove co-organizer.", variant: "destructive" });
     } finally {
       setIsUpdating(false);
     }
   };
 
   return (
-    <Card className="bg-card border-border/50 text-foreground rounded-[2rem] shadow-xl overflow-hidden">
-      <CardHeader className="bg-primary/[0.02] border-b border-border/50 p-8">
-        <CardTitle className="text-2xl font-black font-headline flex items-center gap-3">
+    <Card className="bg-card border-border/50 text-foreground rounded-xl overflow-hidden">
+      <CardHeader className="bg-primary/[0.02] border-b border-border/50 p-6">
+        <CardTitle className="text-2xl font-semibold font-headline flex items-center gap-3">
           <ShieldCheck className="text-primary h-7 w-7" />
-          Co-Organizers
+          Co-organizers
         </CardTitle>
         <CardDescription className="text-muted-foreground font-medium">
-          Share management permissions with other team members.
+          They can edit the event and see everyone registered.
         </CardDescription>
       </CardHeader>
-      <CardContent className="p-8 space-y-8">
+      <CardContent className="p-6 space-y-8">
         {/* Main Organizer */}
         <div className="space-y-4">
-          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]">Main Organizer</p>
+          <p className="text-xs font-semibold text-muted-foreground">Main organizer</p>
           <div className="flex items-center gap-4 p-4 bg-muted/30 rounded-2xl border border-border/50">
             <Avatar className="h-12 w-12 border-2 border-primary/20">
               <AvatarImage src={organizerImage} />
-              <AvatarFallback className="bg-primary/10 text-primary font-bold">{organizerName?.charAt(0)}</AvatarFallback>
+              <AvatarFallback className="bg-primary/10 text-primary font-semibold">{organizerName?.charAt(0)}</AvatarFallback>
             </Avatar>
             <div>
-              <p className="font-bold text-foreground">{organizerName || 'Owner'}</p>
+              <p className="font-semibold text-foreground">{organizerName || 'Owner'}</p>
               <p className="text-xs font-medium text-muted-foreground">{organizerEmail}</p>
             </div>
-            <Badge className="ml-auto bg-primary/10 text-primary border-primary/20 font-black px-3 py-1 text-[10px]">OWNER</Badge>
+            <Badge className="ml-auto bg-primary/10 text-primary border-primary/20 font-semibold px-3 py-1 text-xs">Owner</Badge>
           </div>
         </div>
 
         {/* Team Members */}
         <div className="space-y-4">
-          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]">Co-Organizers</p>
+          <p className="text-xs font-semibold text-muted-foreground">Co-organizers</p>
           <div className="space-y-3">
             {loading ? (
               <div className="text-center py-10">
@@ -176,11 +176,11 @@ export function CoOrganizerManager({
                 <div key={coOp.id} className="flex items-center gap-4 p-4 bg-card rounded-2xl border border-border/50 group hover:border-primary/30 transition-colors">
                   <Avatar className="h-12 w-12 border-2 border-border">
                     <AvatarImage src={coOp.image || undefined} />
-                    <AvatarFallback className="bg-muted text-muted-foreground font-bold">{coOp.name?.charAt(0)}</AvatarFallback>
+                    <AvatarFallback className="bg-muted text-muted-foreground font-semibold">{coOp.name?.charAt(0)}</AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="font-bold text-foreground">{coOp.name}</p>
-                    <p className="text-[10px] font-medium text-muted-foreground">{coOp.email}</p>
+                    <p className="font-semibold text-foreground">{coOp.name}</p>
+                    <p className="text-xs font-medium text-muted-foreground">{coOp.email}</p>
                   </div>
                   <Button 
                     variant="ghost" 
@@ -199,7 +199,7 @@ export function CoOrganizerManager({
 
         {/* Add New */}
         <div className="pt-8 border-t border-border/50 space-y-4">
-          <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Invite by Email</Label>
+          <Label className="text-xs font-semibold text-muted-foreground">Invite by email</Label>
           <div className="flex gap-3">
             <div className="relative flex-1">
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -214,7 +214,7 @@ export function CoOrganizerManager({
               onClick={handleAddByEmail} 
               disabled={isSearching || isUpdating || !email}
               size="lg"
-              className="h-14 px-8 rounded-2xl font-black"
+              className="h-14 px-8 rounded-2xl font-semibold"
             >
               {isUpdating ? <Loader2 className="h-5 w-5 animate-spin" /> : <UserPlus className="h-5 w-5 mr-2" />}
               Invite

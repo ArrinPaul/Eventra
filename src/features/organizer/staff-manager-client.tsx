@@ -69,10 +69,10 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
   const [isUpdating, setIsUpdating] = useState(false);
 
   const availablePermissions = [
-    { id: 'scan_tickets', label: 'Scan Tickets', desc: 'Allow user to use check-in scanner.' },
-    { id: 'manage_content', label: 'Manage Content', desc: 'Edit event details and agenda.' },
-    { id: 'view_analytics', label: 'View Analytics', desc: 'Access registration and feedback reports.' },
-    { id: 'manage_staff', label: 'Manage Staff', desc: 'Add or remove other staff members.' },
+    { id: 'scan_tickets', label: 'Scan tickets', desc: 'Allow user to use check-in scanner.' },
+    { id: 'manage_content', label: 'Manage content', desc: 'Edit event details and agenda.' },
+    { id: 'view_analytics', label: 'View analytics', desc: 'Access registration and feedback reports.' },
+    { id: 'manage_staff', label: 'Manage staff', desc: 'Add or remove other staff members.' },
   ];
 
   const loadStaff = useCallback(async () => {
@@ -100,11 +100,11 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
     setIsInviting(true);
     try {
       await addEventStaff(eventId, inviteEmail, inviteRole);
-      toast({ title: "Staff Added", description: `${inviteEmail} is now a ${inviteRole}.` });
+      toast({ title: 'Staff added', description: `${inviteEmail} is now a ${inviteRole}.` });
       setInviteEmail('');
       loadStaff();
     } catch (error: any) {
-      toast({ title: "Invite Failed", description: error.message, variant: "destructive" });
+      toast({ title: 'They were not added', description: error.message, variant: "destructive" });
     } finally {
       setIsInviting(false);
     }
@@ -115,11 +115,11 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
     setIsUpdating(true);
     try {
       await updateEventStaff(editingStaff.id, { permissions: tempPermissions });
-      toast({ title: "Permissions Updated" });
+      toast({ title: 'Permissions updated' });
       setEditingStaff(null);
       loadStaff();
     } catch (e) {
-      toast({ title: "Update Failed", variant: "destructive" });
+      toast({ title: 'Update failed', variant: "destructive" });
     } finally {
       setIsUpdating(false);
     }
@@ -136,10 +136,10 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
 
     try {
       await removeEventStaff(staffId);
-      toast({ title: "Staff Removed" });
+      toast({ title: 'Staff removed' });
       loadStaff();
     } catch (error: any) {
-      toast({ title: "Removal Failed", variant: "destructive" });
+      toast({ title: 'Removal failed', variant: "destructive" });
     }
   };
 
@@ -171,7 +171,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
         }
 
         toast({ 
-          title: "Import Complete", 
+          title: 'Import complete', 
           description: `Successfully added ${success} staff. Failed: ${fail}.`,
         });
         loadStaff();
@@ -186,9 +186,9 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
 
   const getRoleIcon = (role: string) => {
     switch (role.toLowerCase()) {
-      case 'speaker': return <Mic size={14} className="text-purple-400" />;
+      case 'speaker': return <Mic size={14} className="text-muted-foreground" />;
       case 'admin': return <Shield size={14} className="text-primary" />;
-      default: return <Users size={14} className="text-emerald-400" />;
+      default: return <Users size={14} className="text-data-positive" />;
     }
   };
 
@@ -199,16 +199,16 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
         {/* Invite Form */}
         <Card className="bg-card border-border text-foreground h-fit">
           <CardHeader>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
+            <CardTitle className="text-xl font-semibold flex items-center gap-2">
               <UserPlus size={20} className="text-primary" />
-              Add Event Staff
+              Add someone
             </CardTitle>
-            <CardDescription>Invite team members to help manage {eventTitle}.</CardDescription>
+            <CardDescription>They need an Eventra account. {eventTitle}.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleInvite} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email">User Email</Label>
+                <Label htmlFor="email">User email</Label>
                 <Input 
                   id="email" 
                   type="email" 
@@ -223,24 +223,24 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
                 <Label htmlFor="role">Role</Label>
                 <select 
                   id="role"
-                  className="w-full bg-card border border-border rounded-md p-2 text-sm focus:ring-1 focus:ring-cyan-500 outline-none"
+                  className="w-full bg-card border border-border rounded-md p-2 text-sm focus:ring-1 focus:ring-border outline-none"
                   value={inviteRole}
                   onChange={e => setInviteRole(e.target.value)}
                 >
                   <option value="volunteer" className="bg-card">Volunteer</option>
                   <option value="speaker" className="bg-card">Speaker</option>
                   <option value="moderator" className="bg-card">Moderator</option>
-                  <option value="admin" className="bg-card">Event Admin</option>
+                  <option value="admin" className="bg-card">Event admin</option>
                 </select>
               </div>
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90" disabled={isInviting}>
                 {isInviting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Mail className="h-4 w-4 mr-2" />}
-                Send Invitation
+                Send invitation
               </Button>
             </form>
           </CardContent>
           <CardFooter className="border-t border-border/50 pt-6 flex flex-col items-start gap-4">
-            <Label className="text-xs text-muted-foreground uppercase font-black">Bulk Import (CSV)</Label>
+            <Label className="text-xs text-muted-foreground font-semibold">Add many</Label>
             <div className="flex gap-2 w-full">
               <div className="relative flex-1">
                 <Input 
@@ -253,7 +253,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
                   <FileUp className="h-4 w-4 mr-2" /> Upload CSV
                 </Button>
               </div>
-              <Button variant="ghost" size="icon" className="border border-border" title="Download Template">
+              <Button variant="ghost" size="icon" className="border border-border" title="Download template">
                 <Download size={16} />
               </Button>
             </div>
@@ -265,13 +265,13 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
           <CardHeader className="border-b border-border/50 pb-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <CardTitle>Team Roster</CardTitle>
-                <CardDescription>{staff.length} members managing this event</CardDescription>
+                <CardTitle>Team</CardTitle>
+                <CardDescription>{staff.length} people</CardDescription>
               </div>
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
-                  placeholder="Search team..." 
+                  placeholder="Search team" 
                   className="pl-9 bg-card border-border"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -289,17 +289,17 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
                 {filteredStaff.map((member) => (
                   <div key={member.id} className="flex items-center justify-between p-4 hover:bg-card transition-colors">
                     <div className="flex items-center gap-4">
-                      <div className="relative h-10 w-10 rounded-full bg-cyan-900/20 overflow-hidden">
+                      <div className="relative h-10 w-10 rounded-full bg-muted overflow-hidden">
                         {member.user.image ? (
                           <Image src={member.user.image} fill className="object-cover" alt="" />
                         ) : (
-                          <div className="h-full w-full flex items-center justify-center font-bold text-primary">
+                          <div className="h-full w-full flex items-center justify-center font-semibold text-primary">
                             {(member.user.name || member.user.email)[0].toUpperCase()}
                           </div>
                         )}
                       </div>
                       <div>
-                        <p className="font-bold text-sm">{member.user.name || 'Staff User'}</p>
+                        <p className="font-semibold text-sm">{member.user.name || 'Staff user'}</p>
                         <p className="text-xs text-muted-foreground">{member.user.email}</p>
                       </div>
                     </div>
@@ -322,7 +322,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="text-muted-foreground hover:text-destructive hover:bg-red-400/10 h-8 w-8"
+                        className="text-muted-foreground hover:text-destructive hover:bg-data-negative-soft h-8 w-8"
                         onClick={() => handleRemove(member.id)}
                       >
                         <Trash2 size={16} />
@@ -333,7 +333,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
                 {filteredStaff.length === 0 && (
                   <div className="py-20 text-center text-muted-foreground">
                     <Users className="h-12 w-12 mx-auto mb-4 opacity-10" />
-                    <p>No staff members found matching your search.</p>
+                    <p>Nobody matches.</p>
                   </div>
                 )}
               </div>
@@ -344,11 +344,11 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
 
       {/* Permission Dialog */}
       <Dialog open={!!editingStaff} onOpenChange={(open) => !open && setEditingStaff(null)}>
-        <DialogContent className="bg-gray-950 border-border text-foreground">
+        <DialogContent className="bg-primary border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Edit Permissions</DialogTitle>
+            <DialogTitle>Edit permissions</DialogTitle>
             <DialogDescription>
-              Assign granular access for {editingStaff?.user.name || editingStaff?.user.email}
+              What can they do: {editingStaff?.user.name || editingStaff?.user.email}
             </DialogDescription>
           </DialogHeader>
           
@@ -361,7 +361,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
                   onCheckedChange={() => togglePermission(perm.id)}
                 />
                 <div className="space-y-1 leading-none">
-                  <Label htmlFor={perm.id} className="text-sm font-bold cursor-pointer">{perm.label}</Label>
+                  <Label htmlFor={perm.id} className="text-sm font-semibold cursor-pointer">{perm.label}</Label>
                   <p className="text-xs text-muted-foreground">{perm.desc}</p>
                 </div>
               </div>
@@ -372,7 +372,7 @@ export function StaffManagerClient({ eventId, eventTitle }: StaffManagerProps) {
             <Button variant="ghost" onClick={() => setEditingStaff(null)}>Cancel</Button>
             <Button className="bg-primary hover:bg-primary/90" onClick={handleUpdatePermissions} disabled={isUpdating}>
               {isUpdating ? <Loader2 size={16} className="animate-spin mr-2" /> : <Shield size={16} className="mr-2" />}
-              Save Permissions
+              Save permissions
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -62,9 +62,9 @@ export default function EditMapPage({ params }: { params: Promise<{ id: string }
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Edit Event Map</h1>
+        <h1 className="text-2xl font-semibold">Edit the venue map</h1>
         <p className="text-muted-foreground">
-          Upload a floor plan, place nodes, and connect them to create a navigable map
+          Upload a floor plan, mark places on it and connect them so people can find their way
         </p>
       </div>
 

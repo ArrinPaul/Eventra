@@ -58,8 +58,8 @@ export function CalendarExportButton({
     downloadIcsFile(title, icsContent);
 
     toast({
-      title: 'Calendar File Downloaded! 📅',
-      description: 'Open the .ics file to import into Apple Calendar, Outlook, or mobile apps.',
+      title: 'Calendar file downloaded',
+      description: 'Open it to add the sessions to your calendar app.',
     });
   };
 
@@ -83,22 +83,22 @@ export function CalendarExportButton({
         ) : (
           <Button variant={variant} size={size} className={className}>
             <CalendarIcon className="w-3.5 h-3.5 mr-1.5 text-primary" />
-            Add to Calendar
+            Add to calendar
           </Button>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 font-sans">
         <DropdownMenuLabel className="text-xs text-muted-foreground font-medium">
-          {session ? 'Sync Session' : 'Export Conference'}
+          {session ? 'Add to calendar' : 'Add all to calendar'}
         </DropdownMenuLabel>
         
         {session && (
           <>
             <DropdownMenuItem onClick={handleGoogleCalendar} className="rounded-xl text-xs gap-2 cursor-pointer">
-              <span className="w-2 h-2 rounded-full bg-blue-500" /> Google Calendar
+              <span className="w-2 h-2 rounded-full bg-primary" /> Google Calendar
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleOutlookCalendar} className="rounded-xl text-xs gap-2 cursor-pointer">
-              <span className="w-2 h-2 rounded-full bg-sky-500" /> Outlook Web
+              <span className="w-2 h-2 rounded-full bg-primary" /> Outlook Web
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
@@ -106,7 +106,7 @@ export function CalendarExportButton({
 
         <DropdownMenuItem onClick={handleDownloadIcs} className="rounded-xl text-xs gap-2 cursor-pointer font-medium text-foreground">
           <Download className="w-3.5 h-3.5 text-primary" />
-          Download .ics File (Apple / Outlook)
+          Calendar file (.ics)
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

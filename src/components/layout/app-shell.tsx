@@ -31,8 +31,8 @@ export function AppShell({ children, features }: { children: React.ReactNode; fe
       <ErrorBoundary>
         <Sidebar features={features} />
       </ErrorBoundary>
-      <main className="flex-1 md:ml-[260px] transition-[margin] duration-300 min-w-0 pt-14 md:pt-0">
-        <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 md:p-10">
+      <main className="min-w-0 flex-1 pt-14 md:ml-60 md:pt-0">
+        <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-8">
           <ErrorBoundary>{children}</ErrorBoundary>
         </div>
       </main>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { usePolling } from '@/hooks/use-polling';
@@ -15,15 +15,6 @@ export function NotificationWatcher() {
   const { user } = useAuth();
   const { toast } = useToast();
   const seenUntilRef = useRef(Date.now());
-
-  useEffect(() => {
-    // 1. Request browser notification permission on mount
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'default') {
-        Notification.requestPermission();
-      }
-    }
-  }, []);
 
   usePolling(async () => {
     const fresh = (await getNotifications(5)).filter((n) => new Date(n.createdAt).getTime() > seenUntilRef.current);

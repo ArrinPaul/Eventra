@@ -70,8 +70,8 @@ export function MediaModerationClient({ eventId, eventTitle }: MediaModerationPr
       await moderateMedia(mediaId, action);
       setPending(prev => prev.filter(m => m.id !== mediaId));
       toast({ 
-        title: action === 'approve' ? "Photo Approved" : "Photo Rejected",
-        description: action === 'approve' ? "It is now visible in the live gallery." : "The photo has been permanently removed."
+        title: action === 'approve' ? 'Photo approved' : 'Photo rejected',
+        description: action === 'approve' ? '' : ''
       });
     } catch (e) {
       toast({ title: "Action failed", variant: "destructive" });
@@ -84,15 +84,15 @@ export function MediaModerationClient({ eventId, eventTitle }: MediaModerationPr
     <div className="space-y-8 text-foreground">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-black italic">MEDIA MODERATION</h1>
-          <p className="text-muted-foreground">Review community photos for <span className="text-foreground font-bold">{eventTitle}</span></p>
+          <h1 className="text-h1 font-semibold">Photos to approve</h1>
+          <p className="text-muted-foreground">Sent in for <span className="text-foreground font-semibold">{eventTitle}</span></p>
         </div>
         <div className="flex gap-3">
            <Button variant="outline" className="border-border" onClick={loadPending}>
               <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} /> Refresh
            </Button>
-           <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/20 px-4 py-2">
-              {pending.length} PENDING REVIEW
+           <Badge variant="outline" className="bg-data-warning-soft text-data-warning border-data-warning/30 px-4 py-2">
+              {pending.length} Waiting
            </Badge>
         </div>
       </div>
@@ -104,9 +104,9 @@ export function MediaModerationClient({ eventId, eventTitle }: MediaModerationPr
       ) : pending.length === 0 ? (
         <Card className="bg-card border-border text-center py-32 border-2 border-dashed">
            <CardContent>
-              <CheckCircle2 className="h-16 w-16 text-emerald-500 mx-auto mb-4 opacity-20" />
-              <h3 className="text-xl font-black text-muted-foreground uppercase italic">Inbox Zero</h3>
-              <p className="text-sm text-gray-600 mt-1">All community photos have been moderated.</p>
+              <CheckCircle2 className="h-16 w-16 text-data-positive mx-auto mb-4 opacity-20" />
+              <h3 className="text-xl font-semibold text-muted-foreground">Nothing to approve</h3>
+              <p className="text-sm text-muted-foreground mt-1">New photos show up here first.</p>
            </CardContent>
         </Card>
       ) : (
@@ -117,42 +117,42 @@ export function MediaModerationClient({ eventId, eventTitle }: MediaModerationPr
                   <Image src={media.url} alt="pending" fill className="object-cover" />
                   <div className="absolute inset-0 bg-background/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                      <Button variant="ghost" className="text-foreground" asChild>
-                        <a href={media.url} target="_blank"><Eye className="mr-2 h-4 w-4" /> View Full</a>
+                        <a href={media.url} target="_blank"><Eye className="mr-2 h-4 w-4" /> View</a>
                      </Button>
                   </div>
                </div>
                <CardContent className="p-6 space-y-6">
                   <div className="flex items-center gap-3">
-                     <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-xs">
+                     <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center font-semibold text-primary text-xs">
                         {media.author.name?.[0] || 'U'}
                      </div>
                      <div>
-                        <p className="text-sm font-bold truncate">{media.author.name || 'Anonymous'}</p>
-                        <p className="text-[10px] text-muted-foreground truncate">{media.author.email}</p>
+                        <p className="text-sm font-semibold truncate">{media.author.name || 'Anonymous'}</p>
+                        <p className="text-xs text-muted-foreground truncate">{media.author.email}</p>
                      </div>
                   </div>
 
                   {media.caption && (
-                    <p className="text-xs text-muted-foreground italic line-clamp-2">"{media.caption}"</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2">"{media.caption}"</p>
                   )}
 
                   <div className="grid grid-cols-2 gap-3">
                      <Button 
-                       className="bg-emerald-600 hover:bg-emerald-500 text-foreground font-bold h-10"
+                       className="bg-data-positive hover:bg-data-positive text-foreground font-semibold h-10"
                        onClick={() => handleAction(media.id, 'approve')}
                        disabled={!!processingId}
                      >
                        {processingId === media.id ? <Loader2 className="animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                       APPROVE
+                       Approve
                      </Button>
                      <Button 
                        variant="ghost" 
-                       className="text-destructive hover:text-red-300 hover:bg-red-400/10 font-bold h-10"
+                       className="text-destructive hover:text-data-negative hover:bg-data-negative-soft font-semibold h-10"
                        onClick={() => handleAction(media.id, 'reject')}
                        disabled={!!processingId}
                      >
                        {processingId === media.id ? <Loader2 className="animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
-                       REJECT
+                       Reject
                      </Button>
                   </div>
                </CardContent>

@@ -47,12 +47,12 @@ export function AIToolsClient() {
       const res = await formatNotes(rawNotes);
       if (res.success) {
         setStructuredNotes(res.data);
-        toast({ title: 'Notes Structured' });
+        toast({ title: 'Notes sorted' });
       } else {
-        toast({ title: 'Operation Failed', description: res.error, variant: 'destructive' });
+        toast({ title: 'That did not work', description: res.error, variant: 'destructive' });
       }
     } catch (e) {
-      toast({ title: 'Operation Failed', variant: 'destructive' });
+      toast({ title: 'That did not work', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -65,29 +65,29 @@ export function AIToolsClient() {
       const res = await generateDiagram(diagramPrompt);
       if (res.success && res.code) {
         setMermaidCode(res.code);
-        toast({ title: 'Diagram Generated' });
+        toast({ title: 'Diagram ready' });
       } else {
-        toast({ title: 'Generation Failed', description: res.error, variant: 'destructive' });
+        toast({ title: 'That did not work', description: res.error, variant: 'destructive' });
       }
     } catch (e) {
-      toast({ title: 'Generation Failed', variant: 'destructive' });
+      toast({ title: 'That did not work', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-12 pb-24 px-6 md:px-10">
+    <div className="w-full max-w-6xl mx-auto space-y-8 pb-24 px-6 md:px-10">
       {/* HEADER SECTION */}
       <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-notion-hairline pb-10">
         <div className="space-y-3 text-left">
            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="bg-notion-canvas border-notion-hairline text-notion-ink-faint font-bold px-3 py-0.5 rounded-md shadow-sm uppercase text-[9px] tracking-widest">
-                Neural Augmentation
+              <Badge variant="outline" className="bg-notion-canvas border-notion-hairline text-notion-ink-faint font-semibold px-3 py-0.5 rounded-md shadow-sm text-xs">
+                Neural augmentation
               </Badge>
            </div>
-           <h1 className="text-4xl md:text-5xl font-display font-black tracking-tighter text-notion-ink uppercase">
-             AI Smart <span className="text-notion-primary italic">Tools.</span>
+           <h1 className="text-h1 font-display font-semibold text-notion-ink">
+             AI smart <span className="text-notion-primary">Tools.</span>
            </h1>
            <p className="text-lg text-notion-ink-muted font-medium max-w-2xl leading-relaxed">
              Advanced utilities for event organizers and attendees, powered by the Eventra Intelligence Mesh.
@@ -95,45 +95,45 @@ export function AIToolsClient() {
         </div>
       </header>
 
-      <div className="grid lg:grid-cols-12 gap-12">
+      <div className="grid lg:grid-cols-12 gap-8">
         {/* TOOL SELECTION */}
         <div className="lg:col-span-4 space-y-6">
            <div className="grid gap-4">
               {[
-                { id: 'notes', label: 'Notes Formatter', icon: FileText, desc: 'Structure raw session notes' },
-                { id: 'diagram', label: 'Text to Diagram', icon: Layers, desc: 'Generate Mermaid logic flows' },
-                { id: 'moderator', label: 'Safety Scanner', icon: ShieldCheck, desc: 'Real-time content moderation' },
+                { id: 'notes', label: 'Notes formatter', icon: FileText, desc: 'Structure raw session notes' },
+                { id: 'diagram', label: 'Text to diagram', icon: Layers, desc: 'Generate Mermaid logic flows' },
+                { id: 'moderator', label: 'Safety scanner', icon: ShieldCheck, desc: 'Real-time content moderation' },
               ].map((tool) => (
                 <button
                   key={tool.id}
                   onClick={() => setActiveTool(tool.id)}
                   className={cn(
-                    "w-full text-left p-6 rounded-[2rem] border transition-all duration-300 flex flex-col gap-3 group relative",
+                    "w-full text-left p-6 rounded-xl border transition-colors flex flex-col gap-3 group relative",
                     activeTool === tool.id 
-                      ? 'bg-white dark:bg-zinc-950 border-primary shadow-notion-elevated -translate-y-1' 
-                      : 'bg-notion-canvas-soft border-notion-hairline hover:border-notion-ink-faint hover:bg-notion-surface dark:hover:bg-zinc-900'
+                      ? 'bg-card border-primary -translate-y-1' 
+                      : 'bg-notion-canvas-soft border-notion-hairline hover:border-notion-ink-faint hover:bg-notion-surface'
                   )}
                 >
                    <div className={cn(
-                     "w-10 h-10 rounded-xl flex items-center justify-center transition-all",
+                     "w-10 h-10 rounded-xl flex items-center justify-center transition-colors",
                      activeTool === tool.id ? "bg-primary text-primary-foreground" : "bg-notion-canvas border border-notion-hairline text-notion-ink-faint group-hover:text-notion-ink"
                    )}>
                       <tool.icon className="w-5 h-5" />
                    </div>
                    <div>
-                      <h3 className="font-bold text-notion-ink leading-none">{tool.label}</h3>
-                      <p className="text-[10px] font-bold text-notion-ink-faint mt-1 uppercase tracking-widest">{tool.desc}</p>
+                      <h3 className="font-semibold text-notion-ink leading-none">{tool.label}</h3>
+                      <p className="text-xs font-semibold text-notion-ink-faint mt-1">{tool.desc}</p>
                    </div>
                 </button>
               ))}
            </div>
 
-           <div className="p-8 rounded-[2.5rem] bg-notion-primary/5 border border-notion-primary/10 space-y-4">
+           <div className="p-6 rounded-xl bg-notion-primary/5 border border-notion-primary/10 space-y-4">
               <div className="flex items-center gap-2 text-notion-primary">
                  <Sparkles className="w-4 h-4" />
-                 <span className="text-[10px] font-black uppercase tracking-widest">Mesh Intelligence</span>
+                 <span className="text-xs font-semibold">Mesh intelligence</span>
               </div>
-              <p className="text-xs font-medium text-notion-ink-muted leading-relaxed italic">
+              <p className="text-xs font-medium text-notion-ink-muted leading-relaxed">
                  "Our neural layer processes your data locally within the secure mesh, ensuring maximum privacy and minimal latency."
               </p>
            </div>
@@ -141,19 +141,19 @@ export function AIToolsClient() {
 
         {/* WORKSPACE */}
         <div className="lg:col-span-8">
-           <Card className="border-notion-hairline bg-white dark:bg-zinc-950 rounded-[2.5rem] shadow-notion-soft overflow-hidden min-h-[600px] flex flex-col">
-              <CardHeader className="p-8 border-b border-notion-hairline bg-notion-canvas-soft/30 flex flex-row items-center justify-between">
+           <Card className="border-notion-hairline bg-card rounded-xl shadow-notion-soft overflow-hidden min-h-[600px] flex flex-col">
+              <CardHeader className="p-6 border-b border-notion-hairline bg-notion-canvas-soft/30 flex flex-row items-center justify-between">
                  <div className="space-y-1">
-                    <CardTitle className="text-xl font-bold tracking-tight">Workspace_Active</CardTitle>
-                    <CardDescription className="text-xs font-bold uppercase tracking-widest">Syncing with Node_0x1</CardDescription>
+                    <CardTitle className="text-xl font-semibold">Workspace_Active</CardTitle>
+                    <CardDescription className="text-xs font-semibold">Syncing with node_0x1</CardDescription>
                  </div>
                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-[9px] font-black uppercase text-emerald-500 tracking-widest">Online</span>
+                    <div className="w-2 h-2 rounded-full bg-data-positive" />
+                    <span className="text-xs font-semibold text-data-positive">Online</span>
                  </div>
               </CardHeader>
 
-              <CardContent className="p-8 flex-1 flex flex-col gap-10">
+              <CardContent className="p-6 flex-1 flex flex-col gap-8">
                  <AnimatePresence mode="wait">
                     {activeTool === 'notes' && (
                       <motion.div 
@@ -162,33 +162,33 @@ export function AIToolsClient() {
                         className="flex-1 flex flex-col gap-8"
                       >
                          <div className="space-y-4">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-notion-ink-faint ml-1">Input Raw Notes</label>
+                            <label className="text-xs font-semibold text-notion-ink-faint ml-1">Input raw notes</label>
                             <Textarea 
                               placeholder="Paste your event notes, key takeaways, or session transcripts here..." 
-                              className="min-h-[200px] rounded-2xl border-notion-hairline bg-notion-canvas-soft/50 text-sm font-medium leading-loose focus:bg-notion-surface transition-all"
+                              className="min-h-[200px] rounded-2xl border-notion-hairline bg-notion-canvas-soft/50 text-sm font-medium leading-loose focus:bg-notion-surface transition-colors"
                               value={rawNotes}
                               onChange={(e) => setRawNotes(e.target.value)}
                             />
                          </div>
                          
-                         <Button onClick={handleFormatNotes} disabled={loading || !rawNotes.trim()} className="w-fit rounded-xl font-black px-10 h-12 shadow-notion-soft uppercase text-[10px] tracking-widest">
+                         <Button onClick={handleFormatNotes} disabled={loading || !rawNotes.trim()} className="w-fit rounded-xl font-semibold px-10 h-12 shadow-notion-soft text-xs">
                             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Terminal className="w-4 h-4 mr-2" />} 
-                            Process Intelligence
+                            Process intelligence
                          </Button>
 
                          {structuredNotes && (
-                           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8 p-8 rounded-[2rem] bg-notion-canvas-soft border border-notion-hairline shadow-inner">
+                           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8 p-6 rounded-xl bg-notion-canvas-soft border border-notion-hairline">
                               <div className="space-y-3">
-                                 <h4 className="text-sm font-black uppercase tracking-widest text-notion-primary">Executive Summary</h4>
+                                 <h4 className="text-sm font-semibold text-notion-primary">Executive summary</h4>
                                  <p className="text-base font-medium leading-loose text-notion-ink-muted">{structuredNotes.summary}</p>
                               </div>
                               <div className="space-y-4">
-                                 <h4 className="text-sm font-black uppercase tracking-widest text-notion-primary">Action Items</h4>
+                                 <h4 className="text-sm font-semibold text-notion-primary">Action items</h4>
                                  <div className="grid gap-3">
                                     {structuredNotes.actionItems.map((item, i) => (
-                                      <div key={i} className="flex items-start gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-notion-hairline">
-                                         <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                                         <span className="text-sm font-bold text-notion-ink">{item}</span>
+                                      <div key={i} className="flex items-start gap-4 p-4 rounded-2xl bg-card border border-notion-hairline">
+                                         <CheckCircle2 className="w-4 h-4 text-data-positive shrink-0 mt-0.5" />
+                                         <span className="text-sm font-semibold text-notion-ink">{item}</span>
                                       </div>
                                     ))}
                                  </div>
@@ -205,27 +205,27 @@ export function AIToolsClient() {
                         className="flex-1 flex flex-col gap-8"
                       >
                          <div className="space-y-4">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-notion-ink-faint ml-1">Flow Description</label>
+                            <label className="text-xs font-semibold text-notion-ink-faint ml-1">Flow description</label>
                             <Input 
                               placeholder="e.g., A sequence diagram where user logs in, auth responds, and dashboard loads" 
-                              className="h-14 rounded-2xl border-notion-hairline bg-notion-canvas-soft/50 text-sm font-bold uppercase tracking-widest focus:bg-notion-surface transition-all"
+                              className="h-14 rounded-2xl border-notion-hairline bg-notion-canvas-soft/50 text-sm font-semibold focus:bg-notion-surface transition-colors"
                               value={diagramPrompt}
                               onChange={(e) => setDiagramPrompt(e.target.value)}
                             />
                          </div>
                          
-                         <Button onClick={handleGenerateDiagram} disabled={loading || !diagramPrompt.trim()} className="w-fit rounded-xl font-black px-10 h-12 shadow-notion-soft uppercase text-[10px] tracking-widest">
+                         <Button onClick={handleGenerateDiagram} disabled={loading || !diagramPrompt.trim()} className="w-fit rounded-xl font-semibold px-10 h-12 shadow-notion-soft text-xs">
                             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Layers className="w-4 h-4 mr-2" />} 
-                            Generate Diagram
+                            Generate diagram
                          </Button>
 
                          {mermaidCode && (
                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-                              <p className="text-[10px] font-black uppercase tracking-widest text-notion-ink-faint ml-1">Mermaid_Protocol_Output</p>
-                              <div className="p-6 rounded-[1.5rem] bg-zinc-900 text-emerald-500 font-mono text-xs overflow-x-auto border border-zinc-800">
+                              <p className="text-xs font-semibold text-notion-ink-faint ml-1">Mermaid_Protocol_Output</p>
+                              <div className="p-6 rounded-xl bg-primary text-data-positive font-mono text-xs overflow-x-auto border border-border">
                                  <pre>{mermaidCode}</pre>
                               </div>
-                              <p className="text-xs text-notion-ink-muted italic">Copy this code into any Mermaid.js viewer to visualize your flow.</p>
+                              <p className="text-xs text-notion-ink-muted">Copy this code into any Mermaid.js viewer to visualize your flow.</p>
                            </motion.div>
                          )}
                       </motion.div>
@@ -235,18 +235,18 @@ export function AIToolsClient() {
                        <motion.div 
                         key="moderator" 
                         initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
-                        className="flex-1 flex flex-col items-center justify-center text-center p-12 space-y-8"
+                        className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-8"
                       >
-                         <div className="w-24 h-24 rounded-[2rem] bg-emerald-500/10 flex items-center justify-center text-emerald-500 border border-emerald-500/20">
+                         <div className="w-24 h-24 rounded-xl bg-data-positive-soft flex items-center justify-center text-data-positive border border-data-positive/30">
                             <ShieldCheck size={48} />
                          </div>
                          <div className="space-y-2">
-                            <h3 className="text-2xl font-bold tracking-tight">Active Sentinel</h3>
-                            <p className="text-sm font-medium text-notion-ink-muted max-w-sm mx-auto uppercase tracking-widest">The Safety Scanner is currently active and monitoring all activity feeds within the mesh.</p>
+                            <h3 className="text-2xl font-semibold">Active sentinel</h3>
+                            <p className="text-sm font-medium text-notion-ink-muted max-w-sm mx-auto">The Safety Scanner is currently active and monitoring all activity feeds within the mesh.</p>
                          </div>
-                         <div className="p-6 rounded-2xl bg-emerald-500/5 border border-emerald-500/10 flex items-center gap-4 w-full max-w-md">
-                            <Activity className="w-4 h-4 text-emerald-500 animate-pulse" />
-                            <span className="text-[10px] font-black uppercase text-emerald-500 tracking-[0.2em]">All Systems Protected</span>
+                         <div className="p-6 rounded-2xl bg-data-positive-soft border border-data-positive/30 flex items-center gap-4 w-full max-w-md">
+                            <Activity className="w-4 h-4 text-data-positive" />
+                            <span className="text-xs font-semibold text-data-positive">All systems protected</span>
                          </div>
                       </motion.div>
                     )}

@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (viewer.blocked === 'banned') {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="text-3xl font-bold tracking-tight">Your account is blocked</h1>
+        <h1 className="text-h1 font-semibold">Your account is blocked</h1>
         {viewer.banReason && <p>Reason: {viewer.banReason}</p>}
         {supportEmail && <p className="text-muted-foreground">If this is a mistake, write to {supportEmail}.</p>}
         <SignOutButton><Button variant="outline" className="w-fit">Sign out</Button></SignOutButton>

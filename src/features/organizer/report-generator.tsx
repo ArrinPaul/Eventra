@@ -63,7 +63,7 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
         loadReports();
       } else {
         const errMsg = 'error' in result ? result.error : 'Generation failed';
-        toast({ title: errMsg || 'Generation failed', variant: 'destructive' });
+        toast({ title: errMsg || 'That did not work', variant: 'destructive' });
       }
     } catch (e) {
       toast({ title: 'Report generation failed', variant: 'destructive' });
@@ -101,10 +101,10 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
     y += 15;
 
     const sections = [
-      { key: 'executiveSummary', title: 'Executive Summary' },
-      { key: 'performanceAnalysis', title: 'Performance Analysis' },
-      { key: 'feedbackAnalysis', title: 'Feedback Analysis' },
-      { key: 'keyAchievements', title: 'Key Achievements' },
+      { key: 'executiveSummary', title: 'Executive summary' },
+      { key: 'performanceAnalysis', title: 'Performance analysis' },
+      { key: 'feedbackAnalysis', title: 'Feedback analysis' },
+      { key: 'keyAchievements', title: 'Key achievements' },
       { key: 'recommendations', title: 'Recommendations' },
     ];
 
@@ -132,10 +132,10 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
   };
 
   const sections = [
-    { key: 'executiveSummary', title: 'Executive Summary', icon: FileText },
-    { key: 'performanceAnalysis', title: 'Performance Analysis', icon: BarChart3 },
-    { key: 'feedbackAnalysis', title: 'Feedback Analysis', icon: MessageSquare },
-    { key: 'keyAchievements', title: 'Key Achievements', icon: Sparkles },
+    { key: 'executiveSummary', title: 'Executive summary', icon: FileText },
+    { key: 'performanceAnalysis', title: 'Performance analysis', icon: BarChart3 },
+    { key: 'feedbackAnalysis', title: 'Feedback analysis', icon: MessageSquare },
+    { key: 'keyAchievements', title: 'Key achievements', icon: Sparkles },
     { key: 'recommendations', title: 'Recommendations', icon: TrendingUp },
   ];
 
@@ -144,8 +144,8 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
       <div className="flex items-center justify-between">
       {loadError && <LoadError what="previous reports" onRetry={loadReports} compact />}
         <div>
-          <h2 className="text-2xl font-bold">Event Report</h2>
-          <p className="text-muted-foreground text-sm">AI-generated post-event analysis</p>
+          <h2 className="text-2xl font-semibold">Event report</h2>
+          <p className="text-muted-foreground text-sm">A summary of how it went</p>
         </div>
         {report && (
           <div className="flex gap-2">
@@ -163,15 +163,15 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" /> Generate Report
+              <Sparkles className="h-5 w-5 text-primary" /> Generate report
             </CardTitle>
             <CardDescription>
-              Provide key highlights for a better report, or generate with just event data.
+              Add what went well, or leave it empty.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>Key Highlights (one per line, optional)</Label>
+              <Label>Key highlights (one per line, optional)</Label>
               <Textarea
                 placeholder="e.g. Record attendance&#10;Great speaker lineup&#10;Positive feedback"
                 rows={4}
@@ -181,7 +181,7 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
             </div>
             <Button onClick={handleGenerate} disabled={generating} className="w-full">
               {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
-              {generating ? 'Generating Report...' : 'Generate AI Report'}
+              {generating ? 'Writing' : 'Write report'}
             </Button>
           </CardContent>
         </Card>
@@ -213,22 +213,22 @@ export function ReportGenerator({ eventId }: ReportGeneratorProps) {
           ))}
 
           <Button variant="ghost" onClick={() => setReport(null)} className="w-full">
-            Generate New Report
+            Generate new report
           </Button>
         </div>
       )}
 
       {!loading && reports.length > 1 && (
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold">Previous Reports</h3>
+          <h3 className="text-lg font-semibold">Previous reports</h3>
           {reports.slice(1).map((r) => (
-            <Card key={r.id} className="cursor-pointer hover:shadow-md" onClick={() => {
+            <Card key={r.id} className="cursor-pointer" onClick={() => {
               try { setReport(JSON.parse(r.generatedContent)); } catch (e) {}
             }}>
               <CardContent className="p-4 flex items-center gap-3">
                 <FileText className="h-5 w-5 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="font-medium">{r.preparedBy || 'Event Report'}</p>
+                  <p className="font-medium">{r.preparedBy || 'Event report'}</p>
                   <p className="text-xs text-muted-foreground">{format(new Date(r.createdAt), 'PPpp')}</p>
                 </div>
                 <Badge variant="outline">View</Badge>

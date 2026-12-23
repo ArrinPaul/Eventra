@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -60,7 +60,6 @@ const professionalSchema = z.object({
   designation: z.string().min(2, 'Designation is required'),
   country: z.string().min(2, 'Country is required'),
   gender: z.enum(['male', 'female', 'other', 'prefer-not-to-say'], { required_error: 'Please select your gender' }),
-  bloodGroup: z.string().min(1, 'Blood group is required'),
 });
 
 // Step 2: Organizer Specific Schema
@@ -116,7 +115,7 @@ export function OnboardingWizard() {
 
   const professionalForm = useForm<ProfessionalFormData>({
     resolver: zodResolver(professionalSchema),
-    defaultValues: { company: '', designation: '', country: '', gender: 'male', bloodGroup: '' },
+    defaultValues: { company: '', designation: '', country: '', gender: 'male' },
   });
 
   const organizerForm = useForm<OrganizerFormData>({
@@ -181,7 +180,7 @@ export function OnboardingWizard() {
 
   const handleComplete = async () => {
     if (selectedInterests.length === 0) {
-      toast({ variant: 'destructive', title: 'Interests required', description: 'Please select at least one interest.' });
+      toast({ variant: 'destructive', title: 'Choose at least one interest', description: '' });
       return;
     }
 
@@ -208,20 +207,20 @@ export function OnboardingWizard() {
       }
 
       await updateUser(userData);
-      toast({ title: 'Welcome to Eventra!' });
+      toast({ title: 'Welcome to Eventra' });
       router.push(userType === 'organizer' ? '/organizer' : '/explore');
     } catch (error: unknown) {
-      toast({ variant: 'destructive', title: 'Setup failed', description: getErrorMessage(error) });
+      toast({ variant: 'destructive', title: 'Your profile was not saved', description: getErrorMessage(error) });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Card className="w-full max-w-2xl mx-auto shadow-xl">
+    <Card className="w-full max-w-2xl mx-auto">
       <CardHeader className="text-center pb-2">
-        <div className="flex items-center justify-center gap-2 mb-2"><CardTitle className="text-2xl">Complete Your Profile</CardTitle></div>
-        <CardDescription>Let&apos;s personalize your Eventra experience</CardDescription>
+        <div className="flex items-center justify-center gap-2 mb-2"><CardTitle className="text-2xl">Set up your profile</CardTitle></div>
+        <CardDescription>Two minutes. You can change all of it later.</CardDescription>
         <Progress value={progress} className="mt-4 h-2" />
       </CardHeader>
 
@@ -238,7 +237,7 @@ export function OnboardingWizard() {
             <Form {...profileForm}>
               <form className="space-y-4">
                 <FormField control={profileForm.control} name="displayName" render={({ field }) => (
-                  <FormItem><FormLabel>Full Name *</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Full name *</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={profileForm.control} name="bio" render={({ field }) => (
                   <FormItem><FormLabel>Bio</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
@@ -258,7 +257,7 @@ export function OnboardingWizard() {
             <form className="space-y-4">
               <FormField control={studentForm.control} name="college" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>College / University *</FormLabel>
+                  <FormLabel>College / university *</FormLabel>
                   <FormControl><Input placeholder="e.g. Stanford University" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
@@ -266,7 +265,7 @@ export function OnboardingWizard() {
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={studentForm.control} name="degree" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Degree Level *</FormLabel>
+                    <FormLabel>Degree level *</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select level" /></SelectTrigger></FormControl>
                       <SelectContent>
@@ -279,7 +278,7 @@ export function OnboardingWizard() {
                 )} />
                 <FormField control={studentForm.control} name="year" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Year of Study *</FormLabel>
+                    <FormLabel>Year of study *</FormLabel>
                     <Select onValueChange={(v) => field.onChange(parseInt(v))} defaultValue={field.value.toString()}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger></FormControl>
                       <SelectContent>
@@ -307,7 +306,7 @@ export function OnboardingWizard() {
                 )} />
                 <FormField control={professionalForm.control} name="designation" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Designation *</FormLabel>
+                    <FormLabel>Job title *</FormLabel>
                     <FormControl><Input placeholder="e.g. Senior Engineer" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -337,14 +336,6 @@ export function OnboardingWizard() {
                   </FormItem>
                 )} />
               </div>
-              <FormField control={professionalForm.control} name="bloodGroup" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Blood Group *</FormLabel>
-                  <FormControl><Input placeholder="e.g. O+" {...field} /></FormControl>
-                  <FormDescription>Required for event safety protocols.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )} />
             </form>
           </Form>
         )}
@@ -354,14 +345,14 @@ export function OnboardingWizard() {
             <form className="space-y-4">
               <FormField control={organizerForm.control} name="organizationName" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Organization Name *</FormLabel>
+                  <FormLabel>Organization name *</FormLabel>
                   <FormControl><Input placeholder="e.g. Tech Events Inc." {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <FormField control={organizerForm.control} name="designation" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Your Role *</FormLabel>
+                  <FormLabel>Your role *</FormLabel>
                   <FormControl><Input placeholder="e.g. Founder & CEO" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
@@ -380,8 +371,8 @@ export function OnboardingWizard() {
         {currentStep === 3 && (
           <div className="space-y-6">
             <div className="text-center space-y-2">
-              <h3 className="text-lg font-bold">Pick Your Interests</h3>
-              <p className="text-sm text-muted-foreground">This helps us personalize your event recommendations.</p>
+              <h3 className="text-lg font-semibold">What are you into?</h3>
+              <p className="text-sm text-muted-foreground">We use these to suggest events and people.</p>
             </div>
             <div className="flex flex-wrap gap-2 justify-center">
               {AVAILABLE_INTERESTS.map(interest => (
@@ -389,7 +380,7 @@ export function OnboardingWizard() {
                   key={interest} 
                   variant={selectedInterests.includes(interest) ? 'default' : 'outline'}
                   className={cn(
-                    "px-4 py-2 text-xs cursor-pointer transition-all",
+                    "px-4 py-2 text-xs cursor-pointer transition-colors",
                     selectedInterests.includes(interest) ? "scale-110" : "hover:bg-muted"
                   )}
                   onClick={() => toggleInterest(interest)}

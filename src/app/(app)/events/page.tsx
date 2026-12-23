@@ -1,6 +1,8 @@
-import EventsClient from '@/features/events/events-client';
+import { redirect } from 'next/navigation';
+import { requireAuth } from '@/lib/auth-utils';
 
-export default function EventsPage() {
-    return <EventsClient />;
+/** Organizers keep their events on the dashboard; everyone else browses. */
+export default async function EventsPage() {
+  const { role } = await requireAuth();
+  redirect(role === 'organizer' || role === 'admin' ? '/organizer' : '/explore');
 }
-

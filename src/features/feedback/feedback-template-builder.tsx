@@ -105,9 +105,9 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
         description,
         questions,
       });
-      toast({ title: "Template Saved", description: "Your custom questionnaire is ready." });
+      toast({ title: 'Form saved', description: '' });
     } catch (error: any) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: 'That did not work', description: error.message, variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -119,24 +119,24 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
       <div className="lg:col-span-2 space-y-6">
         <Card className="bg-card border-border text-foreground">
           <CardHeader>
-            <CardTitle>General Settings</CardTitle>
-            <CardDescription>Basic information about this feedback form.</CardDescription>
+            <CardTitle>General settings</CardTitle>
+            <CardDescription></CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>Form Title</Label>
-              <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g., Post-Event Feedback" className="bg-card border-border" />
+              <Label>Form title</Label>
+              <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="How was it?" className="bg-card border-border" />
             </div>
             <div className="space-y-2">
               <Label>Description</Label>
-              <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Tell attendees why their feedback matters" className="bg-card border-border" />
+              <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="One line about why you are asking" className="bg-card border-border" />
             </div>
           </CardContent>
         </Card>
 
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold">Questions</h3>
+            <h3 className="text-lg font-semibold">Questions</h3>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" className="border-border" onClick={() => addQuestion('rating')}>
                 <Star className="w-4 h-4 mr-2" /> Rating
@@ -145,7 +145,7 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
                 <Type className="w-4 h-4 mr-2" /> Text
               </Button>
               <Button size="sm" variant="outline" className="border-border" onClick={() => addQuestion('choice')}>
-                <ListTodo className="w-4 h-4 mr-2" /> Multiple Choice
+                <ListTodo className="w-4 h-4 mr-2" /> Multiple choice
               </Button>
             </div>
           </div>
@@ -153,7 +153,7 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
           {questions.map((q, index) => (
             <Card key={q.id} className="bg-card border-border text-foreground group relative">
               <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-red-300" onClick={() => removeQuestion(q.id)}>
+                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-data-negative" onClick={() => removeQuestion(q.id)}>
                     <Trash2 size={16} />
                  </Button>
               </div>
@@ -162,13 +162,13 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
                   <div className="flex-none pt-2 font-mono text-muted-foreground">Q{index + 1}</div>
                   <div className="flex-1 space-y-4">
                     <div className="space-y-2">
-                      <Label className="text-xs uppercase font-bold text-muted-foreground">Question Label</Label>
-                      <Input value={q.label} onChange={e => updateQuestion(q.id, { label: e.target.value })} className="bg-card border-border font-bold" />
+                      <Label className="text-xs font-semibold text-muted-foreground">Question label</Label>
+                      <Input value={q.label} onChange={e => updateQuestion(q.id, { label: e.target.value })} className="bg-card border-border font-semibold" />
                     </div>
 
                     {q.type === 'choice' && (
                       <div className="space-y-2 pt-2">
-                        <Label className="text-xs uppercase font-bold text-muted-foreground">Options</Label>
+                        <Label className="text-xs font-semibold text-muted-foreground">Options</Label>
                         <div className="space-y-2">
                           {q.options?.map((opt, i) => (
                             <div key={i} className="flex gap-2">
@@ -179,7 +179,7 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
                             </div>
                           ))}
                           <Button variant="ghost" size="sm" className="text-primary p-0 h-6" onClick={() => addOption(q.id)}>
-                            <Plus size={14} className="mr-1" /> Add Option
+                            <Plus size={14} className="mr-1" /> Add option
                           </Button>
                         </div>
                       </div>
@@ -193,10 +193,10 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
                             onCheckedChange={(checked) => updateQuestion(q.id, { required: !!checked })}
                           />
                           <label htmlFor={`req-${q.id}`} className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                            Required Field
+                            Required
                           </label>
                         </div>
-                        <Badge variant="outline" className="text-[10px] uppercase font-bold bg-card">{q.type}</Badge>
+                        <Badge variant="outline" className="text-xs font-semibold bg-card">{q.type}</Badge>
                     </div>
                   </div>
                 </div>
@@ -206,8 +206,8 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
           
           {questions.length === 0 && (
             <div className="py-20 text-center border-2 border-dashed border-border/50 rounded-2xl">
-              <Plus className="h-12 w-12 mx-auto mb-4 text-gray-600" />
-              <p className="text-muted-foreground">Add your first question to get started.</p>
+              <Plus className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <p className="text-muted-foreground">No questions yet.</p>
             </div>
           )}
         </div>
@@ -215,16 +215,16 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
 
       {/* Preview & Save */}
       <div className="space-y-6">
-        <Card className="bg-cyan-900/20 border-cyan-500/20 text-foreground">
+        <Card className="bg-muted border-border text-foreground">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <CheckCircle2 className="text-primary w-5 h-5" /> Live Preview
+              <CheckCircle2 className="text-primary w-5 h-5" /> Live preview
             </CardTitle>
-            <CardDescription>How attendees will see the form.</CardDescription>
+            <CardDescription>This is what people see.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-             <div className="text-center pb-4 border-b border-cyan-500/10">
-                <h4 className="font-bold text-xl">{title}</h4>
+             <div className="text-center pb-4 border-b border-border">
+                <h4 className="font-semibold text-xl">{title}</h4>
                 <p className="text-xs text-muted-foreground mt-1">{description}</p>
              </div>
 
@@ -238,7 +238,7 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
                     {q.type === 'rating' && (
                       <div className="flex gap-2">
                         {[1, 2, 3, 4, 5].map(v => (
-                          <div key={v} className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-xs font-bold bg-card">
+                          <div key={v} className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-xs font-semibold bg-card">
                             {v}
                           </div>
                         ))}
@@ -263,10 +263,10 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
                 ))}
              </div>
           </CardContent>
-          <CardFooter className="pt-6 border-t border-cyan-500/10">
+          <CardFooter className="pt-6 border-t border-border">
              <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleSave} disabled={isSaving}>
                 {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                Publish Questionnaire
+                Save form
              </Button>
           </CardFooter>
         </Card>
@@ -280,8 +280,8 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
           <CardContent className="space-y-4">
              <div className="flex items-center justify-between p-3 rounded-lg bg-card">
                 <div className="space-y-0.5">
-                   <p className="text-xs font-bold">Post-Event Email</p>
-                   <p className="text-[10px] text-muted-foreground">Auto-send 1h after event ends</p>
+                   <p className="text-xs font-semibold">Post-Event email</p>
+                   <p className="text-xs text-muted-foreground">Sent after the event ends</p>
                 </div>
                 <div className="w-8 h-4 bg-primary rounded-full flex items-center px-1">
                    <div className="w-2.5 h-2.5 bg-notion-surface rounded-full ml-auto" />
@@ -289,8 +289,8 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
              </div>
              <div className="flex items-center justify-between p-3 rounded-lg bg-card">
                 <div className="space-y-0.5">
-                   <p className="text-xs font-bold">NPS Tracking</p>
-                   <p className="text-[10px] text-muted-foreground">Track score in dashboard</p>
+                   <p className="text-xs font-semibold">NPS tracking</p>
+                   <p className="text-xs text-muted-foreground">Shown on your feedback page</p>
                 </div>
                 <div className="w-8 h-4 bg-primary rounded-full flex items-center px-1">
                    <div className="w-2.5 h-2.5 bg-notion-surface rounded-full ml-auto" />
@@ -305,8 +305,8 @@ export function FeedbackTemplateBuilder({ eventId, initialTemplate }: FeedbackTe
 
 const Badge = ({ children, className, variant = 'default' }: { children: React.ReactNode, className?: string, variant?: 'default' | 'outline' }) => (
   <span className={cn(
-    "px-2 py-0.5 rounded text-[10px] font-bold uppercase",
-    variant === 'default' ? "bg-cyan-500 text-foreground" : "border border-border text-muted-foreground",
+    "px-2 py-0.5 rounded text-xs font-semibold",
+    variant === 'default' ? "bg-primary text-foreground" : "border border-border text-muted-foreground",
     className
   )}>
     {children}

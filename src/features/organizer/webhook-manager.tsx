@@ -37,9 +37,9 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
   }, [eventId]);
 
   const eventOptions = [
-    { id: 'registration.created', label: 'Registration Created' },
-    { id: 'checkin.completed', label: 'Check-in Completed' },
-    { id: 'event.cancelled', label: 'Event Cancelled' },
+    { id: 'registration.created', label: 'Registration created' },
+    { id: 'checkin.completed', label: 'Check-in completed' },
+    { id: 'event.cancelled', label: 'Event cancelled' },
   ];
 
   const handleToggleEvent = (eventId: string) => {
@@ -59,7 +59,7 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
       setUrl('');
       const rows = await listWebhooks(eventId);
       setWebhooks(rows.map((w) => ({ id: w.id, url: w.url, events: w.events, secret: w.secret })));
-      toast({ title: 'Webhook created!' });
+      toast({ title: 'Webhook added' });
     } catch (error) {
       toast({ title: 'Failed to create webhook', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     } finally {
@@ -75,13 +75,13 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
           Webhooks
         </CardTitle>
         <CardDescription className="text-muted-foreground text-xs">
-          Notify external systems (n8n, Zapier, etc.) when events happen.
+          Tell another tool, such as Zapier, when something happens.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="url" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Target URL</Label>
+            <Label htmlFor="url" className="text-xs font-semibold text-muted-foreground">Address</Label>
             <Input 
               id="url"
               placeholder="https://your-endpoint.com/webhook"
@@ -93,7 +93,7 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
           </div>
 
           <div className="space-y-3">
-            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Trigger Events</Label>
+            <Label className="text-xs font-semibold text-muted-foreground">When</Label>
             <div className="grid grid-cols-1 gap-2">
               {eventOptions.map((opt) => (
                 <div key={opt.id} className="flex items-center space-x-2">
@@ -115,13 +115,13 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
             className="w-full bg-primary hover:bg-primary/90" 
             disabled={isSubmitting || !url || selectedEvents.length === 0}
           >
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add Webhook"}
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add webhook'}
           </Button>
         </form>
 
         {webhooks.length > 0 && (
           <div className="space-y-3 pt-4 border-t border-border">
-            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your Webhooks</Label>
+            <Label className="text-xs font-semibold text-muted-foreground">Your webhooks</Label>
             <div className="space-y-2">
               {webhooks.map((w) => (
                 <div key={w.id} className="p-3 rounded-lg border border-border bg-card text-xs">
@@ -132,7 +132,7 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="h-6 w-6 text-destructive hover:bg-red-400/10"
+                      className="h-6 w-6 text-destructive hover:bg-data-negative-soft"
                       onClick={async () => {
                         await deleteWebhook(w.id);
                         setWebhooks((prev) => prev.filter((x) => x.id !== w.id));
@@ -143,10 +143,10 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
                   </div>
                   <div className="flex flex-wrap gap-1 mt-2">
                     {w.events.map((e: string) => (
-                      <Badge key={e} variant="outline" className="text-[9px] py-0 border-border">{e}</Badge>
+                      <Badge key={e} variant="outline" className="text-xs py-0 border-border">{e}</Badge>
                     ))}
                   </div>
-                  <div className="flex items-center gap-2 mt-3 text-[10px] text-muted-foreground pt-2 border-t border-border/50">
+                  <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground pt-2 border-t border-border/50">
                     <ShieldCheck className="h-3 w-3" />
                     <span>Secret: {w.secret.substring(0, 10)}...</span>
                   </div>

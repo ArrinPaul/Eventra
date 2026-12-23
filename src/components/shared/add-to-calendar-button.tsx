@@ -60,9 +60,9 @@ export function AddToCalendarButton({
           <ChevronDown className="w-3.5 h-3.5 text-muted-foreground opacity-60 ml-auto" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 shadow-xl border-border bg-card">
+      <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 border-border bg-card">
         <DropdownMenuLabel className="text-xs text-muted-foreground px-2 py-1.5 font-medium">
-          Choose calendar provider
+          Add to
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border/60" />
 

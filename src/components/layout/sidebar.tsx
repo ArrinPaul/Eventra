@@ -1,324 +1,189 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTheme } from 'next-themes';
+import { UserButton } from '@clerk/nextjs';
+import {
+  Award, BarChart3, Bell, Building2, CalendarDays, CalendarRange, Contact, Download, House, LayoutDashboard,
+  LogOut, Map, Menu, MessageCircle, MessageSquareText, Moon, Newspaper, QrCode, Search, Settings, ShieldCheck, Sparkles,
+  Star, Sun, Ticket, Trophy, UserPlus, UsersRound, type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/logo';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/core/utils/utils';
-import { useTheme } from 'next-themes';
-import { UserButton } from "@clerk/nextjs";
-import { useTranslations } from 'next-intl';
-import { motion } from 'framer-motion';
-import {
-  LayoutDashboard,
-  Compass,
-  Ticket,
-  Calendar,
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  Moon,
-  Sun,
-  Briefcase,
-  LogOut,
-  Zap,
-  Activity,
-  Globe,
-  Sparkles,
-  MessageCircle,
-  Lightbulb,
-  Award,
-  MapPin,
-  Menu,
-} from 'lucide-react';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Sheet,
-  SheetContent,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-
 import type { Feature } from '@/lib/settings';
 
-interface SidebarProps {
-  className?: string;
-  features?: Partial<Record<Feature, boolean>>;
+type NavItem = { href: string; label: string; icon: LucideIcon; feature?: Feature };
+type NavGroup = { label?: string; signedIn?: boolean; roles?: string[]; items: NavItem[] };
+
+const GROUPS: NavGroup[] = [
+  {
+    items: [
+      { href: '/home', label: 'Home', icon: House },
+      { href: '/explore', label: 'Explore events', icon: CalendarDays },
+      { href: '/search', label: 'Search', icon: Search },
+      { href: '/map', label: 'Campus map', icon: Map },
+    ],
+  },
+  {
+    label: 'Your events',
+    signedIn: true,
+    items: [
+      { href: '/tickets', label: 'Tickets', icon: Ticket },
+      { href: '/my-events', label: 'My events', icon: Star },
+      { href: '/agenda', label: 'Agenda', icon: CalendarRange },
+      { href: '/ai-recommendations', label: 'For you', icon: Sparkles, feature: 'aiRecommendations' },
+      { href: '/certificates', label: 'Certificates', icon: Award },
+    ],
+  },
+  {
+    label: 'People',
+    signedIn: true,
+    items: [
+      { href: '/feed', label: 'Feed', icon: Newspaper, feature: 'feedEnabled' },
+      { href: '/community', label: 'Communities', icon: UsersRound, feature: 'feedEnabled' },
+      { href: '/chat', label: 'Messages', icon: MessageCircle, feature: 'chatEnabled' },
+      { href: '/networking', label: 'Networking', icon: UserPlus },
+      { href: '/gamification', label: 'Points and badges', icon: Trophy, feature: 'gamificationEnabled' },
+    ],
+  },
+  {
+    label: 'Organize',
+    signedIn: true,
+    roles: ['organizer', 'admin'],
+    items: [
+      { href: '/organizer', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/check-in-scanner', label: 'Check-in', icon: QrCode },
+      { href: '/organizer/agenda', label: 'Sessions', icon: CalendarRange },
+      { href: '/organizer/badges', label: 'Name badges', icon: Contact },
+      { href: '/organizer/certificates', label: 'Send certificates', icon: Award },
+      { href: '/organizer/feedback', label: 'Feedback', icon: MessageSquareText },
+      { href: '/organizer/sponsors', label: 'Sponsors', icon: Building2 },
+      { href: '/organizer/analytics', label: 'Analytics', icon: BarChart3 },
+      { href: '/ai-tools', label: 'Writing help', icon: Sparkles },
+      { href: '/export', label: 'Export data', icon: Download },
+    ],
+  },
+  {
+    label: 'Admin',
+    signedIn: true,
+    roles: ['admin'],
+    items: [{ href: '/admin', label: 'Admin', icon: ShieldCheck }],
+  },
+];
+
+const row = 'flex h-8 items-center gap-2.5 rounded-sm px-2 text-body-sm transition-colors';
+
+function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={cn(row, active ? 'bg-accent font-medium text-notion-ink' : 'text-notion-ink-secondary hover:bg-notion-sunken hover:text-notion-ink')}
+    >
+      <item.icon className={cn('h-4 w-4 shrink-0', active ? 'text-brand' : 'text-notion-ink-faint')} strokeWidth={1.5} />
+      <span className="truncate">{item.label}</span>
+    </Link>
+  );
 }
 
-const FEATURE_OF: Record<string, Feature> = { '/chat': 'chatEnabled', '/ai-recommendations': 'aiRecommendations' };
-
-export function Sidebar({ className, features }: SidebarProps) {
-  const { user, isAuthenticated, logout } = useAuth();
-  const t = useTranslations('Common');
-  const pathname = usePathname();
-  const { theme, setTheme } = useTheme();
-  const [isCollapsed, setIsCollapsed] = useState(false);
+function ThemeButton() {
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const navLinks = React.useMemo(() => [
-    { href: '/', label: 'Overview', icon: LayoutDashboard },
-    { href: '/explore', label: 'Explore', icon: Compass },
-    { href: '/map', label: 'Maps', icon: MapPin },
-    { href: '/chat', label: 'Messages', icon: MessageCircle, requireAuth: true },
-    { href: '/ai-recommendations', label: 'For You', icon: Lightbulb, requireAuth: true },
-    { href: '/ai-tools', label: 'AI Workspace', icon: Sparkles, requireAuth: true },
-    { href: '/tickets', label: 'My Tickets', icon: Ticket, requireAuth: true },
-    { href: '/certificates', label: 'Certificates', icon: Award, requireAuth: true },
-    { href: '/my-events', label: 'Schedule', icon: Calendar, requireAuth: true },
-    { href: '/search', label: 'Global Search', icon: Search },
-    { href: '/organizer', label: 'Management', icon: Briefcase, roles: ['organizer', 'admin'] },
-  ].filter(link => {
-    if (features?.[FEATURE_OF[link.href]] === false) return false;
-    if (link.href === '/' || link.href === '/explore' || link.href === '/search' || link.href === '/map') return true;
-    if (link.requireAuth && !isAuthenticated) return false;
-    return !link.roles || (user && link.roles.includes(user.role));
-  }), [user, isAuthenticated, features]);
-
-  const sidebarWidth = isCollapsed ? '72px' : '260px';
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  if (!mounted) return null;
-
-  const renderNavLinks = (collapsed: boolean, onNavigate?: () => void) => (
-    <>
-      {!collapsed && (
-         <p className="px-3 mb-2 text-eyebrow uppercase text-notion-ink-faint">Main Console</p>
-      )}
-      {navLinks.map((link) => {
-        const isActive = pathname === link.href;
-        const Icon = link.icon;
-        return (
-          <Link key={link.href} href={link.href} onClick={onNavigate}>
-            <div
-              className={cn(
-                "group relative flex items-center h-10 gap-3.5 px-3 rounded-xl transition-all cursor-pointer",
-                isActive
-                  ? "bg-notion-primary text-notion-on-primary shadow-notion-soft font-medium"
-                  : "text-notion-ink-secondary hover:bg-accent hover:text-notion-ink"
-              )}
-            >
-              <Icon className={cn("w-5 h-5 shrink-0", isActive ? "text-notion-on-primary" : "text-notion-ink-muted group-hover:text-notion-ink")} />
-              {!collapsed && (
-                <span className="text-body-sm truncate">
-                  {link.label}
-                </span>
-              )}
-              {isActive && !collapsed && (
-                 <div className="ml-auto w-1 h-1 rounded-full bg-notion-on-primary" />
-              )}
-            </div>
-          </Link>
-        );
-      })}
-    </>
+  useEffect(() => setMounted(true), []);
+  const dark = mounted && resolvedTheme === 'dark';
+  return (
+    <button type="button" onClick={() => setTheme(dark ? 'light' : 'dark')} className={cn(row, 'w-full text-notion-ink-secondary hover:bg-notion-sunken')}>
+      {dark ? <Sun className="h-4 w-4 text-notion-ink-faint" strokeWidth={1.5} /> : <Moon className="h-4 w-4 text-notion-ink-faint" strokeWidth={1.5} />}
+      {dark ? 'Light mode' : 'Dark mode'}
+    </button>
   );
+}
+
+function SidebarContent({ features, onNavigate }: { features?: Partial<Record<Feature, boolean>>; onNavigate?: () => void }) {
+  const { user, isAuthenticated, logout } = useAuth();
+  const pathname = usePathname() ?? '';
+
+  const groups = GROUPS.filter((g) => (!g.signedIn || isAuthenticated) && (!g.roles || (user && g.roles.includes(user.role))))
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.feature || features?.[i.feature] !== false) }));
+
+  // The longest matching link wins, so /organizer/feedback does not also light up /organizer.
+  const active = [...groups.flatMap((g) => g.items), { href: '/notifications' }, { href: '/settings' }]
+    .map((i) => i.href)
+    .filter((href) => pathname === href || (href !== '/' && pathname.startsWith(`${href}/`)))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
-    <TooltipProvider delayDuration={0}>
-      {/* MOBILE TOP BAR */}
-      <div className="md:hidden fixed top-0 inset-x-0 z-50 h-14 flex items-center justify-between px-4 bg-notion-surface border-b border-notion-hairline/60">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-notion-primary flex items-center justify-center shrink-0">
-            <Logo iconClassName="w-4 h-4 text-notion-on-primary" className="gap-0" />
+    <>
+      <Link href="/" onClick={onNavigate} className="flex h-14 shrink-0 items-center px-4" aria-label="Eventra home">
+        <Logo showText />
+      </Link>
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-4">
+        {groups.map((group, i) => (
+          <div key={i} className={cn(i > 0 && 'mt-5')}>
+            {group.label && <p className="px-2 pb-1 text-xs text-notion-ink-faint">{group.label}</p>}
+            <div className="space-y-0.5">
+              {group.items.map((item) => (
+                <NavLink key={item.href} item={item} active={item.href === active} onNavigate={onNavigate} />
+              ))}
+            </div>
           </div>
-          <span className="font-display text-title text-notion-ink antialiased">
-            Eventra<span className="text-notion-ink-faint">.</span>
-          </span>
-        </Link>
-        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl">
-              <Menu className="w-5 h-5" />
+        ))}
+      </nav>
+      <div className="space-y-0.5 border-t border-border p-2">
+        {isAuthenticated && (
+          <>
+            <NavLink item={{ href: '/notifications', label: 'Notifications', icon: Bell }} active={active === '/notifications'} onNavigate={onNavigate} />
+            <NavLink item={{ href: '/settings', label: 'Settings', icon: Settings }} active={active === '/settings'} onNavigate={onNavigate} />
+          </>
+        )}
+        <ThemeButton />
+        {isAuthenticated ? (
+          <div className="flex items-center gap-2 px-2 pt-2">
+            <UserButton appearance={{ elements: { userButtonAvatarBox: 'h-7 w-7' } }} />
+            <Link href="/profile" onClick={onNavigate} className="min-w-0 flex-1 rounded-sm">
+              <span className="block truncate text-caption font-medium text-notion-ink">{user?.name || 'Your profile'}</span>
+              <span className="block truncate text-xs capitalize text-notion-ink-muted">{user?.role}</span>
+            </Link>
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Sign out" title="Sign out" onClick={() => logout()}>
+              <LogOut strokeWidth={1.5} />
             </Button>
+          </div>
+        ) : (
+          <div className="flex gap-2 p-1 pt-2">
+            <Button asChild size="sm" className="flex-1"><Link href="/register">Sign up</Link></Button>
+            <Button asChild size="sm" variant="outline" className="flex-1"><Link href="/login">Log in</Link></Button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function Sidebar({ features }: { features?: Partial<Record<Feature, boolean>> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden">
+        <Link href="/" aria-label="Eventra home"><Logo showText /></Link>
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Open menu"><Menu className="!size-5" strokeWidth={1.5} /></Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-[260px] p-0 flex flex-col bg-notion-surface">
-            <div className="h-16 flex items-center px-5 shrink-0 border-b border-notion-hairline/60">
-              <Link href="/" className="flex items-center gap-3" onClick={() => setMobileOpen(false)}>
-                <div className="w-8 h-8 rounded-xl bg-notion-primary flex items-center justify-center shrink-0">
-                  <Logo iconClassName="w-5 h-5 text-notion-on-primary" className="gap-0" />
-                </div>
-                <span className="font-display text-title text-notion-ink antialiased">
-                  Eventra<span className="text-notion-ink-faint">.</span>
-                </span>
-              </Link>
-            </div>
-            <nav className="flex-1 px-3 space-y-1 overflow-y-auto pt-6 custom-scrollbar">
-              {renderNavLinks(false, () => setMobileOpen(false))}
-            </nav>
-            <div className="border-t border-notion-hairline/60 flex flex-col p-3 gap-1">
-              <button
-                type="button"
-                onClick={async (e) => {
-                  e.preventDefault();
-                  setMobileOpen(false);
-                  await logout();
-                }}
-                className="flex items-center h-10 gap-3.5 px-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 text-notion-ink-muted hover:text-red-600 transition-colors w-full cursor-pointer"
-              >
-                <LogOut className="w-5 h-5 shrink-0" />
-                <span className="text-sm font-bold tracking-tight">Sign out</span>
-              </button>
-            </div>
+          <SheetContent side="left" className="flex w-72 flex-col gap-0 bg-card p-0">
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <SidebarContent features={features} onNavigate={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
       </div>
-
-      {/* DESKTOP SIDEBAR */}
-      <motion.aside
-        initial={false}
-        animate={{ width: sidebarWidth }}
-        className={cn(
-          "hidden md:flex fixed left-0 top-0 bottom-0 z-50 bg-notion-surface border-r border-notion-hairline/60 flex-col transition-all duration-300",
-          className
-        )}
-      >
-        {/* HEADER / LOGO */}
-        <div className="h-16 flex items-center px-5 shrink-0">
-          <Link href="/" className="flex items-center gap-3 active:scale-95 group overflow-hidden">
-             <div className="w-8 h-8 rounded-xl bg-notion-primary flex items-center justify-center shrink-0">
-                <Logo iconClassName="w-5 h-5 text-notion-on-primary" className="gap-0" />
-             </div>
-             {!isCollapsed && (
-                <span className="font-display text-title text-notion-ink antialiased">
-                   Eventra<span className="text-notion-ink-faint">.</span>
-                </span>
-             )}
-          </Link>
-        </div>
-
-        {/* NAVIGATION */}
-        <nav className="flex-1 px-3 space-y-1 overflow-y-auto pt-6 overflow-x-hidden custom-scrollbar">
-          {!isCollapsed && (
-             <p className="px-3 mb-2 text-eyebrow uppercase text-notion-ink-faint">Main Console</p>
-          )}
-          {navLinks.map((link) => {
-            const isActive = pathname === link.href;
-            const Icon = link.icon;
-            
-            return (
-              <Tooltip key={link.href}>
-                <TooltipTrigger asChild>
-                  <Link href={link.href}>
-                    <motion.div 
-                      whileHover={{ x: 2 }}
-                      className={cn(
-                        "group relative flex items-center h-10 gap-3.5 px-3 rounded-xl transition-all cursor-pointer",
-                        isActive 
-                          ? "bg-notion-primary text-notion-on-primary shadow-notion-soft font-medium" 
-                          : "text-notion-ink-secondary hover:bg-accent hover:text-notion-ink"
-                      )}
-                    >
-                      <Icon className={cn("w-5 h-5 shrink-0", isActive ? "text-notion-on-primary" : "text-notion-ink-muted group-hover:text-notion-ink")} />
-                      {!isCollapsed && (
-                        <span className="text-body-sm truncate">
-                          {link.label}
-                        </span>
-                      )}
-                      {isActive && !isCollapsed && (
-                         <div className="ml-auto w-1 h-1 rounded-full bg-notion-on-primary" />
-                      )}
-                    </motion.div>
-                  </Link>
-                </TooltipTrigger>
-                {isCollapsed && (
-                  <TooltipContent side="right" className="bg-notion-ink text-notion-canvas border-none rounded-md px-3 py-1.5 text-caption ml-3 shadow-notion-elevated">
-                    {link.label}
-                  </TooltipContent>
-                )}
-              </Tooltip>
-            );
-          })}
-        </nav>
-
-        {/* FOOTER ACTIONS */}
-        <div className="mt-auto border-t border-notion-hairline/60 flex flex-col p-3 gap-4">
-          
-
-
-          <div className="flex flex-col gap-1">
-             {/* THEME & COLLAPSE */}
-             <div className={cn("flex items-center gap-1", isCollapsed ? "flex-col" : "justify-between")}>
-                <Button
-                   variant="ghost"
-                   size="icon"
-                   onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-                   className="h-9 w-9 rounded-xl hover:bg-accent text-notion-ink-muted"
-                >
-                   {theme === 'dark' ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
-                </Button>
-                
-                <Button
-                   variant="ghost"
-                   size="icon"
-                   onClick={() => setIsCollapsed(!isCollapsed)}
-                   className="h-9 w-9 rounded-xl hover:bg-accent text-notion-ink-muted"
-                >
-                   {isCollapsed ? <ChevronRight className="w-4.5 h-4.5" /> : <ChevronLeft className="w-4.5 h-4.5" />}
-                </Button>
-             </div>
-
-             {/* SIGN OUT */}
-             <Tooltip>
-                <TooltipTrigger asChild>
-                   <button
-                      type="button"
-                      onClick={async (e) => {
-                         e.preventDefault();
-                         e.stopPropagation();
-                         await logout();
-                      }}
-                      className={cn(
-                         "flex items-center h-10 gap-3.5 px-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/20 text-notion-ink-muted hover:text-red-600 transition-colors w-full cursor-pointer",
-                         isCollapsed && "justify-center"
-                      )}
-                   >
-                      <LogOut className="w-5 h-5 shrink-0" />
-                      {!isCollapsed && <span className="text-sm font-bold tracking-tight">Sign out</span>}
-                   </button>
-                </TooltipTrigger>
-                {isCollapsed && (
-                   <TooltipContent side="right" className="bg-red-600 text-white border-none rounded-lg px-3 py-1.5 text-xs ml-3 font-bold">
-                      Sign out
-                   </TooltipContent>
-                )}
-             </Tooltip>
-          </div>
-
-          {/* USER PROFILE */}
-          <div className={cn(
-            "flex items-center gap-3.5 p-2 rounded-xl hover:bg-accent transition-colors group overflow-hidden",
-            isCollapsed && "justify-center px-0"
-          )}>
-            <div className="shrink-0">
-              <UserButton 
-                appearance={{
-                  elements: {
-                    userButtonAvatarBox: "h-8 w-8 rounded-lg border border-notion-hairline shadow-sm",
-                    userButtonTrigger: "focus:shadow-none focus:ring-0",
-                  }
-                }}
-              />
-            </div>
-            {!isCollapsed && (
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-[13px] font-black text-notion-ink truncate leading-tight uppercase tracking-tight">{user?.name?.split(' ')[0]}</span>
-                <span className="text-[10px] text-primary font-black uppercase tracking-widest leading-none mt-1">{user?.role}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </motion.aside>
-    </TooltipProvider>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-card md:flex">
+        <SidebarContent features={features} />
+      </aside>
+    </>
   );
 }

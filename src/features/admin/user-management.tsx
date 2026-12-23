@@ -177,11 +177,11 @@ export default function UserManagement() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'active': return 'bg-green-100 text-green-800';
-      case 'suspended': return 'bg-yellow-100 text-yellow-800';
-      case 'pending': return 'bg-blue-100 text-blue-800';
-      case 'banned': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'active': return 'bg-data-positive-soft text-data-positive';
+      case 'suspended': return 'bg-data-warning-soft text-data-warning';
+      case 'pending': return 'bg-muted text-muted-foreground';
+      case 'banned': return 'bg-data-negative-soft text-data-negative';
+      default: return 'bg-muted text-foreground';
     }
   };
 
@@ -189,13 +189,13 @@ export default function UserManagement() {
     try {
       const result = await updateAdminUserRole(userId, newRole);
       if (!result.success) {
-        toast({ title: 'Update Failed', description: result.error, variant: 'destructive' });
+        toast({ title: 'Update failed', description: result.error, variant: 'destructive' });
         return;
       }
       setUsersRaw((prev) => prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)));
-      toast({ title: 'Role Updated' });
+      toast({ title: 'Role updated' });
     } catch (e) {
-      toast({ title: 'Update Failed', variant: 'destructive' });
+      toast({ title: 'Update failed', variant: 'destructive' });
     }
   };
 
@@ -207,7 +207,7 @@ export default function UserManagement() {
       setBannedCount((n) => n + (reason === null ? -1 : 1));
       toast({ title: reason === null ? 'User can sign in again' : 'User banned' });
     } catch (e) {
-      toast({ title: 'Update Failed', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
+      toast({ title: 'Update failed', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
     }
   };
 
@@ -223,15 +223,15 @@ export default function UserManagement() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
         <Card className="p-4 text-foreground">
-            <p className="text-2xl font-bold">{stats.total}</p>
-            <p className="text-xs text-muted-foreground text-foreground">Total Users</p>
+            <p className="text-2xl font-semibold">{stats.total}</p>
+            <p className="text-xs text-muted-foreground text-foreground">Total users</p>
         </Card>
-        <Card className="p-4 bg-green-500/10 text-foreground">
-            <p className="text-2xl font-bold">{stats.active}</p>
+        <Card className="p-4 bg-data-positive-soft text-foreground">
+            <p className="text-2xl font-semibold">{stats.active}</p>
             <p className="text-xs text-muted-foreground text-foreground">Active</p>
         </Card>
         <Card className="p-4 bg-destructive/10 text-foreground">
-            <p className="text-2xl font-bold">{stats.banned}</p>
+            <p className="text-2xl font-semibold">{stats.banned}</p>
             <p className="text-xs text-muted-foreground text-foreground">Banned</p>
         </Card>
       </div>
@@ -241,11 +241,11 @@ export default function UserManagement() {
           <div className="flex flex-col lg:flex-row gap-4 justify-between">
             <div className="relative flex-1 min-w-[200px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input placeholder="Search users..." className="pl-10 text-foreground" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+                <Input placeholder="Search users" className="pl-10 text-foreground" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
             </div>
             <Select value={filters.role} onValueChange={(v) => setFilters({ ...filters, role: v })}>
                 <SelectTrigger className="w-[140px] text-foreground"><SelectValue placeholder="Role" /></SelectTrigger>
-                <SelectContent><SelectItem value="all">All Roles</SelectItem><SelectItem value="admin">Admin</SelectItem><SelectItem value="organizer">Organizer</SelectItem><SelectItem value="attendee">Attendee</SelectItem></SelectContent>
+                <SelectContent><SelectItem value="all">All roles</SelectItem><SelectItem value="admin">Admin</SelectItem><SelectItem value="organizer">Organizer</SelectItem><SelectItem value="attendee">Attendee</SelectItem></SelectContent>
             </Select>
           </div>
         </CardContent>
@@ -270,15 +270,15 @@ export default function UserManagement() {
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="w-4 h-4 text-foreground" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'admin')}>Set as Admin</DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'organizer')}>Set as Organizer</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'admin')}>Set as admin</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'organizer')}>Set as organizer</DropdownMenuItem>
                                 {(user.role === 'organizer' || user.role === 'admin') && (
                                   <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'attendee')}>Remove {user.role} role</DropdownMenuItem>
                                 )}
                                 {user.status === 'banned' ? (
                                   <DropdownMenuItem onClick={() => handleBan(user.id, null)}>Lift ban</DropdownMenuItem>
                                 ) : (
-                                  <DropdownMenuItem onClick={() => { setSelectedUser(user); setShowBanDialog(true); }} className="text-red-600">Ban User</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => { setSelectedUser(user); setShowBanDialog(true); }} className="text-data-negative">Ban user</DropdownMenuItem>
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -292,7 +292,7 @@ export default function UserManagement() {
       <div className="flex items-center justify-center text-foreground py-4">
         {hasMore && !isMoreLoading && (
           <Button variant="outline" size="sm" onClick={handleLoadMore}>
-            Load More Users
+            Load more
           </Button>
         )}
         {isMoreLoading && (
@@ -302,9 +302,9 @@ export default function UserManagement() {
 
       <AlertDialog open={showBanDialog} onOpenChange={setShowBanDialog}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Ban User</AlertDialogTitle><AlertDialogDescription>Are you sure you want to ban {selectedUser?.name}?</AlertDialogDescription></AlertDialogHeader>
-          <div className="py-4"><Label>Ban Reason</Label><Textarea placeholder="Reason..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mt-2" /></div>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleBanUser} disabled={!banReason} className="bg-red-600">Ban User</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>Ban user</AlertDialogTitle><AlertDialogDescription>Are you sure you want to ban {selectedUser?.name}?</AlertDialogDescription></AlertDialogHeader>
+          <div className="py-4"><Label>Ban reason</Label><Textarea placeholder="Reason..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mt-2" /></div>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleBanUser} disabled={!banReason} className="bg-data-negative">Ban user</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

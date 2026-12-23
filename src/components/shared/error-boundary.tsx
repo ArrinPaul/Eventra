@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       if (this.props.fallback) return this.props.fallback;
 
       return (
-        <Card className="bg-destructive/10 border-red-500/20 text-foreground m-4">
+        <Card className="bg-destructive/10 border-data-negative/30 text-foreground m-4">
           <CardContent className="p-6 flex flex-col items-center text-center gap-4">
             <AlertTriangle className="h-10 w-10 text-destructive" />
             <div>
@@ -51,11 +51,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </div>
             <Button
               variant="outline"
-              className="border-red-500/20 text-destructive hover:bg-destructive/10"
+              className="border-data-negative/30 text-destructive hover:bg-destructive/10"
               onClick={this.handleReset}
             >
               <RefreshCw className="h-4 w-4 mr-2" />
-              Try Again
+              Try again
             </Button>
           </CardContent>
         </Card>

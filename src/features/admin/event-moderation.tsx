@@ -78,14 +78,14 @@ export default function EventModeration() {
   return (
     <div className="space-y-6 text-foreground pb-10">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Event Moderation</h2>
-        <p className="text-muted-foreground">Review and moderate published events for community safety</p>
+        <h2 className="text-h1 font-semibold">Events</h2>
+        <p className="text-muted-foreground">Approve, reject or suspend events</p>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-card border-border text-foreground p-1">
-          <TabsTrigger value="pending" className="gap-2"><Clock size={16} /> Needs Review</TabsTrigger>
-          <TabsTrigger value="all" className="gap-2"><ShieldAlert size={16} /> All Events</TabsTrigger>
+          <TabsTrigger value="pending" className="gap-2"><Clock size={16} /> Needs review</TabsTrigger>
+          <TabsTrigger value="all" className="gap-2"><ShieldAlert size={16} /> All events</TabsTrigger>
         </TabsList>
         
         <TabsContent value={activeTab}>
@@ -94,20 +94,20 @@ export default function EventModeration() {
           ) : events.length === 0 && !loading ? (
             <div className="py-20 text-center text-muted-foreground border border-dashed border-border rounded-2xl bg-card">
               <Check size={48} className="mx-auto mb-4 opacity-20" />
-              <p>No events found for moderation.</p>
+              <p>No events here.</p>
             </div>
           ) : (
             <div className="grid gap-4">
               {events.map((e: any) => (
-                <Card key={e.id} className="bg-card border-border text-foreground overflow-hidden hover:border-primary/30 transition-all">
+                <Card key={e.id} className="bg-card border-border text-foreground overflow-hidden hover:border-primary/30 transition-colors">
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row justify-between gap-6">
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="text-[10px] uppercase font-bold text-primary border-primary/30">{e.category}</Badge>
-                          <Badge variant="outline" className="text-[10px] uppercase font-bold text-muted-foreground border-border">{e.status}</Badge>
+                          <Badge variant="outline" className="text-xs font-semibold text-primary border-primary/30">{e.category}</Badge>
+                          <Badge variant="outline" className="text-xs font-semibold text-muted-foreground border-border">{e.status}</Badge>
                         </div>
-                        <h3 className="text-xl font-bold">{e.title}</h3>
+                        <h3 className="text-xl font-semibold">{e.title}</h3>
                         <p className="text-sm text-muted-foreground line-clamp-2">{e.description}</p>
                         <div className="flex gap-4 text-xs text-muted-foreground pt-2 font-mono">
                           <span>By: {e.organizerId}</span>
@@ -117,7 +117,7 @@ export default function EventModeration() {
                       <div className="flex md:flex-col gap-2 justify-end min-w-[120px]">
                         <Button 
                           size="sm" 
-                          className="bg-green-600 hover:bg-green-500" 
+                          className="bg-data-positive hover:bg-data-positive" 
                           onClick={() => handleModerate(e.id, 'approve')}
                           disabled={e.status === 'published'}
                         >
@@ -126,7 +126,7 @@ export default function EventModeration() {
                         <Button 
                           size="sm" 
                           variant="outline" 
-                          className="border-red-500/30 text-destructive hover:bg-destructive/10"
+                          className="border-data-negative/30 text-destructive hover:bg-destructive/10"
                           onClick={() => handleModerate(e.id, 'reject')}
                         >
                           <X className="w-4 h-4 mr-2" /> Reject
@@ -148,7 +148,7 @@ export default function EventModeration() {
               {hasMore && !loading && (
                 <div className="flex justify-center pt-2">
                   <Button variant="outline" className="border-border" onClick={loadMore}>
-                    Load More Events
+                    Load more
                   </Button>
                 </div>
               )}

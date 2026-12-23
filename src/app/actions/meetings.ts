@@ -6,11 +6,13 @@ import { eq, and, or, desc, inArray, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
+import { notify } from '@/lib/notify';
 
-import { checkSlotConflict, generateAvailableSlots } from '@/core/utils/meetings';
+import { checkSlotConflict } from '@/core/utils/meetings';
 
 export interface RequestMeetingInput {
-  eventId: string;
+  /** Set when the meeting belongs to an event. */
+  eventId?: string;
   recipientId: string;
   title: string;
   message?: string;
@@ -39,11 +41,12 @@ export async function requestMeeting(input: RequestMeetingInput) {
     const user = await requireAuth();
 
     if (user.id === input.recipientId) {
-      return { success: false, error: 'You cannot book a 1-on-1 meeting with yourself.' };
+      return { success: false, error: 'You cannot meet yourself.' };
     }
 
     const duration = input.durationMinutes || 15;
     const startDate = new Date(input.startTime);
+    if (!input.title.trim() || Number.isNaN(startDate.getTime()) || ![15, 30].includes(duration)) return { success: false, error: 'Please fill in the topic, date and time.' };
     const endDate = new Date(startDate.getTime() + duration * 60 * 1000);
 
     if (startDate < new Date()) {
@@ -54,10 +57,8 @@ export async function requestMeeting(input: RequestMeetingInput) {
       return { success: false, error: 'One of you already has a meeting at this time. Please choose another slot.' };
     }
 
-    const roomId = `meet_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
     const [created] = await db.insert(networkingMeetings).values({
-      eventId: input.eventId as any,
+      eventId: input.eventId ?? null,
       requesterId: user.id,
       recipientId: input.recipientId,
       title: input.title.trim(),
@@ -67,10 +68,10 @@ export async function requestMeeting(input: RequestMeetingInput) {
       durationMinutes: duration,
       status: 'pending',
       meetingType: input.meetingType || 'virtual',
-      locationDetails: input.locationDetails || (input.meetingType === 'in_person' ? 'Networking Lounge' : 'Virtual Stage Room'),
-      roomId,
+      locationDetails: input.locationDetails?.trim().slice(0, 300) || null,
     }).returning();
 
+    await notify({ userId: input.recipientId, title: `${user.name ?? 'Someone'} wants to meet you`, message: created.title, type: 'info', link: '/networking' });
     revalidatePath('/networking');
     return { success: true, meeting: created };
   } catch (error: any) {
@@ -109,6 +110,7 @@ export async function respondToMeeting(meetingId: string, action: 'accept' | 'de
       updatedAt: new Date(),
     }).where(eq(networkingMeetings.id, meetingId as any));
 
+    await notify({ userId: meeting.requesterId, title: `${user.name ?? 'They'} ${newStatus} your meeting`, message: meeting.title, type: 'info', link: '/networking' });
     revalidatePath('/networking');
     return { success: true, status: newStatus };
   } catch (error: any) {

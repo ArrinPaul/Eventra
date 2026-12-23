@@ -8,17 +8,16 @@ export default function OfflinePage() {
       <div className="bg-primary/10 p-6 rounded-full mb-6">
         <WifiOff className="h-12 w-12 text-primary" />
       </div>
-      <h1 className="text-3xl font-bold mb-4">You&apos;re Offline</h1>
+      <h1 className="text-h1 font-semibold mb-4">You are offline</h1>
       <p className="text-muted-foreground max-w-md mb-8">
-        It looks like you don&apos;t have an active internet connection. 
-        Some features might be unavailable, but you can still view your cached data.
+        Pages you opened before may still work. We will reconnect when your internet is back.
       </p>
       <div className="flex flex-col sm:flex-row gap-4">
         <Button asChild className="bg-primary hover:bg-primary/90">
-          <Link href="/">Retry Connection</Link>
+          <Link href="/">Try again</Link>
         </Button>
         <Button asChild variant="outline" className="border-border">
-          <Link href="/my-events">View My Events</Link>
+          <Link href="/my-events">My events</Link>
         </Button>
       </div>
     </div>

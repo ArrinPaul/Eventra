@@ -62,7 +62,7 @@ export function ExportButton({ data, filename, title }: ExportButtonProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="bg-card border-border text-xs h-8">
-          <Download className="mr-2 h-3 w-3" /> Export Report
+          <Download className="mr-2 h-3 w-3" /> Export report
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="bg-card border-border text-foreground">

@@ -81,7 +81,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
   return (
     <div className="flex flex-col lg:flex-row gap-6">
       {/* Map area */}
-      <div className="flex-1 relative rounded-xl overflow-hidden border bg-slate-50 dark:bg-slate-900">
+      <div className="flex-1 relative rounded-xl overflow-hidden border bg-muted">
         <svg
           viewBox={`0 0 ${map.imageWidth} ${map.imageHeight}`}
           className="w-full h-full"
@@ -122,7 +122,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
               strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray="12 6"
-              className="animate-pulse"
+              className=""
             />
           )}
 
@@ -146,7 +146,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
               >
                 {/* Live event pulse */}
                 {liveCount > 0 && (
-                  <circle cx={px} cy={py} r="24" fill="#ef4444" opacity="0.2" className="animate-ping" />
+                  <circle cx={px} cy={py} r="24" fill="#ef4444" opacity="0.2" className="" />
                 )}
 
                 {/* Selection ring */}
@@ -172,7 +172,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
                   x={px}
                   y={py + 4}
                   textAnchor="middle"
-                  className="text-[10px] font-bold fill-white pointer-events-none"
+                  className="text-xs font-semibold fill-white pointer-events-none"
                 >
                   {NODE_CATEGORY_CONFIG[node.category]?.symbol || 'L'}
                 </text>
@@ -195,7 +195,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
                       x={px + 14}
                       y={py - 10}
                       textAnchor="middle"
-                      className="text-[8px] font-bold fill-white pointer-events-none"
+                      className="text-xs font-semibold fill-white pointer-events-none"
                     >
                       {liveCount}
                     </text>
@@ -211,13 +211,13 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
       <div className="w-80 space-y-4">
         {/* Status */}
         {selectedNode && !navigationTarget && (
-          <div className="p-4 rounded-lg border bg-green-50 dark:bg-green-950/20">
-            <div className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400">
+          <div className="p-4 rounded-lg border bg-data-positive-soft">
+            <div className="flex items-center gap-2 text-sm font-medium text-data-positive">
               <MapPin className="h-4 w-4" />
               You are at: {selectedNode.name}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Click another node to navigate there
+              Now pick where you want to go
             </p>
           </div>
         )}
@@ -242,17 +242,17 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
             <div className="space-y-2">
               {currentPath.map((step, i) => (
                 <div key={step.nodeId} className="flex items-start gap-2">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0 ${
-                    i === 0 ? 'bg-green-500' : i === currentPath.length - 1 ? 'bg-red-500' : 'bg-blue-500'
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold text-white flex-shrink-0 ${
+                    i === 0 ? 'bg-data-positive' : i === currentPath.length - 1 ? 'bg-data-negative' : 'bg-primary'
                   }`}>
                     {i === 0 ? 'A' : i === currentPath.length - 1 ? 'B' : i}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium">{step.name}</p>
-                    <p className="text-[10px] text-muted-foreground">{step.instruction}</p>
+                    <p className="text-xs text-muted-foreground">{step.instruction}</p>
                   </div>
                   {step.distance > 0 && (
-                    <span className="text-[10px] text-muted-foreground flex-shrink-0">
+                    <span className="text-xs text-muted-foreground flex-shrink-0">
                       ~{step.distance}m
                     </span>
                   )}
@@ -287,7 +287,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
 
         {/* All nodes */}
         <div className="p-4 rounded-lg border">
-          <h3 className="text-sm font-semibold mb-2">All Locations</h3>
+          <h3 className="text-sm font-semibold mb-2">All locations</h3>
           <div className="space-y-1 max-h-64 overflow-y-auto">
             {map.nodes.map(node => {
               const liveCount = eventsByNode.get(node.id)?.length || 0;
@@ -305,7 +305,7 @@ export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
                   />
                   <span className="flex-1 truncate">{node.name}</span>
                   {liveCount > 0 && (
-                    <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[8px] flex items-center justify-center">
+                    <span className="w-4 h-4 rounded-full bg-data-negative text-white text-xs flex items-center justify-center">
                       {liveCount}
                     </span>
                   )}

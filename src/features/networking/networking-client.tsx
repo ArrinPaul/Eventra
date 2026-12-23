@@ -1,278 +1,137 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { getUserMeetings } from '@/app/actions/meetings';
+import { removeConnection, respondToConnectionRequest, sendConnectionRequest, type getNetworkingSnapshot, type NetworkUser } from '@/app/actions/networking';
+import { PageHeader } from '@/components/layout/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { 
-  Users, 
-  Zap, 
-  Sparkles, 
-  Loader2, 
-  RefreshCw,
-  Search,
-  UserPlus,
-  MessageSquare,
-  Trophy,
-  Target,
-  Check,
-  X,
-  UserMinus,
-  Coffee
-} from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
-import { useToast } from '@/hooks/use-toast';
-import { getMatchmakingRecommendations, MatchmakingResult } from '@/app/actions/matchmaking';
-import { MatchmakingCard } from './matchmaking-card';
-import { MatchmakingSection } from './matchmaking-section';
-import { MeetingSchedulePanel } from './meeting-schedule-panel';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/core/utils/utils';
-import {
-  getNetworkingSnapshot,
-  removeConnection,
-  respondToConnectionRequest,
-  sendConnectionRequest,
-} from '@/app/actions/networking';
-import { useTranslations } from 'next-intl';
-import { useCallback } from 'react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PeopleToMeet } from '@/features/dashboard/people-to-meet';
+import { useToast } from '@/hooks/use-toast';
+import { MeetingRequestDialog } from './meeting-request-dialog';
+import { MeetingList } from './meeting-list';
 
-export default function NetworkingClient() {
-  const { user } = useAuth();
+interface NetworkingClientProps {
+  userId: string;
+  snapshot: Awaited<ReturnType<typeof getNetworkingSnapshot>>;
+  suggestions: React.ComponentProps<typeof PeopleToMeet>['people'];
+  meetings: Awaited<ReturnType<typeof getUserMeetings>>['meetings'];
+}
+
+function PersonRow({ person, children }: { person: NetworkUser; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 p-4">
+      <Avatar className="h-9 w-9"><AvatarImage src={person.image ?? undefined} alt="" /><AvatarFallback>{person.name?.charAt(0) ?? '?'}</AvatarFallback></Avatar>
+      <div className="min-w-0 flex-1">
+        <Link href={`/profile/${person.id}`} className="block truncate text-body-sm font-medium text-notion-ink hover:underline">{person.name ?? 'Member'}</Link>
+        <p className="truncate text-caption text-notion-ink-muted">{person.bio || person.interests || <span className="capitalize">{person.role}</span>}</p>
+      </div>
+      <div className="flex shrink-0 gap-1">{children}</div>
+    </li>
+  );
+}
+
+const List = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section>
+    <h2 className="mb-3 text-h3 text-notion-ink">{title}</h2>
+    <ul className="divide-y divide-border rounded-xl border border-border bg-card">{children}</ul>
+  </section>
+);
+
+export default function NetworkingClient({ userId, snapshot, suggestions, meetings }: NetworkingClientProps) {
+  const router = useRouter();
   const { toast } = useToast();
-  const t = useTranslations('Phase2I18n.networking');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [search, setSearch] = useState('');
+  const [busy, start] = useTransition();
+  const { acceptedConnections: friends, pendingReceived: received, pendingSent: sent } = snapshot;
 
-  const [connections, setConnections] = useState<any[]>([]);
-  const [publicUsers, setPublicUsers] = useState<any[]>([]);
+  const run = (action: Promise<{ success: boolean; error?: string }>, failed: string) => start(async () => {
+    const result = await action.catch(() => ({ success: false, error: undefined }));
+    if (!result.success) toast({ title: failed, description: result.error, variant: 'destructive' });
+    router.refresh();
+  });
 
-  const refresh = useCallback(async () => {
-    try {
-      const snapshot = await getNetworkingSnapshot();
-      setPublicUsers(snapshot.publicUsers);
-      setConnections(
-        [...snapshot.acceptedConnections, ...snapshot.pendingReceived, ...snapshot.pendingSent].map((c) => ({ ...c, id: c.otherUser.id }))
-      );
-    } catch (error) {
-      console.error('Networking load failed', error);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  const handleRespond = async (id: string, accept: boolean) => {
-    const result = await respondToConnectionRequest(id, accept);
-    if (result.success) toast({ title: accept ? t('accepted') : t('declined') });
-    else toast({ title: t('errorTitle'), description: result.error, variant: 'destructive' });
-    refresh();
-  };
-
-  const acceptedConnections = connections.filter((c: any) => c.status === 'accepted');
-  const pendingReceived = connections.filter((c: any) => c.status === 'pending' && c.direction === 'received');
-  const pendingSent = connections.filter((c: any) => c.status === 'pending' && c.direction === 'sent');
-
-  const handleConnect = async (userId: string) => {
-    try {
-      const result = await sendConnectionRequest(userId as any);
-      if (!result.success) throw new Error(result.error || 'Failed to connect');
-      refresh();
-      toast({ title: t('requestSent'), description: t('requestSentDesc') });
-    } catch (e: any) {
-      toast({ title: t('errorTitle'), description: e.message || t('sendRequestFailed'), variant: "destructive" });
-    }
-  };
+  const known = new Set([userId, ...[...friends, ...received, ...sent].map((c) => c.otherUser.id)]);
+  const query = search.trim().toLowerCase();
+  const people = snapshot.publicUsers.filter((p) => !known.has(p.id) && [p.name, p.interests, p.bio].some((text) => text?.toLowerCase().includes(query)));
+  const waitingMeetings = meetings.filter((m) => m.status === 'pending' && m.recipientId === userId).length;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl text-foreground space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-2">
-          <Badge className="bg-primary/10 text-primary border-cyan-500/20 px-3 py-1">
-            <Sparkles className="w-3 h-3 mr-2" />
-            {t('badge')}
-          </Badge>
-          <h1 className="text-4xl font-extrabold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground text-lg">{t('subtitle')}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="relative w-full md:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder={t('searchPlaceholder')} 
-              className="pl-9 bg-card border-border text-foreground"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-
-      <Tabs defaultValue="1on1-meetings" className="w-full">
-        <TabsList className="bg-card border border-border p-1 mb-8">
-          <TabsTrigger value="1on1-meetings" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-            <Coffee className="w-4 h-4 mr-2 text-amber-500" />
-            1-on-1 Schedule
-          </TabsTrigger>
-          <TabsTrigger value="ai-matches" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-            <Sparkles className="w-4 h-4 mr-2" />
-            {t('aiMatchmaking')}
-          </TabsTrigger>
-          <TabsTrigger value="discover" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-            <Users className="w-4 h-4 mr-2" />
-            {t('discoverAll')}
-          </TabsTrigger>
-          <TabsTrigger value="connections" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-            <MessageSquare className="w-4 h-4 mr-2" />
-            {t('myConnections')}
-          </TabsTrigger>
+    <>
+      <PageHeader title="Networking" description="Find people, connect and arrange to meet" />
+      <Tabs defaultValue="people">
+        <TabsList>
+          <TabsTrigger value="people">Find people</TabsTrigger>
+          <TabsTrigger value="connections">Connections{received.length > 0 && <span className="font-mono text-xs text-brand">{received.length} new</span>}</TabsTrigger>
+          <TabsTrigger value="meetings">Meetings{waitingMeetings > 0 && <span className="font-mono text-xs text-brand">{waitingMeetings} new</span>}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="1on1-meetings" className="space-y-6">
-          <MeetingSchedulePanel />
-        </TabsContent>
-
-        <TabsContent value="ai-matches" className="space-y-8">
-          <MatchmakingSection />
-        </TabsContent>
-
-        <TabsContent value="discover" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {publicUsers
-              .filter(u => u.id !== user?.id && 
-                (u.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                 u.interests?.toLowerCase().includes(searchTerm.toLowerCase())))
-              .map((u: any) => (
-                <Card key={u.id} className="bg-card border-border hover:border-primary/30 transition-all group">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-4 mb-4">
-                      <Avatar className="h-12 w-12 border border-border">
-                        <AvatarImage src={u.image} />
-                        <AvatarFallback className="bg-primary/10 text-primary">{u.name?.charAt(0)}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0 text-foreground">
-                        <h3 className="font-bold truncate">{u.name}</h3>
-                        <p className="text-xs text-muted-foreground truncate">{u.role || t('member')}</p>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground line-clamp-2 mb-4 h-8 italic">
-                      {u.bio || u.interests || t('noBio')}
-                    </p>
-                    <Button 
-                      className="w-full bg-card hover:bg-primary hover:text-primary-foreground border-border text-foreground/80" 
-                      onClick={() => handleConnect(u.id)}
-                      disabled={connections.some((c: any) => c.id === u.id)}
-                    >
-                      {connections.some((c: any) => c.id === u.id) ? (
-                        <><Check className="w-4 h-4 mr-2" /> Connected</>
-                      ) : (
-                        <><UserPlus className="w-4 h-4 mr-2" /> {t('connect')}</>
-                      )}
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
-          </div>
-          {publicUsers.length === 0 && (
-            <div className="py-20 text-center text-muted-foreground border border-border rounded-lg">
-              <Users size={48} className="mx-auto mb-4 opacity-20" />
-              <p>{t('noMembers')}</p>
-            </div>
+        <TabsContent value="people" className="space-y-8">
+          {suggestions.length > 0 && !query && (
+            <section>
+              <h2 className="mb-3 text-h3 text-notion-ink">You have something in common</h2>
+              <PeopleToMeet people={suggestions} />
+            </section>
           )}
-        </TabsContent>
-
-        <TabsContent value="connections" className="space-y-6">
-          {pendingReceived.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">{t('pendingRequests')}</h3>
-              {pendingReceived.map((c: any) => (
-                <Card key={c.id} className="bg-card border-border">
-                  <CardContent className="p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarImage src={c.otherUser?.image} />
-                        <AvatarFallback className="bg-primary/10 text-primary">{c.otherUser?.name?.charAt(0) || '?'}</AvatarFallback>
-                      </Avatar>
-                      <div className="text-foreground">
-                        <p className="font-medium">{c.otherUser?.name || 'Unknown'}</p>
-                        <p className="text-xs text-muted-foreground">{c.otherUser?.role || t('member')}</p>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => handleRespond(c.id, true)}>
-                        <Check className="w-4 h-4 mr-1" /> {t('accept')}
-                      </Button>
-                      <Button size="sm" variant="outline" className="border-border text-destructive hover:bg-destructive/10" onClick={() => handleRespond(c.id, false)}>
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+          <section>
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-h3 text-notion-ink">Everyone</h2>
+              <Input type="search" aria-label="Search people" placeholder="Name or interest" value={search} onChange={(e) => setSearch(e.target.value)} className="sm:w-64" />
             </div>
-          )}
-
-          {acceptedConnections.length > 0 ? (
-            <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">{t('myConnectionsTitle', { count: acceptedConnections.length })}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {acceptedConnections.map((c: any) => (
-                  <Card key={c.id} className="bg-card border-border">
-                    <CardContent className="p-4 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarImage src={c.otherUser?.image} />
-                          <AvatarFallback className="bg-primary/10 text-primary">{c.otherUser?.name?.charAt(0) || '?'}</AvatarFallback>
-                        </Avatar>
-                        <div className="text-foreground">
-                          <p className="font-medium">{c.otherUser?.name || 'Unknown'}</p>
-                          <p className="text-xs text-muted-foreground">{c.otherUser?.role || t('member')}</p>
-                        </div>
-                      </div>
-                      <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={async () => { await removeConnection(c.id); setConnections((prev) => prev.filter((x) => x.id !== c.id)); toast({ title: t('connectionRemoved') }); }}>
-                        <UserMinus className="w-4 h-4" />
-                      </Button>
-                    </CardContent>
-                  </Card>
+            {people.length === 0 ? (
+              <EmptyState title={query ? 'Nobody matches' : 'Nobody new right now'} description="People choose in their settings whether they can be found." />
+            ) : (
+              <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                {people.map((person) => (
+                  <PersonRow key={person.id} person={person}>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => run(sendConnectionRequest(person.id), 'The request was not sent')}>Connect</Button>
+                  </PersonRow>
                 ))}
-              </div>
-            </div>
-          ) : pendingReceived.length === 0 ? (
-            <div className="py-20 text-center text-muted-foreground border border-border rounded-lg">
-              <Users size={48} className="mx-auto mb-4 opacity-20" />
-              <p className="font-medium text-foreground mb-1">{t('noConnections')}</p>
-              <p className="text-sm">{t('noConnectionsSubtitle')}</p>
-            </div>
-          ) : null}
+              </ul>
+            )}
+          </section>
+        </TabsContent>
 
-          {pendingSent.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-muted-foreground">{t('sentRequests', { count: pendingSent.length })}</h3>
-              {pendingSent.map((c: any) => (
-                <Card key={c.id} className="bg-card border-border">
-                  <CardContent className="p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarImage src={c.otherUser?.image} />
-                        <AvatarFallback className="bg-primary/10 text-primary">{c.otherUser?.name?.charAt(0) || '?'}</AvatarFallback>
-                      </Avatar>
-                      <div className="text-foreground">
-                        <p className="font-medium">{c.otherUser?.name || 'Unknown'}</p>
-                        <p className="text-xs text-muted-foreground">{t('pending')}</p>
-                      </div>
-                    </div>
-                    <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-card" onClick={async () => { await removeConnection(c.id); toast({ title: t('requestCancelled') }); }}>
-                      {t('cancel')}
-                    </Button>
-                  </CardContent>
-                </Card>
+        <TabsContent value="connections" className="space-y-8">
+          {friends.length + received.length + sent.length === 0 && <EmptyState title="No connections yet" description="When you connect with someone, they show up here." />}
+          {received.length > 0 && (
+            <List title="Want to connect">
+              {received.map(({ otherUser }) => (
+                <PersonRow key={otherUser.id} person={otherUser}>
+                  <Button size="sm" disabled={busy} onClick={() => run(respondToConnectionRequest(otherUser.id, true), 'It was not accepted')}>Accept</Button>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(respondToConnectionRequest(otherUser.id, false), 'It was not declined')}>Decline</Button>
+                </PersonRow>
               ))}
-            </div>
+            </List>
+          )}
+          {friends.length > 0 && (
+            <List title="Your connections">
+              {friends.map(({ otherUser }) => (
+                <PersonRow key={otherUser.id} person={otherUser}>
+                  <MeetingRequestDialog person={otherUser} />
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(removeConnection(otherUser.id), 'The connection was not removed')}>Remove</Button>
+                </PersonRow>
+              ))}
+            </List>
+          )}
+          {sent.length > 0 && (
+            <List title="Waiting for an answer">
+              {sent.map(({ otherUser }) => (
+                <PersonRow key={otherUser.id} person={otherUser}>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(removeConnection(otherUser.id), 'The request was not taken back')}>Take back</Button>
+                </PersonRow>
+              ))}
+            </List>
           )}
         </TabsContent>
+
+        <TabsContent value="meetings"><MeetingList userId={userId} meetings={meetings} busy={busy} run={run} /></TabsContent>
       </Tabs>
-    </div>
+    </>
   );
 }

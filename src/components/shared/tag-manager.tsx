@@ -141,7 +141,7 @@ export function TagManager({
         </div>
 
         {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg">
+          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg">
             {suggestions.map((tag) => (
               <button
                 key={tag.id}

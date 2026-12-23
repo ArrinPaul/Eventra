@@ -21,7 +21,7 @@ export default async function EventAnalyticsPage({ params }: { params: Promise<{
             <ChevronLeft className="h-5 w-5" />
           </Link>
         </Button>
-        <h1 className="text-xl font-bold text-foreground">Back to Feedback Manager</h1>
+        <h1 className="text-xl font-semibold text-foreground">Feedback</h1>
       </div>
       
       <FeedbackAnalyticsDashboard 

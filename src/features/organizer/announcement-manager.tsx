@@ -118,7 +118,7 @@ export function AnnouncementManager({ eventId }: { eventId: string }) {
       <CardContent className="space-y-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="content" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('messageLabel')}</Label>
+            <Label htmlFor="content" className="text-xs font-semibold text-muted-foreground">{t('messageLabel')}</Label>
             <Textarea 
               id="content"
               placeholder={t('messagePlaceholder')}
@@ -131,20 +131,20 @@ export function AnnouncementManager({ eventId }: { eventId: string }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('typeLabel')}</Label>
+              <Label className="text-xs font-semibold text-muted-foreground">{t('typeLabel')}</Label>
               <Select value={type} onValueChange={(v: any) => setType(v)}>
                 <SelectTrigger className="bg-card border-border h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-card border-border text-foreground">
-                  <SelectItem value="info">Info (Blue)</SelectItem>
-                  <SelectItem value="warning">Warning (Yellow)</SelectItem>
-                  <SelectItem value="urgent">Urgent (Red)</SelectItem>
+                  <SelectItem value="info">Information</SelectItem>
+                  <SelectItem value="warning">Warning</SelectItem>
+                  <SelectItem value="urgent">Urgent</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('durationLabel')}</Label>
+              <Label className="text-xs font-semibold text-muted-foreground">{t('durationLabel')}</Label>
               <Select value={expiresHours} onValueChange={setExpiresHours}>
                 <SelectTrigger className="bg-card border-border h-9">
                   <SelectValue />
@@ -186,21 +186,21 @@ export function AnnouncementManager({ eventId }: { eventId: string }) {
 
         {announcements && announcements.length > 0 && (
           <div className="space-y-3 pt-4 border-t border-border">
-            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('activeAnnouncements')}</Label>
+            <Label className="text-xs font-semibold text-muted-foreground">{t('activeAnnouncements')}</Label>
             <div className="space-y-2">
               {announcements.map((a) => (
                 <div 
                   key={a.id} 
                   className={cn(
                     "p-3 rounded-lg border text-xs flex justify-between items-start gap-3",
-                    a.type === 'info' && "bg-primary/10 border-cyan-500/10 text-cyan-200",
-                    a.type === 'warning' && "bg-warning/10 border-amber-500/10 text-amber-200",
-                    a.type === 'urgent' && "bg-destructive/10 border-red-500/10 text-red-200"
+                    a.type === 'info' && "bg-primary/10 border-border text-muted-foreground",
+                    a.type === 'warning' && "bg-warning/10 border-data-warning/30 text-data-warning",
+                    a.type === 'urgent' && "bg-destructive/10 border-data-negative/30 text-data-negative"
                   )}
                 >
                   <div className="flex-1">
                     <p>{a.content}</p>
-                    <p className="text-[9px] opacity-50 mt-1">
+                    <p className="text-xs opacity-50 mt-1">
                       {t('expires')}: {a.expiresAt ? new Date(a.expiresAt).toLocaleString() : t('never')}
                     </p>
                   </div>

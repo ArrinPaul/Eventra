@@ -54,13 +54,13 @@ export default function MapNodePalette({
         </div>
         {connectFrom && (
           <p className="text-xs text-muted-foreground mt-2">
-            Click a second node to connect
+            Pick a second place to connect
           </p>
         )}
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold mb-2">Node Category</h3>
+        <h3 className="text-sm font-semibold mb-2">Kind of place</h3>
         <div className="grid grid-cols-2 gap-1">
           {Object.entries(NODE_CATEGORY_CONFIG).map(([key, config]) => (
             <button

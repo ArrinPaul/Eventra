@@ -11,7 +11,7 @@ export default function GlobalError({
     <html>
       <body>
         <div className="flex min-h-screen flex-col items-center justify-center text-center px-4 bg-background text-foreground">
-          <h2 className="text-2xl font-bold mb-4">Something went wrong!</h2>
+          <h2 className="text-2xl font-semibold mb-4">Something went wrong</h2>
           <button
             onClick={() => {
               if (typeof reset === 'function') {
@@ -20,7 +20,7 @@ export default function GlobalError({
                 window.location.reload();
               }
             }}
-            className="px-6 py-3 bg-primary text-primary-foreground font-bold rounded-2xl hover:opacity-90 transition-all active:scale-95"
+            className="px-6 py-3 bg-primary text-primary-foreground font-semibold rounded-2xl hover:opacity-90 transition-colors"
           >
             Try again
           </button>

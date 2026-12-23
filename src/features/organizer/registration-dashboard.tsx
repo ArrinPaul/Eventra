@@ -47,7 +47,7 @@ export function RegistrationDashboard() {
     <div className="space-y-8">
       <div className="flex justify-between items-center border-b border-border pb-4">
         <h2 className="text-xl font-semibold">Registrations</h2>
-        <ExportButton data={stats.byEvent} filename="registrations_report" title="Registrations Report" />
+        <ExportButton data={stats.byEvent} filename="registrations_report" title="Registrations" />
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -58,7 +58,7 @@ export function RegistrationDashboard() {
                 <p className="text-sm text-muted-foreground">{kpi.label}</p>
                 <kpi.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </div>
-              <p className="text-3xl font-bold">{kpi.value}</p>
+              <p className="text-h1 font-semibold">{kpi.value}</p>
             </CardContent>
           </Card>
         ))}

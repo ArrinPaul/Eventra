@@ -45,9 +45,9 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
   if (!event) {
     return (
       <div className="container py-16 text-center text-foreground">
-        <h1 className="text-4xl font-black font-headline">Event not found</h1>
-        <Button asChild variant="outline" className="mt-8 rounded-2xl border-2 px-8 font-bold">
-          <Link href="/explore">Back to Explore</Link>
+        <h1 className="text-h1 font-semibold font-headline">Event not found</h1>
+        <Button asChild variant="outline" className="mt-8 rounded-2xl border-2 px-8 font-semibold">
+          <Link href="/explore">Back to explore</Link>
         </Button>
       </div>
     );
@@ -59,10 +59,10 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
   if (!isMainOrganizer && !isCoOrganizer) {
     return (
       <div className="container py-16 text-center text-foreground">
-        <h1 className="text-4xl font-black font-headline">Unauthorized</h1>
+        <h1 className="text-h1 font-semibold font-headline">You cannot open this</h1>
         <p className="text-muted-foreground mt-4 font-medium">You can only edit events you organize.</p>
-        <Button asChild variant="outline" className="mt-8 rounded-2xl border-2 px-8 font-bold">
-          <Link href={`/events/${id}`}>Back to Event</Link>
+        <Button asChild variant="outline" className="mt-8 rounded-2xl border-2 px-8 font-semibold">
+          <Link href={`/events/${id}`}>Back to event</Link>
         </Button>
       </div>
     );
@@ -77,18 +77,18 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
           </Link>
         </Button>
         <div>
-          <h1 className="text-4xl font-black font-headline tracking-tighter">Manage Event</h1>
-          <p className="text-muted-foreground font-medium mt-1">Configure event details and collaboration</p>
+          <h1 className="text-h1 font-semibold font-headline">Edit event</h1>
+          <p className="text-muted-foreground font-medium mt-1">Details, tags and team</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-        <div className="lg:col-span-8 space-y-12">
-          <Card className="bg-card border-border/50 rounded-[2.5rem] shadow-xl overflow-hidden">
-            <CardHeader className="bg-primary/[0.02] border-b border-border/50 p-8">
-              <h2 className="text-2xl font-black font-headline">Event Configuration</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-8 space-y-8">
+          <Card className="bg-card border-border/50 rounded-xl overflow-hidden">
+            <CardHeader className="bg-primary/[0.02] border-b border-border/50 p-6">
+              <h2 className="text-2xl font-semibold font-headline">Event details</h2>
             </CardHeader>
-            <CardContent className="p-8">
+            <CardContent className="p-6">
               <EventForm event={event} />
             </CardContent>
           </Card>
@@ -114,19 +114,19 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
             />
           )}
           
-          <Card className="bg-card border-border/50 text-foreground rounded-[2rem] shadow-xl overflow-hidden">
+          <Card className="bg-card border-border/50 text-foreground rounded-xl overflow-hidden">
             <CardHeader className="bg-primary/[0.02] border-b border-border/50 p-6">
-              <CardTitle className="text-lg font-black font-headline">Visibility & Status</CardTitle>
+              <CardTitle className="text-lg font-semibold font-headline">Status</CardTitle>
             </CardHeader>
             <CardContent className="p-6 space-y-6">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-muted-foreground uppercase tracking-widest text-[10px]">Current Status</span>
-                <Badge variant="outline" className="capitalize border-primary/40 text-primary font-black px-3 py-1">
+                <span className="text-sm font-semibold text-muted-foreground text-xs">Current status</span>
+                <Badge variant="outline" className="capitalize border-primary/40 text-primary font-semibold px-3 py-1">
                   {event.status}
                 </Badge>
               </div>
               <p className="text-xs font-medium text-muted-foreground leading-relaxed">
-                Published events are visible to all users. Drafts are only visible to the organizer team.
+                Everyone can see a published event. Only your team can see a draft.
               </p>
             </CardContent>
           </Card>

@@ -165,19 +165,19 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-[17px] leading-none hover:opacity-60 transition-opacity"
+                className="text-title leading-none hover:opacity-60 transition-opacity"
               >
                 {link.label}
               </Link>
             ))}
-            <Link href="/login" className="text-[17px] leading-none hover:opacity-60 transition-opacity ml-auto">
+            <Link href="/login" className="text-title leading-none hover:opacity-60 transition-opacity ml-auto">
               Login
             </Link>
           </div>
 
           {/* Mobile: links collapse into one tile with a menu trigger */}
           <div className="flex sm:hidden col-span-6 items-center justify-between px-5" style={{ background: TILE }}>
-            <span className="text-[14px]">Menu</span>
+            <span className="text-sm">Menu</span>
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
                 <button type="button" aria-label="Open navigation menu" className="p-1">
@@ -189,16 +189,16 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                 <div className="flex flex-col gap-1 p-6 pt-14">
                   {NAV_LINKS.map((link) => (
                     <SheetClose asChild key={link.href}>
-                      <Link href={link.href} className="text-[20px] py-3">{link.label}</Link>
+                      <Link href={link.href} className="text-xl py-3">{link.label}</Link>
                     </SheetClose>
                   ))}
                   <SheetClose asChild>
-                    <Link href="/login" className="text-[20px] py-3">Login</Link>
+                    <Link href="/login" className="text-xl py-3">Login</Link>
                   </SheetClose>
                   <SheetClose asChild>
                     <Link
                       href="/register"
-                      className="mt-4 text-[17px] py-4 text-center"
+                      className="mt-4 text-title py-4 text-center"
                       style={{ background: INK, color: PAPER }}
                     >
                       Get started
@@ -211,7 +211,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
 
           <Link
             href="/register"
-            className="col-span-4 sm:col-span-4 flex items-center justify-center text-[15px] sm:text-[17px] hover:opacity-85 transition-opacity"
+            className="col-span-4 sm:col-span-4 flex items-center justify-center text-base sm:text-title hover:opacity-85 transition-opacity"
             style={{ background: INK, color: PAPER }}
           >
             Get started
@@ -226,7 +226,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-              className="leading-[0.9] tracking-[-0.05em]"
+              className="leading-[0.9]"
               style={{ fontSize: 'clamp(4.5rem, 13vw, 11.5rem)', fontWeight: 500 }}
             >
               Eventra
@@ -287,7 +287,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                 whileInView="visible"
                 viewport={{ once: true }}
                 variants={FADE_UP}
-                className="text-[17px] sm:text-[20px] leading-snug"
+                className="text-title sm:text-xl leading-snug"
               >
                 The operations layer for live events — ticketing, check-in, networking and certificates, run from one board.
               </motion.p>
@@ -298,7 +298,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                 whileInView="visible"
                 viewport={{ once: true }}
                 variants={FADE_UP}
-                className="text-[17px] sm:text-[20px] leading-snug"
+                className="text-title sm:text-xl leading-snug"
               >
                 Built on real infrastructure. Not a demo.
               </motion.p>
@@ -314,11 +314,11 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
           whileInView="visible"
           viewport={{ once: true }}
           variants={FADE_UP}
-          className="text-[28px] sm:text-[36px] mb-4"
+          className="text-h1 mb-4"
         >
           Numbers, not vibes.
         </motion.p>
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-10 sm:gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-8 sm:gap-2">
           <Tile
             className="sm:col-span-6 flex flex-col justify-between p-7"
             style={{ background: ACCENT, color: INK, minHeight: '56vh' }}
@@ -329,11 +329,11 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               viewport={{ once: true }}
               variants={FADE_UP}
               style={{ fontSize: 'clamp(3.5rem, 7vw, 5.5rem)', fontWeight: 500 }}
-              className="leading-none tracking-tight"
+              className="leading-none"
             >
               {STATS[0].value}
             </motion.span>
-            <span className="text-[14px] max-w-xs mt-6">{STATS[0].label}</span>
+            <span className="text-sm max-w-xs mt-6">{STATS[0].label}</span>
           </Tile>
           <div className="sm:col-span-6 grid grid-cols-2 gap-4 sm:gap-2">
             <Tile
@@ -351,7 +351,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               >
                 {STATS[1].value}
               </motion.span>
-              <span className="text-[14px] mt-6">{STATS[1].label}</span>
+              <span className="text-sm mt-6">{STATS[1].label}</span>
             </Tile>
             <Tile
               className="flex flex-col justify-between p-6 sm:mt-20"
@@ -368,7 +368,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               >
                 {STATS[2].value}
               </motion.span>
-              <span className="text-[14px] mt-6">{STATS[2].label}</span>
+              <span className="text-sm mt-6">{STATS[2].label}</span>
             </Tile>
           </div>
         </div>
@@ -383,7 +383,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               whileInView="visible"
               viewport={{ once: true }}
               variants={FADE_UP}
-              className="text-[32px] sm:text-[44px] leading-[1.05] max-w-md"
+              className="text-h1 leading-[1.05] max-w-md"
             >
               Every layer, one board.
             </motion.p>
@@ -411,7 +411,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
             >
               6
             </motion.span>
-            <span className="text-[14px] max-w-[22ch]">core modules, one workspace, no separate logins</span>
+            <span className="text-sm max-w-[22ch]">core modules, one workspace, no separate logins</span>
           </Tile>
 
           {MODULES.slice(0, 4).map((m, i) => (
@@ -427,17 +427,17 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                 variants={FADE_UP}
                 custom={i}
               >
-                <h3 className="text-[14px] mb-1" style={{ color: MUTED }}>{m.title}</h3>
-                <p className="text-[17px] leading-snug">{m.description}</p>
+                <h3 className="text-sm mb-1" style={{ color: MUTED }}>{m.title}</h3>
+                <p className="text-title leading-snug">{m.description}</p>
               </motion.div>
             </Tile>
           ))}
 
           <Tile className="col-span-2 sm:col-span-6 row-span-3 flex flex-col justify-center gap-3 p-6" style={{ background: TILE }}>
-            <h3 className="text-[14px]" style={{ color: MUTED }}>AI workspace handles</h3>
+            <h3 className="text-sm" style={{ color: MUTED }}>AI workspace handles</h3>
             <ul className="space-y-2">
               {AI_TOOLS.map((item) => (
-                <li key={item} className="text-[17px] leading-snug">{item}</li>
+                <li key={item} className="text-title leading-snug">{item}</li>
               ))}
             </ul>
           </Tile>
@@ -454,8 +454,8 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                 viewport={{ once: true }}
                 variants={FADE_UP}
               >
-                <h3 className="text-[14px] mb-1 opacity-70">{m.title}</h3>
-                <p className="text-[17px] leading-snug">{m.description}</p>
+                <h3 className="text-sm mb-1 opacity-70">{m.title}</h3>
+                <p className="text-title leading-snug">{m.description}</p>
               </motion.div>
             </Tile>
           ))}
@@ -469,7 +469,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
           whileInView="visible"
           viewport={{ once: true }}
           variants={FADE_UP}
-          className="text-[28px] sm:text-[36px] mb-4"
+          className="text-h1 mb-4"
         >
           What actually happens on the board.
         </motion.p>
@@ -485,11 +485,11 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               className="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 sm:px-8"
               style={{ background: INK, color: PAPER, minHeight: 64 }}
             >
-              <code className="text-[13px] tabular-nums opacity-60 w-28 shrink-0">{row.id}</code>
-              <span className="text-[17px] sm:text-[20px] flex-1 min-w-[160px]">{row.action}</span>
-              <span className="text-[13px] sm:text-[15px] opacity-70 flex-1 min-w-[180px]">{row.detail}</span>
+              <code className="text-caption tabular-nums opacity-60 w-28 shrink-0">{row.id}</code>
+              <span className="text-title sm:text-xl flex-1 min-w-[160px]">{row.action}</span>
+              <span className="text-caption sm:text-base opacity-70 flex-1 min-w-[180px]">{row.detail}</span>
               <span
-                className="text-[13px] px-3 py-1 shrink-0"
+                className="text-caption px-3 py-1 shrink-0"
                 style={{ background: ACCENT, color: INK }}
               >
                 {row.status}
@@ -506,7 +506,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
             className="col-span-2 sm:col-span-3 flex items-center p-6"
             style={{ background: ACCENT, color: INK, minHeight: 160 }}
           >
-            <p className="text-[28px] sm:text-[36px] leading-tight">Real infrastructure, named.</p>
+            <p className="text-h1 leading-tight">Real infrastructure, named.</p>
           </Tile>
 
           {/* Two tiles carry just the mark, large — breaks the repeated icon+label pattern */}
@@ -517,7 +517,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               style={{ background: i === 0 ? INK : TILE, color: i === 0 ? PAPER : INK, minHeight: 160 }}
             >
               <tool.Icon className="w-14 h-14" />
-              <span className="text-[13px] opacity-70">{tool.name}</span>
+              <span className="text-caption opacity-70">{tool.name}</span>
             </Tile>
           ))}
 
@@ -546,8 +546,8 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                   custom={i}
                   className={inline ? 'flex items-baseline gap-3' : undefined}
                 >
-                  <p className="text-[20px] leading-tight">{tool.name}</p>
-                  <p className="text-[13px] mt-1" style={{ color: i === 0 ? PAPER : MUTED, opacity: i === 0 ? 0.7 : 1 }}>
+                  <p className="text-xl leading-tight">{tool.name}</p>
+                  <p className="text-caption mt-1" style={{ color: i === 0 ? PAPER : MUTED, opacity: i === 0 ? 0.7 : 1 }}>
                     {tool.role}
                   </p>
                 </motion.div>
@@ -565,7 +565,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
             whileInView="visible"
             viewport={{ once: true }}
             variants={FADE_UP}
-            className="text-[28px] sm:text-[36px]"
+            className="text-h1"
           >
             Happening on Eventra.
           </motion.p>
@@ -577,7 +577,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                   type="button"
                   onClick={() => setActiveCategory(cat)}
                   aria-pressed={activeCategory === cat}
-                  className="text-[14px] px-4 py-2 transition-colors"
+                  className="text-sm px-4 py-2 transition-colors"
                   style={
                     activeCategory === cat
                       ? { background: INK, color: PAPER }
@@ -607,10 +607,10 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
                     custom={i}
                     className="flex flex-col justify-between h-full"
                   >
-                    <span className="text-[13px] opacity-70">{event.category}</span>
+                    <span className="text-caption opacity-70">{event.category}</span>
                     <div>
-                      <p className="text-[20px] leading-tight mb-2">{event.title}</p>
-                      <p className="text-[13px] opacity-70">
+                      <p className="text-xl leading-tight mb-2">{event.title}</p>
+                      <p className="text-caption opacity-70">
                         {format(new Date(event.startDate), 'MMM d, yyyy')}
                       </p>
                     </div>
@@ -620,8 +620,8 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
             ))}
           </div>
         ) : (
-          <Tile className="flex flex-col items-start justify-center gap-3 p-8" style={{ background: TILE, minHeight: '30vh' }}>
-            <p className="text-[20px] max-w-md">No events are published yet — organizers create them from the dashboard.</p>
+          <Tile className="flex flex-col items-start justify-center gap-3 p-6" style={{ background: TILE, minHeight: '30vh' }}>
+            <p className="text-xl max-w-md">No events are published yet — organizers create them from the dashboard.</p>
             <Link href="/explore" className="text-[17px] underline underline-offset-4">Browse the explore page</Link>
           </Tile>
         )}
@@ -641,7 +641,7 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
             />
           </Tile>
           <Tile
-            className="sm:col-span-8 flex flex-col justify-center gap-6 p-8 sm:p-12"
+            className="sm:col-span-8 flex flex-col justify-center gap-6 p-6"
             style={{ background: ACCENT, color: INK, minHeight: 320 }}
           >
             <motion.div
@@ -650,20 +650,20 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
               viewport={{ once: true }}
               variants={FADE_UP}
             >
-              <p className="text-[32px] sm:text-[44px] leading-tight mb-6 max-w-lg">
+              <p className="text-h1 leading-tight mb-6 max-w-lg">
                 Run your next event from one board.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link
                   href="/register"
-                  className="text-[17px] px-7 py-4 hover:opacity-85 transition-opacity"
+                  className="text-title px-7 py-4 hover:opacity-85 transition-opacity"
                   style={{ background: INK, color: PAPER }}
                 >
                   Get started free
                 </Link>
                 <Link
                   href="mailto:hello@eventra.live"
-                  className="text-[17px] px-7 py-4 flex items-center gap-2 hover:opacity-70 transition-opacity"
+                  className="text-title px-7 py-4 flex items-center gap-2 hover:opacity-70 transition-opacity"
                 >
                   Talk to us <ArrowRight className="w-4 h-4" />
                 </Link>
@@ -679,33 +679,33 @@ export default function LandingPage({ featuredEvents = [] }: { featuredEvents?: 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <Tile className="col-span-2 flex flex-col justify-between p-7" style={{ background: INK, color: PAPER, minHeight: 220 }}>
             <Logo iconClassName="w-8 h-8" showText />
-            <p className="text-[14px] max-w-xs opacity-70">
+            <p className="text-sm max-w-xs opacity-70">
               Eventra is built by a small team for universities and organizations running live events.
             </p>
           </Tile>
           <Tile className="flex flex-col justify-between p-6" style={{ background: TILE, minHeight: 220 }}>
             <div className="space-y-2">
-              <Link href="#stack" className="block text-[17px] hover:opacity-60">Stack</Link>
-              <Link href="#modules" className="block text-[17px] hover:opacity-60">Modules</Link>
-              <Link href="#events" className="block text-[17px] hover:opacity-60">Explore</Link>
+              <Link href="#stack" className="block text-title hover:opacity-60">Stack</Link>
+              <Link href="#modules" className="block text-title hover:opacity-60">Modules</Link>
+              <Link href="#events" className="block text-title hover:opacity-60">Explore</Link>
             </div>
           </Tile>
           <Tile className="flex flex-col justify-between p-6" style={{ background: PAPER, minHeight: 220 }}>
             <div className="space-y-2">
-              <Link href="/login" className="block text-[17px] hover:opacity-60">Login</Link>
-              <Link href="/register" className="block text-[17px] hover:opacity-60">Register</Link>
-              <Link href="mailto:hello@eventra.live" className="block text-[17px] hover:opacity-60">Contact</Link>
+              <Link href="/login" className="block text-title hover:opacity-60">Login</Link>
+              <Link href="/register" className="block text-title hover:opacity-60">Register</Link>
+              <Link href="mailto:hello@eventra.live" className="block text-title hover:opacity-60">Contact</Link>
             </div>
           </Tile>
         </div>
         <div className="mt-2 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style={{ background: TILE }}>
-          <span className="text-[13px]" style={{ color: MUTED }}>© 2026 Eventra</span>
-          <p className="text-[13px]" style={{ color: MUTED, maxWidth: '60ch' }}>
+          <span className="text-caption" style={{ color: MUTED }}>© 2026 Eventra</span>
+          <p className="text-caption" style={{ color: MUTED, maxWidth: '60ch' }}>
             Pictures:{' '}
-            <a className="underline" href="https://commons.wikimedia.org/w/index.php?curid=196456101">&ldquo;Audience view inside main auditorium, Wikimania 2026&rdquo;</a> by Jorge Jaramillo,{' '}
-            <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>;{' '}
-            <a className="underline" href="https://commons.wikimedia.org/wiki/File:Maryana_Pinchuk_delivering_WikiConference_North_America_2024_Friday_keynote.jpg">&ldquo;Maryana Pinchuk delivering a WikiConference keynote&rdquo;</a> by Sdkb, CC BY-SA 4.0;{' '}
-            <a className="underline" href="https://commons.wikimedia.org/w/index.php?curid=97525331">&ldquo;Democratizing Deep Learning with Nervana and Google Brain&rdquo;</a> by Steve Jurvetson, <a className="underline" href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>;{' '}
+            <a className="underline" href="https://commons.wikimedia.org/w/index.php?curid=196456101">&ldquo;Audience view inside main auditorium, Wikimania 2026&rdquo;</a> by jorge jaramillo,{' '}
+            <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC by-sa 4.0</a>;{' '}
+            <a className="underline" href="https://commons.wikimedia.org/wiki/File:Maryana_Pinchuk_delivering_WikiConference_North_America_2024_Friday_keynote.jpg">&ldquo;Maryana pinchuk delivering a wikiconference keynote&rdquo;</a> by sdkb, cc by-sa 4.0;{' '}
+            <a className="underline" href="https://commons.wikimedia.org/w/index.php?curid=97525331">&ldquo;Democratizing deep learning with nervana and Google brain&rdquo;</a> by steve jurvetson, <a className="underline" href="https://creativecommons.org/licenses/by/2.0/">CC by 2.0</a>;{' '}
             <a className="underline" href="https://commons.wikimedia.org/w/index.php?curid=152687811">&ldquo;Outreachy organizers celebrate 1,000 interns, FOSDEM 2024&rdquo;</a> by Jwf, CC BY-SA 4.0 — via Wikimedia Commons.
           </p>
         </div>

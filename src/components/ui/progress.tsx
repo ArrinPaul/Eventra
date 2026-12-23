@@ -31,8 +31,8 @@ const Progress = React.forwardRef<
     {/* Width, not translate, so a gradient reads across the filled portion. */}
     <ProgressPrimitive.Indicator
       className={cn(
-        "h-full rounded-full transition-all duration-500",
-        variant === "ramp" ? "fill-data-ramp" : "bg-notion-primary"
+        "h-full rounded-full transition-colors",
+        variant === "ramp" ? "bg-notion-primary" : "bg-notion-primary"
       )}
       style={{ width: `${Math.min(100, Math.max(0, value || 0))}%` }}
     />

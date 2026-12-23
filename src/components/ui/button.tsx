@@ -6,46 +6,36 @@ import { cn } from "@/core/utils/utils"
 
 const buttonVariants = cva(
   [
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap text-body-sm font-medium",
-    "transition-[background-color,box-shadow,transform,color] duration-150 ease-out",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-body-sm font-medium",
+    "transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98]",
     // Keyboard focus gets a visible ring; pointer focus does not.
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     // Disabled reads as disabled, and stops responding to the pointer.
-    "disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none",
+    "disabled:pointer-events-none disabled:opacity-45",
     // Async states: callers pass data-loading to freeze interaction.
     "data-[loading=true]:pointer-events-none data-[loading=true]:opacity-70",
-    "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform",
-    "active:scale-[0.97] active:duration-75",
+    "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   ].join(" "),
   {
     variants: {
       variant: {
-        default:
-          "bg-notion-primary text-notion-on-primary rounded-full hover:bg-notion-primary-active hover:shadow-notion-soft",
-        primary:
-          "bg-notion-primary text-notion-on-primary rounded-full shadow-notion-soft hover:bg-notion-primary-active hover:shadow-notion-elevated hover:-translate-y-px",
-        secondary:
-          "bg-notion-surface text-notion-ink rounded-full shadow-notion-soft hover:bg-accent hover:shadow-notion-elevated hover:-translate-y-px",
-        utility:
-          "bg-notion-surface text-notion-ink shadow-notion-soft rounded-full hover:bg-accent hover:shadow-notion-elevated px-4 py-1",
-        ghost:
-          "text-notion-ink-secondary rounded-full hover:bg-accent hover:text-notion-ink",
-        link:
-          "text-notion-ink underline underline-offset-4 decoration-notion-ink-faint hover:decoration-notion-ink hover:underline-offset-2 active:scale-100",
-        outline:
-          "bg-transparent border border-notion-hairline text-notion-ink rounded-full hover:bg-accent hover:border-notion-ink-faint",
-        destructive:
-          "bg-destructive text-destructive-foreground rounded-full hover:brightness-110 hover:shadow-notion-soft",
-        soft:
-          "bg-notion-sunken text-notion-ink rounded-full hover:bg-accent hover:shadow-notion-soft",
+        default: "bg-notion-primary text-notion-on-primary hover:bg-notion-primary-active",
+        primary: "bg-notion-primary text-notion-on-primary hover:bg-notion-primary-active",
+        secondary: "bg-notion-sunken text-notion-ink hover:bg-accent",
+        utility: "bg-notion-sunken text-notion-ink hover:bg-accent",
+        soft: "bg-notion-sunken text-notion-ink hover:bg-accent",
+        outline: "border border-input bg-card text-notion-ink hover:bg-accent",
+        ghost: "text-notion-ink-secondary hover:bg-accent hover:text-notion-ink",
+        link: "text-notion-ink underline underline-offset-4 decoration-input hover:decoration-notion-ink",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
       size: {
-        default: "h-10 px-5",
-        sm: "h-8 px-3.5 text-caption",
-        lg: "h-12 px-7 text-body-md",
-        icon: "h-10 w-10 rounded-full p-0 [&_svg]:size-[18px] active:scale-[0.94]",
-        pill: "h-8 px-3.5 text-caption rounded-full",
-        xl: "h-14 px-9 text-title",
+        default: "h-9 px-4",
+        sm: "h-8 px-3 text-caption",
+        lg: "h-11 px-5",
+        icon: "h-9 w-9 p-0",
+        pill: "h-8 px-3 text-caption",
+        xl: "h-12 px-6 text-body-md",
       },
     },
     defaultVariants: {

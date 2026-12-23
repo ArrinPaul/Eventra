@@ -37,7 +37,7 @@ export function EventScraperTool() {
   const handleSeedSources = async () => {
     const result = await seedIngestionSources();
     if (result.success) {
-      toast({ title: "Trusted Sources Updated" });
+      toast({ title: 'Sources updated' });
       fetchSources();
     }
   };
@@ -49,9 +49,9 @@ export function EventScraperTool() {
     try {
       const data = await scrapeEventMetadata(url);
       setPreview(data);
-      toast({ title: "Metadata Extracted!" });
+      toast({ title: 'Event found' });
     } catch (e: any) {
-      toast({ title: "Extraction Failed", description: e.message, variant: "destructive" });
+      toast({ title: 'Could not read that page', description: e.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -69,14 +69,14 @@ export function EventScraperTool() {
       });
 
       if (result.success) {
-        toast({ title: "Event Ingested!", description: "Slug created and recommendations updated." });
+        toast({ title: 'Event imported', description: 'It is now listed on Explore.' });
         setPreview(null);
         setUrl('');
       } else {
         throw new Error(result.error);
       }
     } catch (e: any) {
-      toast({ title: "Ingestion Failed", description: e.message, variant: "destructive" });
+      toast({ title: 'Import failed', description: e.message, variant: "destructive" });
     } finally {
       setIngesting(false);
     }
@@ -88,19 +88,19 @@ export function EventScraperTool() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Globe className="w-5 h-5 text-primary" />
-            Smart Event Ingestor
+            Import an event
           </CardTitle>
           <CardDescription>
-            Enter an external event URL (Eventbrite, Meetup, etc.) to automatically extract details and ingest it into the platform.
+            Paste a link from Eventbrite, Meetup or another site. We read the title, picture and description.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex gap-2">
             <div className="flex-1 space-y-2">
-              <Label htmlFor="event-url">External URL</Label>
+              <Label htmlFor="event-url">Link</Label>
               <Input 
                 id="event-url"
-                placeholder="https://www.eventbrite.com/e/tech-summit-2026..." 
+                placeholder="https://www.eventbrite.com/e/..." 
                 value={url}
                 onChange={e => setUrl(e.target.value)}
                 className="bg-muted/30 border-border"
@@ -112,7 +112,7 @@ export function EventScraperTool() {
               disabled={loading || !url}
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
-              Fetch Meta
+              Read page
             </Button>
           </div>
 
@@ -130,12 +130,12 @@ export function EventScraperTool() {
                 </div>
                 <div className="md:col-span-3 space-y-4">
                   <div>
-                    <h3 className="text-xl font-bold text-foreground">{preview.title}</h3>
+                    <h3 className="text-xl font-semibold text-foreground">{preview.title}</h3>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-3">{preview.description}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Target Category</Label>
+                      <Label>Category</Label>
                       <select 
                         className="w-full bg-card border border-border rounded-md p-2 text-sm focus:ring-1 focus:ring-primary outline-none"
                         value={category}
@@ -148,7 +148,7 @@ export function EventScraperTool() {
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <Label>Simulated Date</Label>
+                      <Label>Date</Label>
                       <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="bg-card border-border" />
                     </div>
                   </div>
@@ -157,9 +157,9 @@ export function EventScraperTool() {
 
               <div className="flex justify-end gap-3 pt-4 border-t border-border/50">
                 <Button variant="ghost" onClick={() => setPreview(null)}>Discard</Button>
-                <Button className="bg-emerald-600 hover:bg-emerald-500" onClick={handleIngest} disabled={ingesting}>
+                <Button className="bg-data-positive hover:bg-data-positive" onClick={handleIngest} disabled={ingesting}>
                   {ingesting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
-                  Ingest & Sync Slug
+                  Import
                 </Button>
               </div>
             </div>
@@ -171,12 +171,12 @@ export function EventScraperTool() {
         <Card className="bg-card border-border text-foreground overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="text-lg">Trusted Sources Directory</CardTitle>
-              <CardDescription>A curated list of high-quality event platforms for manual or automated ingestion.</CardDescription>
+              <CardTitle className="text-lg">Places to look</CardTitle>
+              <CardDescription>Sites that list events you can import.</CardDescription>
             </div>
             <Button variant="outline" size="sm" className="border-border" onClick={handleSeedSources}>
               <Sparkles className="w-3.5 h-3.5 mr-2 text-primary" />
-              Update Directory
+              Add the usual sites
             </Button>
           </CardHeader>
           <CardContent className="p-0">
@@ -191,13 +191,13 @@ export function EventScraperTool() {
                              <Globe className="w-5 h-5 text-primary" />
                           </div>
                           <div>
-                             <p className="font-bold text-sm">{source.name}</p>
-                             <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">{source.category}</p>
+                             <p className="font-semibold text-sm">{source.name}</p>
+                             <p className="text-xs text-muted-foreground font-semibold">{source.category}</p>
                           </div>
                        </div>
                        <div className="flex items-center gap-2">
-                          <Button variant="ghost" size="sm" className="h-8 text-[10px] border border-border" onClick={() => setUrl(source.url)}>
-                            Use Source
+                          <Button variant="ghost" size="sm" className="h-8 text-xs border border-border" onClick={() => setUrl(source.url)}>
+                            Use source
                           </Button>
                           <a href={source.url} target="_blank" rel="noreferrer" className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary">
                              <ExternalLink className="w-4 h-4" />
@@ -207,7 +207,7 @@ export function EventScraperTool() {
                   ))
                 ) : (
                   <div className="py-10 text-center text-muted-foreground">
-                    <p className="text-xs">No sources configured yet. Click "Update Directory" to seed.</p>
+                    <p className="text-xs">No sites yet.</p>
                   </div>
                 )}
              </div>
@@ -218,15 +218,15 @@ export function EventScraperTool() {
       {!preview && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
            {[
-             { title: 'Semantic Slugs', desc: 'Auto-generated SEO paths.', icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" /> },
-             { title: 'Vector Sync', desc: 'Immediate similarity indexing.', icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" /> },
-             { title: 'Proxy Masking', desc: 'Safe external link routing.', icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" /> },
+             { title: 'Semantic slugs', desc: 'Auto-generated SEO paths.', icon: <CheckCircle2 className="w-4 h-4 text-data-positive" /> },
+             { title: 'Vector sync', desc: 'Immediate similarity indexing.', icon: <CheckCircle2 className="w-4 h-4 text-data-positive" /> },
+             { title: 'Proxy masking', desc: 'Safe external link routing.', icon: <CheckCircle2 className="w-4 h-4 text-data-positive" /> },
            ].map((feat, i) => (
              <div key={i} className="p-4 bg-card border border-border rounded-xl flex items-start gap-3">
                 <div className="mt-0.5">{feat.icon}</div>
                 <div>
-                   <p className="text-sm font-bold">{feat.title}</p>
-                   <p className="text-[11px] text-muted-foreground">{feat.desc}</p>
+                   <p className="text-sm font-semibold">{feat.title}</p>
+                   <p className="text-xs text-muted-foreground">{feat.desc}</p>
                 </div>
              </div>
            ))}

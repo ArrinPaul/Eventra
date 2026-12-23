@@ -63,7 +63,7 @@ export function EventReactions({ eventId }: EventReactionsProps) {
             whileTap={{ scale: 0.9 }}
             onClick={() => handleReact(emoji)}
             className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all text-sm",
+              "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-colors text-sm",
               stats.me 
                 ? "bg-primary/20 border-primary/50 text-foreground" 
                 : "bg-card border-border text-muted-foreground hover:bg-muted hover:border-border"
@@ -71,7 +71,7 @@ export function EventReactions({ eventId }: EventReactionsProps) {
           >
             <span>{emoji}</span>
             {stats.count > 0 && (
-              <span className={cn("font-bold", stats.me ? "text-primary" : "text-muted-foreground")}>
+              <span className={cn("font-semibold", stats.me ? "text-primary" : "text-muted-foreground")}>
                 {stats.count}
               </span>
             )}

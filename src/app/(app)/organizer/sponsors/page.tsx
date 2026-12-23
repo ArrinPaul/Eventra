@@ -5,8 +5,8 @@ import { requireRoleOrRedirect } from '@/lib/auth-utils';
 import SponsorsManager from '@/features/organizer/sponsors-manager';
 
 export const metadata = {
-  title: 'Sponsors & Exhibitors | Eventra',
-  description: 'Manage event sponsors, virtual exhibitor booths, and attendee lead capture.',
+  title: 'Sponsors',
+  description: 'Companies shown on your event page.',
 };
 
 export default async function OrganizerSponsorsPage({

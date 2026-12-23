@@ -40,12 +40,12 @@ import { createEventUpdate, getEventUpdates, deleteEventUpdate } from '@/app/act
 import { format } from 'date-fns';
 
 const UPDATE_TYPES = [
-  { value: 'announcement', label: 'Announcement', icon: Megaphone, color: 'bg-blue-500/10 text-blue-500' },
-  { value: 'schedule_change', label: 'Schedule Change', icon: CalendarClock, color: 'bg-amber-500/10 text-amber-500' },
-  { value: 'location_change', label: 'Location Change', icon: MapPin, color: 'bg-purple-500/10 text-purple-500' },
-  { value: 'cancellation', label: 'Cancellation', icon: XCircle, color: 'bg-red-500/10 text-red-500' },
-  { value: 'reminder', label: 'Reminder', icon: Clock, color: 'bg-green-500/10 text-green-500' },
-  { value: 'general', label: 'General', icon: Bell, color: 'bg-gray-500/10 text-gray-500' },
+  { value: 'announcement', label: 'Announcement', icon: Megaphone, color: 'bg-muted text-muted-foreground' },
+  { value: 'schedule_change', label: 'Schedule change', icon: CalendarClock, color: 'bg-data-warning-soft text-data-warning' },
+  { value: 'location_change', label: 'Location change', icon: MapPin, color: 'bg-muted text-muted-foreground' },
+  { value: 'cancellation', label: 'Cancellation', icon: XCircle, color: 'bg-data-negative-soft text-data-negative' },
+  { value: 'reminder', label: 'Reminder', icon: Clock, color: 'bg-data-positive-soft text-data-positive' },
+  { value: 'general', label: 'General', icon: Bell, color: 'bg-primary text-muted-foreground' },
 ];
 
 interface EventUpdatesManagerProps {
@@ -127,11 +127,11 @@ export function EventUpdatesManager({ eventId }: EventUpdatesManagerProps) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Event Updates</h2>
-          <p className="text-muted-foreground text-sm">Create and manage event notifications</p>
+          <h2 className="text-2xl font-semibold">Event updates</h2>
+          <p className="text-muted-foreground text-sm">Tell people about changes. You can email it too.</p>
         </div>
         <Button onClick={() => setShowCreateDialog(true)}>
-          <Plus className="h-4 w-4 mr-2" /> New Update
+          <Plus className="h-4 w-4 mr-2" /> New update
         </Button>
       </div>
 
@@ -162,9 +162,9 @@ export function EventUpdatesManager({ eventId }: EventUpdatesManagerProps) {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <h3 className="font-semibold">{update.title}</h3>
-                          <Badge variant="outline" className="text-[10px]">{typeConfig.label}</Badge>
+                          <Badge variant="outline" className="text-xs">{typeConfig.label}</Badge>
                           {update.sendEmail && (
-                            <Badge variant="outline" className="text-[10px]"><Mail className="h-3 w-3 mr-1" /> Email</Badge>
+                            <Badge variant="outline" className="text-xs"><Mail className="h-3 w-3 mr-1" /> Email</Badge>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground">{update.content}</p>
@@ -187,7 +187,7 @@ export function EventUpdatesManager({ eventId }: EventUpdatesManagerProps) {
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Create Event Update</DialogTitle>
+            <DialogTitle>Create event update</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>

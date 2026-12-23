@@ -4,8 +4,8 @@ import { getUserRegistrations } from '@/app/actions/registrations';
 import { refreshExpiredTicketStatuses } from '@/lib/ticket-status';
 
 export const metadata: Metadata = {
-  title: 'My Tickets | Eventra',
-  description: 'View and manage your event tickets, check-in with QR codes.',
+  title: 'My tickets',
+  description: 'Your tickets and entry codes.',
 };
 
 export default async function TicketsPage() {
@@ -17,8 +17,8 @@ export default async function TicketsPage() {
     console.warn('Could not refresh ticket statuses (DB may be unavailable):', error);
   }
   
-  const tickets = await getUserRegistrations();
+  const registrations = await getUserRegistrations();
   
-  return <MyTicketsClient initialTickets={tickets} />;
+  return <MyTicketsClient registrations={registrations} />;
 }
 

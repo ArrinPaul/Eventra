@@ -4,8 +4,8 @@ import OrganizerAnalyticsDashboard from '@/features/analytics/organizer-analytic
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Organizer Analytics | Eventra',
-  description: 'Track your event performance, registrations and check-ins'
+  title: 'Organizer analytics',
+  description: 'Registrations, check-ins and ratings for your events.'
 };
 
 export default function OrganizerAnalyticsPage() {

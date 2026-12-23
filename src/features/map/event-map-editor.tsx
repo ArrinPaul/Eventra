@@ -213,7 +213,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
 
         {/* Node list */}
         <div>
-          <h3 className="text-sm font-semibold mb-2">Nodes ({nodes.length})</h3>
+          <h3 className="text-sm font-semibold mb-2">Places ({nodes.length})</h3>
           <div className="space-y-1 max-h-48 overflow-y-auto">
             {nodes.map(node => (
               <div
@@ -243,7 +243,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
 
         {/* Edge list */}
         <div>
-          <h3 className="text-sm font-semibold mb-2">Connections ({edges.length})</h3>
+          <h3 className="text-sm font-semibold mb-2">Paths ({edges.length})</h3>
           <div className="space-y-1 max-h-32 overflow-y-auto">
             {edges.map((edge, i) => {
               const fromNode = nodes.find(n => n.id === edge.from);
@@ -265,7 +265,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
       </div>
 
       {/* Canvas */}
-      <div className="flex-1 relative overflow-hidden bg-slate-100 dark:bg-slate-900">
+      <div className="flex-1 relative overflow-hidden bg-muted">
         {imageUrl ? (
           <svg
             ref={svgRef}
@@ -319,7 +319,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
                     x={px}
                     y={py + 4}
                     textAnchor="middle"
-                    className="text-[10px] font-bold fill-white pointer-events-none"
+                    className="text-xs font-semibold fill-white pointer-events-none"
                   >
                     {node.icon || 'L'}
                   </text>
@@ -339,11 +339,11 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
           <div className="flex items-center justify-center h-full">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex flex-col items-center gap-4 p-8 border-2 border-dashed rounded-lg hover:border-primary/50 transition-colors"
+              className="flex flex-col items-center gap-4 p-6 border-2 border-dashed rounded-lg hover:border-primary/50 transition-colors"
             >
               <Upload className="h-12 w-12 text-muted-foreground" />
               <div className="text-center">
-                <p className="font-medium">Upload Map Image</p>
+                <p className="font-medium">Upload map image</p>
                 <p className="text-sm text-muted-foreground">
                   Floor plan, venue layout, or campus map
                 </p>
@@ -357,7 +357,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
           <div className="absolute bottom-4 right-4 z-10">
             <Button onClick={handleSave} disabled={saving || !imageUrl}>
               <Save className="h-4 w-4 mr-2" />
-              {saving ? 'Saving...' : 'Save Map'}
+              {saving ? 'Saving...' : 'Save map'}
             </Button>
           </div>
         )}
@@ -367,7 +367,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
       <Dialog open={showNodeDialog} onOpenChange={setShowNodeDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingNode ? 'Edit Node' : 'Add Node'}</DialogTitle>
+            <DialogTitle>{editingNode ? 'Edit place' : 'Add place'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -383,7 +383,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
               <Textarea
                 value={nodeDescription}
                 onChange={(e) => setNodeDescription(e.target.value)}
-                placeholder="Brief description of this location"
+                placeholder="What is here?"
               />
             </div>
             {!editingNode && (

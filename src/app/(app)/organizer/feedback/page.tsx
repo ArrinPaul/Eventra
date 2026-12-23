@@ -61,7 +61,7 @@ export default function OrganizerFeedbackPage() {
     return (
       <div className="container py-20 text-center text-foreground">
         <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-        <p className="mt-4 text-muted-foreground">Loading feedback workspace...</p>
+        <p className="mt-4 text-muted-foreground">Loading</p>
       </div>
     );
   }
@@ -73,7 +73,7 @@ export default function OrganizerFeedbackPage() {
           <Button variant="ghost" size="icon" onClick={() => setView('list')} className="text-foreground hover:bg-card">
             <ChevronRight className="rotate-180" />
           </Button>
-          <h1 className="text-3xl font-bold text-foreground">Questionnaire Builder</h1>
+          <h1 className="text-h1 font-semibold text-foreground">Feedback form</h1>
         </div>
         <FeedbackTemplateBuilder 
           eventId={selectedEventId} 
@@ -86,58 +86,58 @@ export default function OrganizerFeedbackPage() {
   return (
     <div className="container py-8 space-y-8 text-foreground">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Feedback Manager</h1>
-        <p className="text-muted-foreground">Understand attendee satisfaction and manage custom questionnaires.</p>
+        <h1 className="text-h1 font-semibold">Feedback</h1>
+        <p className="text-muted-foreground">Write the questions, then read what people said.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="bg-card border-border text-foreground shadow-xl">
+        <Card className="bg-card border-border text-foreground">
            <CardHeader>
-             <div className="p-2 w-fit bg-amber-500/10 rounded-lg mb-2"><Star className="text-amber-400" /></div>
-             <CardTitle>NPS Tracking</CardTitle>
-             <CardDescription className="text-muted-foreground">Net Promoter Score automatically calculated from attendee ratings.</CardDescription>
+             <div className="p-2 w-fit bg-data-warning-soft rounded-lg mb-2"><Star className="text-data-warning" /></div>
+             <CardTitle>NPS tracking</CardTitle>
+             <CardDescription className="text-muted-foreground">Net promoter score automatically calculated from attendee ratings.</CardDescription>
            </CardHeader>
         </Card>
-        <Card className="bg-card border-border text-foreground shadow-xl">
+        <Card className="bg-card border-border text-foreground">
            <CardHeader>
-             <div className="p-2 w-fit bg-blue-500/10 rounded-lg mb-2"><MessageSquare className="text-blue-400" /></div>
-             <CardTitle>Custom Questions</CardTitle>
+             <div className="p-2 w-fit bg-muted rounded-lg mb-2"><MessageSquare className="text-muted-foreground" /></div>
+             <CardTitle>Custom questions</CardTitle>
              <CardDescription className="text-muted-foreground">Design per-event questionnaires to gather specific insights.</CardDescription>
            </CardHeader>
         </Card>
-        <Card className="bg-card border-border text-foreground shadow-xl">
+        <Card className="bg-card border-border text-foreground">
            <CardHeader>
-             <div className="p-2 w-fit bg-emerald-500/10 rounded-lg mb-2"><Activity className="text-emerald-400" /></div>
-             <CardTitle>Live Analytics</CardTitle>
+             <div className="p-2 w-fit bg-data-positive-soft rounded-lg mb-2"><Activity className="text-data-positive" /></div>
+             <CardTitle>Live analytics</CardTitle>
              <CardDescription className="text-muted-foreground">Real-time charts and sentiment trends as feedback rolls in.</CardDescription>
            </CardHeader>
         </Card>
       </div>
 
       <div className="space-y-4">
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-primary" /> Your Events
+        <h2 className="text-xl font-semibold flex items-center gap-2">
+          <BarChart3 className="h-5 w-5 text-primary" /> Your events
         </h2>
         
         <div className="grid gap-4">
           {events.map((event) => (
-            <Card key={event.id} className="bg-card border-border text-foreground group hover:border-primary/30 transition-all">
+            <Card key={event.id} className="bg-card border-border text-foreground group hover:border-primary/30 transition-colors">
               <CardContent className="p-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                   <div className="space-y-1">
-                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors">{event.title}</h3>
+                    <h3 className="text-lg font-semibold group-hover:text-primary transition-colors">{event.title}</h3>
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
                        <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {event.stats.total} Responses</span>
-                       <span className="flex items-center gap-1"><Star className="h-3 w-3 text-amber-500" /> {event.stats.averageRating} Avg. Rating</span>
+                       <span className="flex items-center gap-1"><Star className="h-3 w-3 text-data-warning" /> {event.stats.averageRating} Average rating</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-8">
                     <div className="text-center">
-                       <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest mb-1">NPS Score</p>
+                       <p className="text-xs font-semibold text-muted-foreground mb-1">Recommendation score</p>
                        <p className={cn(
-                         "text-2xl font-black",
-                         event.stats.nps > 50 ? "text-emerald-500" : event.stats.nps > 0 ? "text-amber-500" : "text-destructive"
+                         "text-2xl font-semibold",
+                         event.stats.nps > 50 ? "text-data-positive" : event.stats.nps > 0 ? "text-data-warning" : "text-destructive"
                        )}>
                          {event.stats.nps > 0 ? '+' : ''}{event.stats.nps}
                        </p>
@@ -145,7 +145,7 @@ export default function OrganizerFeedbackPage() {
 
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="sm" className="border-border hover:bg-card" onClick={() => handleStartBuilder(event.id)}>
-                        <Settings className="w-4 h-4 mr-2" /> Questionnaire
+                        <Settings className="w-4 h-4 mr-2" /> Form
                       </Button>
                       <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
                         <Link href={`/organizer/feedback/${event.id}`}>

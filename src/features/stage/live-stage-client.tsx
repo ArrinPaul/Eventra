@@ -163,7 +163,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
         }
         setIsCameraOn(true);
         webrtcManagerRef.current?.setLocalStream(stream);
-        toast({ title: 'Camera Enabled' });
+        toast({ title: 'Camera is on' });
       } catch (err) {
         console.warn('Camera access denied or unavailable', err);
         toast({ title: 'Camera is off', description: 'Allow camera access in your browser and try again.', variant: 'destructive' });
@@ -178,7 +178,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
         streamRef.current.getAudioTracks().forEach(track => track.stop());
       }
       setIsMicOn(false);
-      toast({ title: 'Microphone Muted' });
+      toast({ title: 'Microphone muted' });
     } else {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -186,7 +186,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
         else streamRef.current = stream;
         webrtcManagerRef.current?.setLocalStream(streamRef.current);
         setIsMicOn(true);
-        toast({ title: 'Microphone Unmuted' });
+        toast({ title: 'Microphone unmuted' });
       } catch (err) {
         console.warn('Microphone access denied or unavailable', err);
         toast({ title: 'Microphone is off', description: 'Allow microphone access in your browser and try again.', variant: 'destructive' });
@@ -210,7 +210,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
         screenStreamRef.current = stream;
         setIsScreenSharing(true);
         webrtcManagerRef.current?.setLocalStream(stream);
-        toast({ title: 'Screen Sharing Started' });
+        toast({ title: 'Sharing your screen' });
         stream.getVideoTracks()[0].onended = () => {
           setIsScreenSharing(false);
           if (streamRef.current) {
@@ -218,7 +218,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
           }
         };
       } catch (err) {
-        toast({ title: 'Screen Share Cancelled', variant: 'destructive' });
+        toast({ title: 'Screen sharing stopped', variant: 'destructive' });
       }
     }
   };
@@ -272,37 +272,37 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
   }, []);
 
   return (
-    <div ref={stageContainerRef} className="min-h-screen bg-neutral-950 text-white flex flex-col font-sans select-none">
+    <div ref={stageContainerRef} className="min-h-screen bg-primary text-white flex flex-col font-sans select-none">
       
       {/* TOP STAGE HEADER */}
-      <header className="h-16 border-b border-neutral-800/80 px-6 flex items-center justify-between bg-neutral-900/60 backdrop-blur-md shrink-0 z-20">
+      <header className="h-16 border-b border-border px-6 flex items-center justify-between bg-primary shrink-0 z-20">
         <div className="flex items-center gap-4 min-w-0">
-          <Button variant="ghost" size="sm" asChild className="text-neutral-400 hover:text-white hover:bg-neutral-800 gap-2">
+          <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-white hover:bg-primary gap-2">
             <Link href={`/events/${event.id}`}>
-              <ArrowLeft className="w-4 h-4" /> Back to Event
+              <ArrowLeft className="w-4 h-4" /> Back to event
             </Link>
           </Button>
 
-          <div className="h-4 w-px bg-neutral-800 hidden sm:block" />
+          <div className="h-4 w-px bg-primary hidden sm:block" />
 
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-mono font-bold tracking-wide">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              LIVE STAGE
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-data-negative-soft border border-data-negative/30 text-data-negative text-xs font-mono font-semibold">
+              <span className="w-2 h-2 rounded-full bg-data-negative" />
+              Live stage
             </div>
-            <h1 className="text-sm font-semibold truncate text-neutral-200 hidden md:block">
+            <h1 className="text-sm font-semibold truncate text-muted-foreground hidden md:block">
               {event.title}
             </h1>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-800/80 border border-neutral-700 text-xs text-neutral-300 font-medium">
-            <Users className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-primary border border-border text-xs text-muted-foreground font-medium">
+            <Users className="w-3.5 h-3.5 text-data-positive" />
             <span>{onlineCount} Watching</span>
           </div>
 
-          <Button variant="ghost" size="icon" onClick={toggleFullscreen} className="text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-xl">
+          <Button variant="ghost" size="icon" onClick={toggleFullscreen} className="text-muted-foreground hover:text-white hover:bg-primary rounded-xl">
             {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
           </Button>
         </div>
@@ -324,7 +324,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                   animate={{ opacity: 0, y: '10%', scale: 1.5 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 2.2, ease: 'easeOut' }}
-                  className="absolute text-4xl"
+                  className="absolute text-h1"
                 >
                   {r.emoji}
                 </motion.div>
@@ -333,10 +333,10 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
           </div>
 
           {/* MAIN STAGE TILES */}
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 rounded-3xl overflow-hidden relative">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl overflow-hidden relative">
             
             {/* STAGE SCREEN / HOST TILE */}
-            <div className="relative rounded-2xl bg-neutral-900 border border-neutral-800/90 overflow-hidden flex items-center justify-center shadow-2xl group">
+            <div className="relative rounded-2xl bg-primary border border-border overflow-hidden flex items-center justify-center group">
               {isOrganizer && isCameraOn ? (
                 <video 
                   ref={localVideoRef} 
@@ -354,20 +354,20 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                 />
               ) : (
                 <div className="flex flex-col items-center gap-3 p-6 text-center">
-                  <div className="w-24 h-24 rounded-full bg-neutral-800 border-2 border-neutral-700 flex items-center justify-center shadow-inner">
+                  <div className="w-24 h-24 rounded-full bg-primary border-2 border-border flex items-center justify-center">
                     <Avatar className="w-20 h-20">
                       <AvatarImage src={user?.image || undefined} />
-                      <AvatarFallback className="text-2xl font-bold bg-primary text-primary-foreground">
+                      <AvatarFallback className="text-2xl font-semibold bg-primary text-primary-foreground">
                         {user?.name?.[0] || 'H'}
                       </AvatarFallback>
                     </Avatar>
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-semibold text-neutral-200">
-                      {isOrganizer ? (user?.name || 'Stage Host') : (isStageLive ? 'Live Presenter' : 'Stage Presenter')}
+                    <p className="text-sm font-semibold text-muted-foreground">
+                      {isOrganizer ? (user?.name || 'Stage host') : (isStageLive ? 'Live presenter' : 'Stage presenter')}
                     </p>
-                    <p className="text-xs text-neutral-500">
-                      {isOrganizer ? 'Camera Off' : (isStageLive ? 'Broadcasting live' : 'Waiting for presenter to go live')}
+                    <p className="text-xs text-muted-foreground">
+                      {isOrganizer ? 'Camera off' : (isStageLive ? 'Broadcasting live' : 'Waiting for presenter to go live')}
                     </p>
                   </div>
                 </div>
@@ -375,50 +375,50 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
 
               {/* Status Tags on Video */}
               <div className="absolute top-4 left-4 flex items-center gap-2">
-                <Badge className="bg-neutral-950/80 backdrop-blur-md border border-neutral-700 text-neutral-200 font-medium text-[11px] gap-1.5">
-                  <Crown className="w-3 h-3 text-amber-400" /> {isOrganizer ? 'Host' : 'Presenter'}
+                <Badge className="bg-primary border border-border text-muted-foreground font-medium text-xs gap-1.5">
+                  <Crown className="w-3 h-3 text-data-warning" /> {isOrganizer ? 'Host' : 'Presenter'}
                 </Badge>
                 {(isMicOn || isStageLive) && (
-                  <Badge className="bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-[11px] gap-1">
+                  <Badge className="bg-data-positive-soft border border-data-positive/30 text-data-positive text-xs gap-1">
                     <Mic className="w-3 h-3" /> {isOrganizer && isMicOn ? 'Speaking' : 'Live'}
                   </Badge>
                 )}
               </div>
 
-              <div className="absolute bottom-4 left-4 px-3 py-1 rounded-lg bg-neutral-950/70 backdrop-blur-md text-xs font-semibold text-neutral-300">
-                {isOrganizer ? `${user?.name || 'You'} (Host)` : (isStageLive ? 'Live Presenter' : 'Virtual Stage')}
+              <div className="absolute bottom-4 left-4 px-3 py-1 rounded-lg bg-primary text-xs font-semibold text-muted-foreground">
+                {isOrganizer ? `${user?.name || 'You'} (Host)` : (isStageLive ? 'Live presenter' : 'Virtual stage')}
               </div>
             </div>
 
             {/* SECONDARY PRESENTER / SCREEN SHARE TILE */}
-            <div className="relative rounded-2xl bg-neutral-900/80 border border-neutral-800/90 overflow-hidden flex items-center justify-center">
+            <div className="relative rounded-2xl bg-primary border border-border overflow-hidden flex items-center justify-center">
               {isScreenSharing ? (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-neutral-950 p-6 text-center">
-                  <MonitorUp className="w-16 h-16 text-primary mb-3 animate-pulse" />
-                  <p className="text-sm font-semibold text-neutral-200">Screen Sharing Active</p>
-                  <p className="text-xs text-neutral-500">Broadcasting display stream to 42 attendees</p>
+                <div className="w-full h-full flex flex-col items-center justify-center bg-primary p-6 text-center">
+                  <MonitorUp className="w-16 h-16 text-primary mb-3" />
+                  <p className="text-sm font-semibold text-muted-foreground">You are sharing your screen</p>
+                  <p className="text-xs text-muted-foreground">Broadcasting display stream to 42 attendees</p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 text-center p-6">
-                  <div className="w-20 h-20 rounded-2xl bg-neutral-800/60 border border-dashed border-neutral-700 flex items-center justify-center text-neutral-500">
+                  <div className="w-20 h-20 rounded-2xl bg-primary border border-dashed border-border flex items-center justify-center text-muted-foreground">
                     <Radio className="w-8 h-8" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-neutral-300">Stage Co-Host Podium</p>
-                    <p className="text-xs text-neutral-500">Waiting for guest speaker to take the floor</p>
+                    <p className="text-sm font-semibold text-muted-foreground">Guest speaker</p>
+                    <p className="text-xs text-muted-foreground">Nobody is speaking here yet</p>
                   </div>
                 </div>
               )}
 
-              <div className="absolute bottom-4 left-4 px-3 py-1 rounded-lg bg-neutral-950/70 backdrop-blur-md text-xs font-semibold text-neutral-400">
-                Guest Podium
+              <div className="absolute bottom-4 left-4 px-3 py-1 rounded-lg bg-primary text-xs font-semibold text-muted-foreground">
+                Guest speaker
               </div>
             </div>
 
           </div>
 
           {/* STAGE BOTTOM CONTROL DOCK */}
-          <div className="mt-4 h-20 rounded-2xl bg-neutral-900/90 border border-neutral-800/80 backdrop-blur-xl px-4 sm:px-8 flex items-center justify-between shadow-2xl">
+          <div className="mt-4 h-20 rounded-2xl bg-primary border border-border px-4 sm:px-8 flex items-center justify-between">
             
             {/* Quick Reactions */}
             <div className="flex items-center gap-1.5 sm:gap-2">
@@ -426,7 +426,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                 <button
                   key={emoji}
                   onClick={() => sendReaction(emoji)}
-                  className="w-9 h-9 rounded-xl bg-neutral-800 hover:bg-neutral-700 hover:scale-110 active:scale-95 transition-all flex items-center justify-center text-lg shadow-sm"
+                  className="w-9 h-9 rounded-xl bg-primary hover:bg-primary transition-colors flex items-center justify-center text-lg shadow-sm"
                 >
                   {emoji}
                 </button>
@@ -439,7 +439,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                 variant={isMicOn ? 'secondary' : 'destructive'}
                 size="icon"
                 onClick={toggleMic}
-                className="w-12 h-12 rounded-2xl transition-all shadow-lg"
+                className="w-12 h-12 rounded-2xl transition-colors"
               >
                 {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
               </Button>
@@ -448,7 +448,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                 variant={isCameraOn ? 'secondary' : 'destructive'}
                 size="icon"
                 onClick={toggleCamera}
-                className="w-12 h-12 rounded-2xl transition-all shadow-lg"
+                className="w-12 h-12 rounded-2xl transition-colors"
               >
                 {isCameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
               </Button>
@@ -457,7 +457,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                 variant={isScreenSharing ? 'default' : 'secondary'}
                 size="icon"
                 onClick={toggleScreenShare}
-                className="w-12 h-12 rounded-2xl transition-all shadow-lg hidden sm:flex"
+                className="w-12 h-12 rounded-2xl transition-colors hidden sm:flex"
               >
                 {isScreenSharing ? <MonitorOff className="w-5 h-5" /> : <MonitorUp className="w-5 h-5" />}
               </Button>
@@ -469,9 +469,9 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
                   const nextRaised = !isHandRaised;
                   setIsHandRaised(nextRaised);
                   send({ type: 'hand_raise', raised: nextRaised });
-                  toast({ title: nextRaised ? 'Hand Raised to Speak' : 'Hand Lowered' });
+                  toast({ title: nextRaised ? 'Hand raised to speak' : 'Hand lowered' });
                 }}
-                className={cn("w-12 h-12 rounded-2xl transition-all shadow-lg", isHandRaised && "bg-amber-500 hover:bg-amber-600")}
+                className={cn("w-12 h-12 rounded-2xl transition-colors", isHandRaised && "bg-data-warning hover:bg-data-warning")}
               >
                 <Hand className="w-5 h-5" />
               </Button>
@@ -481,10 +481,10 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
             <Button
               variant="destructive"
               asChild
-              className="rounded-xl h-11 px-5 font-bold gap-2 shadow-lg"
+              className="rounded-xl h-11 px-5 font-semibold gap-2"
             >
               <Link href={`/events/${event.id}`}>
-                <PhoneOff className="w-4 h-4" /> Leave Stage
+                <PhoneOff className="w-4 h-4" /> Leave
               </Link>
             </Button>
 
@@ -493,24 +493,24 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
         </div>
 
         {/* RIGHT SIDEBAR: CHAT & AUDIENCE */}
-        <div className="w-80 sm:w-96 border-l border-neutral-800 bg-neutral-900/90 flex flex-col shrink-0">
+        <div className="w-80 sm:w-96 border-l border-border bg-primary flex flex-col shrink-0">
           
           {/* Sidebar Tabs */}
-          <div className="grid grid-cols-3 border-b border-neutral-800 p-2 gap-1 bg-neutral-950/40 text-xs font-semibold">
+          <div className="grid grid-cols-3 border-b border-border p-2 gap-1 bg-primary text-xs font-semibold">
             <button
               onClick={() => setActiveSidebarTab('chat')}
               className={cn(
                 "py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5",
-                activeSidebarTab === 'chat' ? "bg-neutral-800 text-white" : "text-neutral-400 hover:text-neutral-200"
+                activeSidebarTab === 'chat' ? "bg-primary text-white" : "text-muted-foreground hover:text-muted-foreground"
               )}
             >
-              <MessageSquare className="w-3.5 h-3.5" /> Stage Chat
+              <MessageSquare className="w-3.5 h-3.5" /> Chat
             </button>
             <button
               onClick={() => setActiveSidebarTab('people')}
               className={cn(
                 "py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5",
-                activeSidebarTab === 'people' ? "bg-neutral-800 text-white" : "text-neutral-400 hover:text-neutral-200"
+                activeSidebarTab === 'people' ? "bg-primary text-white" : "text-muted-foreground hover:text-muted-foreground"
               )}
             >
               <Users className="w-3.5 h-3.5" /> People ({onlineCount})
@@ -519,7 +519,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
               onClick={() => setActiveSidebarTab('qa')}
               className={cn(
                 "py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5",
-                activeSidebarTab === 'qa' ? "bg-neutral-800 text-white" : "text-neutral-400 hover:text-neutral-200"
+                activeSidebarTab === 'qa' ? "bg-primary text-white" : "text-muted-foreground hover:text-muted-foreground"
               )}
             >
               <HelpCircle className="w-3.5 h-3.5" /> Q&A
@@ -532,13 +532,13 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
               <div className="flex-1 p-4 overflow-y-auto space-y-4">
                 {chatMessages.map((msg) => (
                   <div key={msg.id} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className={cn("font-bold", msg.isHost ? "text-amber-400" : "text-neutral-300")}>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={cn("font-semibold", msg.isHost ? "text-data-warning" : "text-muted-foreground")}>
                         {msg.sender} {msg.isHost && '👑'}
                       </span>
-                      <span className="text-neutral-500">{msg.timestamp}</span>
+                      <span className="text-muted-foreground">{msg.timestamp}</span>
                     </div>
-                    <p className="text-xs text-neutral-300 leading-relaxed bg-neutral-800/40 p-2.5 rounded-xl border border-neutral-800/60">
+                    <p className="text-xs text-muted-foreground leading-relaxed bg-primary p-2.5 rounded-xl border border-border">
                       {msg.text}
                     </p>
                   </div>
@@ -546,12 +546,12 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
               </div>
 
               {/* Chat Input */}
-              <form onSubmit={handleSendMessage} className="p-3 border-t border-neutral-800 bg-neutral-950/40 flex gap-2">
+              <form onSubmit={handleSendMessage} className="p-3 border-t border-border bg-primary flex gap-2">
                 <Input
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
-                  placeholder="Send message to stage..."
-                  className="bg-neutral-800/80 border-neutral-700 text-white text-xs h-10 rounded-xl"
+                  placeholder="Write a message"
+                  className="bg-primary border-border text-white text-xs h-10 rounded-xl"
                 />
                 <Button type="submit" size="icon" className="h-10 w-10 rounded-xl shrink-0">
                   <Send className="w-4 h-4" />
@@ -565,37 +565,37 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
             <div className="flex-1 p-4 overflow-y-auto space-y-4">
               {/* Raised Hands Queue */}
               {raisedHands.length > 0 && (
-                <div className="space-y-2 pb-2 border-b border-neutral-800">
-                  <p className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Hand className="w-3.5 h-3.5" /> Hand Raised Queue ({raisedHands.length})
+                <div className="space-y-2 pb-2 border-b border-border">
+                  <p className="text-xs font-semibold text-data-warning flex items-center gap-1.5">
+                    <Hand className="w-3.5 h-3.5" /> Raised hands ({raisedHands.length})
                   </p>
                   {raisedHands.map((h) => (
-                    <div key={h.id} className="flex items-center justify-between p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
-                      <span className="text-xs font-semibold text-amber-200">{h.name}</span>
-                      <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">Wants to Speak</Badge>
+                    <div key={h.id} className="flex items-center justify-between p-2.5 rounded-xl bg-data-warning-soft border border-data-warning/30">
+                      <span className="text-xs font-semibold text-data-warning">{h.name}</span>
+                      <Badge className="bg-data-warning-soft text-data-warning text-xs">Wants to speak</Badge>
                     </div>
                   ))}
                 </div>
               )}
 
-              <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">On Stage</p>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-800/50 border border-neutral-700/40">
+              <p className="text-xs font-semibold text-muted-foreground">On stage</p>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-primary border border-border">
                 <div className="flex items-center gap-3">
                   <Avatar className="w-8 h-8">
                     <AvatarFallback className="bg-primary text-primary-foreground text-xs">H</AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="text-xs font-bold text-white">{user?.name || 'Stage Host'}</p>
-                    <p className="text-[10px] text-amber-400">Host & Speaker</p>
+                    <p className="text-xs font-semibold text-white">{user?.name || 'Stage host'}</p>
+                    <p className="text-xs text-data-warning">On stage</p>
                   </div>
                 </div>
-                <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-400">Live</Badge>
+                <Badge variant="outline" className="text-xs border-data-positive/30 text-data-positive">Live</Badge>
               </div>
 
-              <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider pt-2">Live Audience ({onlineCount})</p>
-              <div className="p-2.5 rounded-xl bg-neutral-800/30 border border-neutral-800/60 text-xs text-neutral-400 flex items-center justify-between">
-                <span>Active Connected Viewers</span>
-                <span className="font-mono font-bold text-emerald-400">{onlineCount}</span>
+              <p className="text-xs font-semibold text-muted-foreground pt-2">Watching ({onlineCount})</p>
+              <div className="p-2.5 rounded-xl bg-primary border border-border text-xs text-muted-foreground flex items-center justify-between">
+                <span></span>
+                <span className="font-mono font-semibold text-data-positive">{onlineCount}</span>
               </div>
             </div>
           )}
@@ -604,17 +604,17 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
           {activeSidebarTab === 'qa' && (
             <div className="flex-1 p-4 flex flex-col justify-between">
               <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-neutral-800/40 border border-neutral-800 space-y-1.5">
+                <div className="p-3 rounded-xl bg-primary border border-border space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-neutral-200">Will session slides be shared?</span>
-                    <Badge variant="secondary" className="text-[10px]">12 votes</Badge>
+                    <span className="text-xs font-semibold text-muted-foreground">Will session slides be shared?</span>
+                    <Badge variant="secondary" className="text-xs">12 votes</Badge>
                   </div>
-                  <p className="text-[11px] text-neutral-400">Asked by Alex M.</p>
+                  <p className="text-xs text-muted-foreground">Asked by Alex m.</p>
                 </div>
               </div>
 
-              <Button variant="outline" className="w-full rounded-xl border-neutral-700 text-xs">
-                Ask a Question
+              <Button variant="outline" className="w-full rounded-xl border-border text-xs">
+                Ask a question
               </Button>
             </div>
           )}

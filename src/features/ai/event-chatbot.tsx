@@ -219,17 +219,17 @@ export function EventChatbot({
                   <Bot className="h-5 w-5 text-primary" />
                 </AvatarFallback>
               </Avatar>
-              <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-background" />
+              <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-data-positive border-2 border-background" />
             </div>
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                Event Assistant
+                Ask about this event
                 <Badge variant="secondary" className="text-xs font-normal">
                   <Sparkles className="h-3 w-3 mr-1" />
                   AI
                 </Badge>
               </CardTitle>
-              <p className="text-xs text-muted-foreground">Ask me anything about this event</p>
+              <p className="text-xs text-muted-foreground">Ask about this event</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -271,14 +271,14 @@ export function EventChatbot({
                   message.role === 'user'
                     ? 'bg-primary text-primary-foreground rounded-br-md'
                     : 'bg-muted rounded-bl-md',
-                  message.isTyping && 'animate-pulse'
+                  message.isTyping && ''
                 )}
               >
                 {message.isTyping ? (
                   <div className="flex items-center gap-1 py-1">
-                    <span className="h-2 w-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="h-2 w-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="h-2 w-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <span className="h-2 w-2 bg-current rounded-full" style={{ animationDelay: '0ms' }} />
+                    <span className="h-2 w-2 bg-current rounded-full" style={{ animationDelay: '150ms' }} />
+                    <span className="h-2 w-2 bg-current rounded-full" style={{ animationDelay: '300ms' }} />
                   </div>
                 ) : (
                   <p className="text-sm whitespace-pre-wrap">{message.content}</p>
@@ -299,7 +299,7 @@ export function EventChatbot({
       {/* Quick questions */}
       {messages.length <= 2 && (
         <div className="px-4 pb-2">
-          <p className="text-xs text-muted-foreground mb-2">Quick questions:</p>
+          <p className="text-xs text-muted-foreground mb-2">Try asking about</p>
           <div className="flex flex-wrap gap-2">
             {QUICK_QUESTIONS.map((q, i) => (
               <Button
@@ -326,7 +326,7 @@ export function EventChatbot({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask a question..."
+            placeholder="Ask a question"
             disabled={isLoading}
             className="flex-1"
           />
@@ -353,7 +353,7 @@ export function ChatbotTrigger({ onClick }: { onClick: () => void }) {
     <Button
       onClick={onClick}
       size="lg"
-      className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-40"
+      className="fixed bottom-6 right-6 h-14 w-14 rounded-full z-40"
     >
       <MessageCircle className="h-6 w-6" />
     </Button>

@@ -8,8 +8,8 @@ export default function OrganizerAnalyticsDashboard() {
     <div className="space-y-6 text-foreground pb-10">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Organizer Analytics</h1>
-          <p className="text-muted-foreground mt-1">Real-time insights for your event ecosystem</p>
+          <h1 className="text-h1 font-semibold">Analytics</h1>
+          <p className="text-muted-foreground mt-1">Registrations, check-ins and ratings for your events</p>
         </div>
       </div>
       <RegistrationDashboard />

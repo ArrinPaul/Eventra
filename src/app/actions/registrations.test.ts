@@ -23,7 +23,7 @@ vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'u1' }) })
 vi.mock('@/lib/auth-utils', () => ({ validateRole: async () => ({ id: 'u1', role: 'attendee' }), validateEventOwnership: vi.fn(), canViewEvent: async () => true }));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: vi.fn() }));
 vi.mock('@/lib/activity-log', () => ({ logActivity: vi.fn() }));
-vi.mock('@/lib/gamification/awards', () => ({ awardXP: vi.fn() }));
+vi.mock('@/lib/gamification/awards', () => ({ awardXP: vi.fn(), rewardReferral: vi.fn() }));
 vi.mock('@/core/services/email', () => ({ sendEmail: vi.fn(), constructConfirmationEmail: vi.fn() }));
 
 import { registerForEvent } from './registrations';

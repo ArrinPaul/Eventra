@@ -117,7 +117,11 @@ export async function submitEventFeedback(data: {
   rating: number;
   comment?: string;
   responses?: any;
-  isAnonymous?: boolean;
+  npsScore?: number | null;
+  venueRating?: number | null;
+  contentRating?: number | null;
+  organizationRating?: number | null;
+  allowTestimonial?: boolean;
 }) {
   const { userId } = await auth();
   if (!userId) throw new Error('Authentication required');
@@ -128,9 +132,10 @@ export async function submitEventFeedback(data: {
   if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) {
     throw new Error('Rating must be a whole number between 1 and 5.');
   }
+  // Questions left empty stay empty, so they do not count as an answer.
+  const score = (value: number | null | undefined, min: number, max: number) =>
+    Number.isInteger(value) && value! >= min && value! <= max ? value! : null;
 
-  // Attendance is required regardless of `isAnonymous`: anonymity affects how
-  // the response is displayed, it is not a way around the eligibility check.
   const ticket = await db.query.tickets.findFirst({
     where: and(
       eq(tickets.eventId, data.eventId),
@@ -162,8 +167,13 @@ export async function submitEventFeedback(data: {
         eventId: data.eventId,
         userId: userId,
         rating: data.rating,
-        comment: data.comment,
+        comment: data.comment?.trim() || null,
         responses: data.responses,
+        npsScore: score(data.npsScore, 0, 10),
+        venueRating: score(data.venueRating, 1, 5),
+        contentRating: score(data.contentRating, 1, 5),
+        organizationRating: score(data.organizationRating, 1, 5),
+        allowTestimonial: data.allowTestimonial === true,
       })
       .returning();
 

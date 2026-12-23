@@ -43,23 +43,23 @@ import { createIssue, getEventIssues, updateIssueStatus } from '@/app/actions/is
 import { format } from 'date-fns';
 
 const CATEGORIES = [
-  { value: 'event-info', label: 'Event Information', icon: FileText },
-  { value: 'tickets-registration', label: 'Tickets & Registration', icon: AlertTriangle },
-  { value: 'event-experience', label: 'Event Experience', icon: MessageSquare },
+  { value: 'event-info', label: 'Event information', icon: FileText },
+  { value: 'tickets-registration', label: 'Tickets & registration', icon: AlertTriangle },
+  { value: 'event-experience', label: 'Event experience', icon: MessageSquare },
   { value: 'other', label: 'Other', icon: HelpCircle },
 ];
 
 const SEVERITIES = [
-  { value: 'low', label: 'Low', color: 'bg-green-500/10 text-green-500' },
-  { value: 'medium', label: 'Medium', color: 'bg-amber-500/10 text-amber-500' },
-  { value: 'high', label: 'High', color: 'bg-red-500/10 text-red-500' },
+  { value: 'low', label: 'Low', color: 'bg-data-positive-soft text-data-positive' },
+  { value: 'medium', label: 'Medium', color: 'bg-data-warning-soft text-data-warning' },
+  { value: 'high', label: 'High', color: 'bg-data-negative-soft text-data-negative' },
 ];
 
 const STATUSES = [
-  { value: 'open', label: 'Open', color: 'bg-blue-500/10 text-blue-500' },
-  { value: 'in-progress', label: 'In Progress', color: 'bg-amber-500/10 text-amber-500' },
-  { value: 'resolved', label: 'Resolved', color: 'bg-green-500/10 text-green-500' },
-  { value: 'closed', label: 'Closed', color: 'bg-gray-500/10 text-gray-500' },
+  { value: 'open', label: 'Open', color: 'bg-muted text-muted-foreground' },
+  { value: 'in-progress', label: 'In progress', color: 'bg-data-warning-soft text-data-warning' },
+  { value: 'resolved', label: 'Resolved', color: 'bg-data-positive-soft text-data-positive' },
+  { value: 'closed', label: 'Closed', color: 'bg-primary text-muted-foreground' },
 ];
 
 interface IssueManagementProps {
@@ -163,11 +163,11 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Issue Tracking</h2>
-          <p className="text-muted-foreground text-sm">Report and manage event issues</p>
+          <h2 className="text-2xl font-semibold">Issues</h2>
+          <p className="text-muted-foreground text-sm">Problems people reported at this event</p>
         </div>
         <Button onClick={() => setShowReportDialog(true)}>
-          <Plus className="h-4 w-4 mr-2" /> Report Issue
+          <Plus className="h-4 w-4 mr-2" /> Report issue
         </Button>
       </div>
 
@@ -175,7 +175,7 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search issues..."
+            placeholder="Search issues"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -184,21 +184,21 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
         <Select value={filterStatus} onValueChange={setFilterStatus}>
           <SelectTrigger className="w-[140px]"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="all">All status</SelectItem>
             {STATUSES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterSeverity} onValueChange={setFilterSeverity}>
           <SelectTrigger className="w-[140px]"><SelectValue placeholder="Severity" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Severity</SelectItem>
+            <SelectItem value="all">All severity</SelectItem>
             {SEVERITIES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterCategory} onValueChange={setFilterCategory}>
           <SelectTrigger className="w-[180px]"><SelectValue placeholder="Category" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
+            <SelectItem value="all">All categories</SelectItem>
             {CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -218,7 +218,7 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
       ) : (
         <div className="space-y-3">
           {filteredIssues.map((issue) => (
-            <Card key={issue.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setSelectedIssue(issue)}>
+            <Card key={issue.id} className="transition-shadow cursor-pointer" onClick={() => setSelectedIssue(issue)}>
               <CardContent className="p-4 flex items-start gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -244,7 +244,7 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
       <Dialog open={showReportDialog} onOpenChange={setShowReportDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Report an Issue</DialogTitle>
+            <DialogTitle>Report an issue</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -267,11 +267,11 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
             </div>
             <div>
               <Label>Title</Label>
-              <Input placeholder="Brief description of the issue" value={reportForm.title} onChange={(e) => setReportForm({ ...reportForm, title: e.target.value })} />
+              <Input placeholder="For example: projector in room 204 is off" value={reportForm.title} onChange={(e) => setReportForm({ ...reportForm, title: e.target.value })} />
             </div>
             <div>
               <Label>Description</Label>
-              <Textarea placeholder="Detailed description..." rows={4} value={reportForm.description} onChange={(e) => setReportForm({ ...reportForm, description: e.target.value })} />
+              <Textarea placeholder="What happened, and where?" rows={4} value={reportForm.description} onChange={(e) => setReportForm({ ...reportForm, description: e.target.value })} />
             </div>
             <div>
               <Label>Attachments (optional)</Label>
@@ -284,12 +284,12 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
                 onChange={(e) => setAttachments(Array.from(e.target.files || []))}
               />
               <Button variant="outline" className="w-full mt-1" onClick={() => fileInputRef.current?.click()}>
-                {attachments.length > 0 ? `${attachments.length} file(s) selected` : 'Add Files'}
+                {attachments.length > 0 ? `${attachments.length} file(s) selected` : 'Add files'}
               </Button>
               {attachments.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-2">
                   {attachments.map((f, i) => (
-                    <Badge key={i} variant="secondary" className="text-[10px]">{f.name}</Badge>
+                    <Badge key={i} variant="secondary" className="text-xs">{f.name}</Badge>
                   ))}
                 </div>
               )}
@@ -324,7 +324,7 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
                 </div>
                 {selectedIssue.adminNotes && (
                   <div className="bg-muted/50 p-3 rounded-lg text-sm">
-                    <p className="font-semibold mb-1">Admin Notes:</p>
+                    <p className="font-semibold mb-1">Admin notes:</p>
                     <p>{selectedIssue.adminNotes}</p>
                   </div>
                 )}
@@ -332,16 +332,16 @@ export function IssueManagement({ eventId, isOrganizer = false }: IssueManagemen
                   <div className="flex gap-2 flex-wrap pt-2 border-t">
                     {selectedIssue.status !== 'in-progress' && (
                       <Button size="sm" variant="outline" onClick={() => { handleUpdateStatus(selectedIssue.id, 'in-progress'); setSelectedIssue(null); }}>
-                        <Clock className="h-3 w-3 mr-1" /> Start Progress
+                        <Clock className="h-3 w-3 mr-1" /> Start progress
                       </Button>
                     )}
                     {selectedIssue.status !== 'resolved' && (
-                      <Button size="sm" variant="outline" className="text-green-600" onClick={() => { handleUpdateStatus(selectedIssue.id, 'resolved'); setSelectedIssue(null); }}>
+                      <Button size="sm" variant="outline" className="text-data-positive" onClick={() => { handleUpdateStatus(selectedIssue.id, 'resolved'); setSelectedIssue(null); }}>
                         <CheckCircle2 className="h-3 w-3 mr-1" /> Resolve
                       </Button>
                     )}
                     {selectedIssue.status !== 'closed' && (
-                      <Button size="sm" variant="outline" className="text-gray-600" onClick={() => { handleUpdateStatus(selectedIssue.id, 'closed'); setSelectedIssue(null); }}>
+                      <Button size="sm" variant="outline" className="text-muted-foreground" onClick={() => { handleUpdateStatus(selectedIssue.id, 'closed'); setSelectedIssue(null); }}>
                         <XCircle className="h-3 w-3 mr-1" /> Close
                       </Button>
                     )}

@@ -30,44 +30,44 @@ export function AttendancePredictor({ eventId }: { eventId: string }) {
     <Card className="bg-card border-border text-foreground">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-emerald-400" />
-          Predictive Attendance
+          <TrendingUp className="h-5 w-5 text-data-positive" />
+          How many will come
         </CardTitle>
         <CardDescription className="text-muted-foreground text-xs">
-          How many registered people will come, based on your finished events.
+          Worked out from your finished events.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {!prediction ? (
           <Button 
-            className="w-full bg-emerald-600 hover:bg-emerald-500"
+            className="w-full bg-data-positive hover:bg-data-positive"
             onClick={handlePredict}
             disabled={loading}
           >
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-            Analyze Attendance
+            Work it out
           </Button>
         ) : (
-          <div className="space-y-6 animate-in fade-in duration-500">
-            <div className="text-center p-4 bg-emerald-500/10 rounded-2xl border border-emerald-500/20">
-              <p className="text-xs text-emerald-400 uppercase font-bold tracking-widest mb-1">Predicted Show Rate</p>
-              <p className="text-4xl font-black text-foreground">{prediction.predictedShowRate.toFixed(0)}%</p>
+          <div className="space-y-6 animate-in fade-in">
+            <div className="text-center p-4 bg-data-positive-soft rounded-2xl border border-data-positive/30">
+              <p className="text-xs text-data-positive font-semibold mb-1">Likely to come</p>
+              <p className="text-h1 font-semibold text-foreground">{prediction.predictedShowRate.toFixed(0)}%</p>
               <div className="mt-3 space-y-1">
                 <Progress value={prediction.predictedShowRate} className="h-1.5 bg-card" />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Estimated {prediction.predictedAttendance} attendees
                 </p>
               </div>
             </div>
 
             <div className="space-y-3">
-              <p className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+              <p className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
                 <Info className="h-3 w-3" /> Based on
               </p>
               <ul className="space-y-2">
                 {prediction.insights.map((insight: string, i: number) => (
                   <li key={i} className="text-xs text-muted-foreground flex gap-2">
-                    <span className="text-emerald-500 mt-0.5">•</span>
+                    <span className="text-data-positive mt-0.5">•</span>
                     {insight}
                   </li>
                 ))}
@@ -77,10 +77,10 @@ export function AttendancePredictor({ eventId }: { eventId: string }) {
             <Button 
               variant="ghost" 
               size="sm" 
-              className="text-muted-foreground text-[10px] w-full"
+              className="text-muted-foreground text-xs w-full"
               onClick={() => setPrediction(null)}
             >
-              Re-analyze
+              Work it out again
             </Button>
           </div>
         )}

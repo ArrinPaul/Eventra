@@ -86,7 +86,7 @@ export default function SystemSettings() {
     <div className="space-y-6">
       <div className="flex items-center justify-between text-foreground">
         <div>
-          <h2 className="text-2xl font-bold">{t('title')}</h2>
+          <h2 className="text-2xl font-semibold">{t('title')}</h2>
           <p className="text-muted-foreground">{t('subtitle')}</p>
         </div>
         <Button onClick={handleSave} disabled={saving || !hasChanges} className="bg-primary">

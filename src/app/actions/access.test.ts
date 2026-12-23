@@ -8,7 +8,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: session.userId }), currentUser: async () => null }));
 vi.mock('@/lib/ai', () => ({}));
-vi.mock('@/lib/gamification/awards', () => ({ awardXP: async () => {} }));
+vi.mock('@/lib/gamification/awards', () => ({ awardXP: async () => {}, rewardReferral: async () => {} }));
 
 import * as dbModule from '@/lib/db';
 import { activityFeed, eventFeedback, events, eventStaff, posts, tickets, users } from '@/lib/db/schema';

@@ -66,7 +66,7 @@ export function SystemMaintenancePanel() {
       {
         setSettings(result.settings);
         toast({ 
-          title: val ? "Maintenance Mode Active" : "Maintenance Mode Disabled",
+          title: val ? 'Maintenance mode is on' : 'Maintenance mode is off',
           variant: val ? "destructive" : "default"
         });
       }
@@ -79,10 +79,10 @@ export function SystemMaintenancePanel() {
 
   const StatusIcon = ({ status }: { status: string }) => {
     switch (status) {
-      case 'operational': return <CheckCircle2 className="w-4 h-4 text-emerald-500" />;
-      case 'unconfigured': return <AlertTriangle className="w-4 h-4 text-amber-500" />;
-      case 'down': return <XCircle className="w-4 h-4 text-red-500" />;
-      default: return <Activity className="w-4 h-4 text-gray-500" />;
+      case 'operational': return <CheckCircle2 className="w-4 h-4 text-data-positive" />;
+      case 'unconfigured': return <AlertTriangle className="w-4 h-4 text-data-warning" />;
+      case 'down': return <XCircle className="w-4 h-4 text-data-negative" />;
+      default: return <Activity className="w-4 h-4 text-muted-foreground" />;
     }
   };
 
@@ -92,23 +92,23 @@ export function SystemMaintenancePanel() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Maintenance Control */}
         <Card className={cn(
-          "border-2 transition-all",
-          settings?.maintenanceMode ? "border-red-500/50 bg-red-500/5 shadow-lg shadow-red-500/10" : "border-border bg-card"
+          "border-2 transition-colors",
+          settings?.maintenanceMode ? "border-data-negative/30 bg-data-negative-soft" : "border-border bg-card"
         )}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className={cn(settings?.maintenanceMode ? "text-red-500" : "text-primary")} />
-              Maintenance Protocol
+              <ShieldAlert className={cn(settings?.maintenanceMode ? "text-data-negative" : "text-primary")} />
+              Maintenance mode
             </CardTitle>
             <CardDescription>
-              Toggle global maintenance mode to restrict user access during updates.
+              Close Eventra to everyone except admins while you work on it.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl border border-border">
                <div className="space-y-0.5">
-                  <Label className="text-base font-bold">Active Mode</Label>
-                  <p className="text-xs text-muted-foreground">Redirects all non-admin traffic to maintenance page.</p>
+                  <Label className="text-base font-semibold">Maintenance mode</Label>
+                  <p className="text-xs text-muted-foreground">People see a &quot;back soon&quot; page.</p>
                </div>
                <Switch 
                  checked={settings?.maintenanceMode || false} 
@@ -118,8 +118,8 @@ export function SystemMaintenancePanel() {
             </div>
             
             {settings?.lastMaintenanceAt && !settings.maintenanceMode && (
-              <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest text-center">
-                Last Maintenance Window: {new Date(settings.lastMaintenanceAt).toLocaleString()}
+              <p className="text-xs text-muted-foreground font-semibold text-center">
+                Last used {new Date(settings.lastMaintenanceAt).toLocaleString()}
               </p>
             )}
           </CardContent>
@@ -131,9 +131,9 @@ export function SystemMaintenancePanel() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Activity className="text-primary" />
-                System Health
+                System health
               </CardTitle>
-              <CardDescription>Real-time status of Eventra infrastructure.</CardDescription>
+              <CardDescription>Checked when you open this page.</CardDescription>
             </div>
             <Button variant="ghost" size="icon" onClick={loadData} disabled={loading}>
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
@@ -151,13 +151,13 @@ export function SystemMaintenancePanel() {
                      <div className="flex items-center gap-3">
                         <div className="p-2 bg-muted/50 rounded-lg text-muted-foreground">{service.icon}</div>
                         <div>
-                           <p className="text-sm font-bold">{service.name}</p>
-                           <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">{service.detail}</p>
+                           <p className="text-sm font-semibold">{service.name}</p>
+                           <p className="text-xs text-muted-foreground font-semibold">{service.detail}</p>
                         </div>
                      </div>
                      <div className="flex items-center gap-2 bg-muted/30 px-3 py-1 rounded-full border border-border/50">
                         <StatusIcon status={service.status || 'unknown'} />
-                        <span className="text-[10px] font-black uppercase tracking-tight">{service.status || 'Checking...'}</span>
+                        <span className="text-xs font-semibold">{service.status || 'Checking...'}</span>
                      </div>
                   </div>
                 ))}

@@ -9,7 +9,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: session.userId }), currentUser: async () => null }));
-vi.mock('web-push', () => ({ default: { sendNotification } }));
+vi.mock('web-push', () => ({ sendNotification }));
 vi.mock('@/lib/ai', () => ({
   generateEmbedding: async () => [],
   recommendationFlow: pickEvents,

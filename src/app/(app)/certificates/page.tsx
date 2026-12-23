@@ -1,12 +1,11 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import { getUserCertificates } from '@/app/actions/certificates';
+import { requireAuth } from '@/lib/auth-utils';
 import { CertificatesClient } from './certificates-client';
 
-export const metadata: Metadata = {
-  title: 'My Certificates | Eventra',
-  description: 'View and download your earned certificates',
-};
+export const metadata: Metadata = { title: 'Certificates' };
 
-export default function CertificatesPage() {
-  return <CertificatesClient />;
+export default async function CertificatesPage() {
+  const user = await requireAuth();
+  return <CertificatesClient certificates={await getUserCertificates()} name={user.name ?? 'Attendee'} />;
 }
-

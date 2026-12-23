@@ -1,72 +1,74 @@
-/**
- * Converts a JSON layout from the Certificate Builder into renderable HTML.
- */
-export function generateHtmlFromLayout(layout: {
+import { escapeHtml } from './utils';
+
+/** A4 landscape at 96 dpi. */
+export const CERTIFICATE = { width: 1123, height: 794 };
+
+export interface CertificateField {
+  id: string;
+  type: 'text' | 'variable';
+  name: string;
+  /** Centre of the text, in percent of the page. */
+  x: number;
+  y: number;
+  fontSize: number;
+  color: string;
+  fontWeight: string;
+  value: string;
+  variable?: CertificateVariable;
+}
+
+export interface CertificateLayout {
   backgroundUrl: string;
   width: number;
   height: number;
-  fields: any[];
-}) {
-  const fieldsHtml = layout.fields.map(field => `
-    <div style="
-      position: absolute;
-      left: ${field.x}%;
-      top: ${field.y}%;
-      transform: translate(-50%, -50%);
-      font-size: ${field.fontSize}px;
-      color: ${field.color};
-      font-weight: ${field.fontWeight};
-      font-family: 'serif';
-      white-space: nowrap;
-    ">
-      ${field.value}
-    </div>
-  `).join('');
-
-  return `
-    <div style="
-      width: ${layout.width}px;
-      height: ${layout.height}px;
-      position: relative;
-      overflow: hidden;
-      background-image: ${layout.backgroundUrl ? `url(${layout.backgroundUrl})` : 'none'};
-      background-size: cover;
-      background-position: center;
-      background-color: white;
-    ">
-      ${fieldsHtml}
-    </div>
-  `;
+  fields: CertificateField[];
 }
 
-export function generateCertificateHtml(data: {
-  recipientName: string;
-  eventTitle: string;
-  issueDate: string;
-  certificateNumber: string;
-  personalizedMessage?: string;
-}) {
-  return `
-    <div style="width: 800px; height: 600px; padding: 40px; border: 20px solid #1a1a1a; background: #fff; text-align: center; font-family: 'serif';">
-      <div style="border: 5px solid #d4af37; height: 100%; padding: 40px; box-sizing: border-box;">
-        <h1 style="font-size: 50px; color: #1a1a1a; margin-bottom: 20px;">CERTIFICATE</h1>
-        <p style="font-size: 20px; color: #666;">OF ACHIEVEMENT</p>
-        <div style="margin: 40px 0;">
-          <p style="font-size: 18px; color: #666;">THIS IS TO CERTIFY THAT</p>
-          <h2 style="font-size: 36px; color: #1a1a1a; border-bottom: 2px solid #1a1a1a; display: inline-block; padding: 0 40px;">${data.recipientName}</h2>
-        </div>
-        <p style="font-size: 18px; color: #666;">HAS SUCCESSFULLY COMPLETED</p>
-        <h3 style="font-size: 28px; color: #1a1a1a;">${data.eventTitle}</h3>
-        <div style="margin-top: 60px; display: flex; justify-content: space-between; padding: 0 40px;">
-          <div style="text-align: center;">
-            <p style="border-top: 1px solid #1a1a1a; padding-top: 10px; width: 200px;">Date: ${data.issueDate}</p>
-          </div>
-          <div style="text-align: center;">
-            <p style="border-top: 1px solid #1a1a1a; padding-top: 10px; width: 200px;">ID: ${data.certificateNumber}</p>
-          </div>
-        </div>
-        ${data.personalizedMessage ? `<p style="margin-top: 30px; font-style: italic; color: #666;">"${data.personalizedMessage}"</p>` : ''}
+export const CERTIFICATE_VARIABLES = {
+  attendee_name: 'Name',
+  event_title: 'Event',
+  event_date: 'Date',
+  ticket_number: 'Code',
+  custom_message: 'Personal message',
+} as const;
+export type CertificateVariable = keyof typeof CERTIFICATE_VARIABLES;
+
+/** Used until an organizer designs their own. Drawn like a large ticket. */
+export const DEFAULT_CERTIFICATE_HTML = `
+  <div style="display:flex;width:1123px;height:794px;background:#F0E6D2;color:#16120E;font-family:var(--font-sans),Arial,sans-serif;">
+    <div style="flex:1;padding:72px 64px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;">
+      <div style="font-size:22px;">Certificate of participation</div>
+      <div>
+        <div style="font-family:var(--font-poster),Impact,sans-serif;font-size:84px;line-height:1.05;text-transform:uppercase;">{attendee_name}</div>
+        <div style="margin-top:28px;font-size:22px;">took part in</div>
+        <div style="margin-top:8px;font-size:34px;font-weight:600;line-height:1.2;">{event_title}</div>
+        <div style="margin-top:28px;font-size:18px;line-height:1.5;max-width:640px;">{custom_message}</div>
+      </div>
+      <div style="font-size:20px;">{event_date}</div>
+    </div>
+    <div style="width:260px;background:#C8351C;color:#fff;border-left:4px dashed #F0E6D2;padding:72px 28px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;">
+      <div style="font-family:var(--font-poster),Impact,sans-serif;font-size:40px;">EVENTRA</div>
+      <div>
+        <div style="font-size:15px;line-height:1.5;">Check this certificate on Eventra with the code</div>
+        <div style="margin-top:12px;font-family:var(--font-mono),monospace;font-size:19px;word-break:break-all;">{ticket_number}</div>
       </div>
     </div>
-  `;
+  </div>`;
+
+/** Turns a design from the certificate editor into HTML with {placeholders}. */
+export function generateHtmlFromLayout(layout: CertificateLayout) {
+  const number = (value: unknown) => Number(value) || 0;
+  const fields = layout.fields
+    .map(
+      (field) =>
+        `<div style="position:absolute;left:${number(field.x)}%;top:${number(field.y)}%;transform:translate(-50%,-50%);font-size:${number(field.fontSize)}px;color:${escapeHtml(field.color)};font-weight:${field.fontWeight === 'bold' ? 700 : 400};text-align:center;white-space:nowrap;">${escapeHtml(field.value)}</div>`
+    )
+    .join('');
+  const background = layout.backgroundUrl ? `background-image:url('${encodeURI(layout.backgroundUrl).replace(/'/g, '%27')}');` : '';
+  return `<div style="position:relative;overflow:hidden;width:${CERTIFICATE.width}px;height:${CERTIFICATE.height}px;background-color:#fff;background-size:cover;background-position:center;font-family:var(--font-sans),Arial,sans-serif;${escapeHtml(background)}">${fields}</div>`;
+}
+
+/** Fills the {placeholders}. Names and titles are written by users, so they are escaped. */
+export function fillCertificate(html: string, values: Record<CertificateVariable, string>) {
+  return html.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? escapeHtml(values[key as CertificateVariable]) : match));
 }

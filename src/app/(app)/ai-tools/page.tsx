@@ -1,8 +1,8 @@
 import { AIToolsClient } from '@/features/ai/ai-tools-client';
 
 export const metadata = {
-  title: 'AI Smart Tools | Eventra',
-  description: 'Powerful AI-driven utilities for event organizers and attendees.',
+  title: 'Writing help',
+  description: 'Turn rough notes into a summary, or a description into a diagram.',
 };
 
 export default function AIToolsPage() {

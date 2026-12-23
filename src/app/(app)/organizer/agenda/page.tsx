@@ -5,8 +5,8 @@ import { requireRoleOrRedirect } from '@/lib/auth-utils';
 import AgendaManager from '@/features/organizer/agenda-manager';
 
 export const metadata = {
-  title: 'Agenda & Multi-Track Studio | Eventra',
-  description: 'Manage conference agenda, multi-track time grids, speakers, and calendar exports.',
+  title: 'Sessions',
+  description: 'The talks and workshops at your event.',
 };
 
 export default async function OrganizerAgendaPage({

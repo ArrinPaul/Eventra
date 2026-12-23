@@ -5,8 +5,8 @@ import { requireRoleOrRedirect } from '@/lib/auth-utils';
 import BadgePrintManager from '@/features/badges/badge-print-manager';
 
 export const metadata = {
-  title: 'Printable Name Badges | Eventra',
-  description: 'Generate and bulk print attendee badges and name tags with HMAC verification.',
+  title: 'Name badges',
+  description: 'Print a badge for everyone registered.',
 };
 
 export default async function OrganizerBadgesPage({

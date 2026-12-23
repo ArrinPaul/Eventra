@@ -9,7 +9,6 @@ import { logger } from '@/lib/logger';
 import { 
   SponsorTier, 
   tierPriority, 
-  tierBadgeStyles, 
   sortSponsorsByTier 
 } from '@/core/utils/sponsors';
 

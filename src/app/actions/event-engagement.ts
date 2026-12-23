@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { activityFeed } from '@/lib/db/schema';
+import { activityFeed, users } from '@/lib/db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { requireEventView, validateRole, validateEventOwnership } from '@/lib/auth-utils';
@@ -9,7 +9,7 @@ import { requireEventView, validateRole, validateEventOwnership } from '@/lib/au
 export type DiscussionMessage = {
   id: string;
   eventId: string;
-  authorId: string;
+  author: { id: string; name: string | null; image: string | null };
   content: string;
   isQuestion: boolean;
   isAnswered: boolean;
@@ -21,17 +21,19 @@ export async function getEventDiscussion(eventId: string): Promise<DiscussionMes
   try {
     await requireEventView(eventId);
     const rows = await db
-      .select()
+      .select({ row: activityFeed, author: { id: users.id, name: users.name, image: users.image } })
       .from(activityFeed)
+      .innerJoin(users, eq(users.id, activityFeed.userId))
       .where(and(eq(activityFeed.type, 'event_discussion'), eq(activityFeed.targetId, eventId)))
-      .orderBy(desc(activityFeed.createdAt));
+      .orderBy(desc(activityFeed.createdAt))
+      .limit(200);
 
-    return rows.map((row) => {
+    return rows.map(({ row, author }) => {
       const meta = (row.metadata ?? {}) as { isQuestion?: boolean; isAnswered?: boolean; likes?: number };
       return {
         id: row.id,
         eventId: row.targetId || eventId,
-        authorId: row.actorId || row.userId,
+        author,
         content: row.content || '',
         isQuestion: !!meta.isQuestion,
         isAnswered: !!meta.isAnswered,
@@ -114,8 +116,9 @@ export type EventPoll = {
   id: string;
   eventId: string;
   question: string;
-  options: string[];
-  votes: Record<string, number>;
+  options: { label: string; votes: number }[];
+  /** The viewer's own answer. Who else voted for what stays on the server. */
+  myVote: number | null;
   isActive: boolean;
   createdAt: Date;
 };
@@ -123,6 +126,7 @@ export type EventPoll = {
 export async function getEventPolls(eventId: string): Promise<EventPoll[]> {
   try {
     await requireEventView(eventId);
+    const { userId } = await auth();
     const rows = await db
       .select()
       .from(activityFeed)
@@ -139,8 +143,8 @@ export async function getEventPolls(eventId: string): Promise<EventPoll[]> {
         id: row.id,
         eventId: row.targetId || eventId,
         question: row.content || '',
-        options: Array.isArray(meta.options) ? meta.options : [],
-        votes: meta.votes || {},
+        options: (meta.options ?? []).map((label, i) => ({ label, votes: Object.values(meta.votes ?? {}).filter((vote) => vote === i).length })),
+        myVote: (userId ? meta.votes?.[userId] : null) ?? null,
         isActive: meta.isActive ?? true,
         createdAt: row.createdAt,
       };
@@ -155,6 +159,10 @@ export async function createEventPoll(input: { eventId: string; question: string
   const user = await validateRole(['organizer', 'admin']);
   await validateEventOwnership(input.eventId);
 
+  const question = String(input.question).trim().slice(0, 300);
+  const options = input.options.map((option) => String(option).trim().slice(0, 100)).filter(Boolean).slice(0, 10);
+  if (!question || options.length < 2) return { success: false, id: null as string | null };
+
   try {
     const [row] = await db
       .insert(activityFeed)
@@ -163,8 +171,8 @@ export async function createEventPoll(input: { eventId: string; question: string
         actorId: user.id,
         type: 'event_poll',
         targetId: input.eventId,
-        content: input.question,
-        metadata: { options: input.options, votes: {}, isActive: true },
+        content: question,
+        metadata: { options, votes: {}, isActive: true },
       })
       .returning();
 

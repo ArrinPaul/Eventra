@@ -102,7 +102,7 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
     try {
       const result = await createStakeholder({ eventId, ...form });
       if (result.success) {
-        toast({ title: 'Stakeholder added' });
+        toast({ title: 'Person added' });
         setShowAddDialog(false);
         setForm({ name: '', email: '', role: 'volunteer' });
         loadData();
@@ -110,7 +110,7 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
         toast({ title: result.error || 'Failed', variant: 'destructive' });
       }
     } catch (e) {
-      toast({ title: 'Failed to add stakeholder', variant: 'destructive' });
+      toast({ title: 'They were not added', variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
@@ -121,7 +121,7 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
     try {
       const result = await deleteStakeholder(id);
       if (result.success) {
-        toast({ title: 'Stakeholder removed' });
+        toast({ title: 'Person removed' });
         loadData();
       }
     } catch (e) {
@@ -194,8 +194,8 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Stakeholders</h2>
-          <p className="text-muted-foreground text-sm">Manage volunteers, speakers, and organizers</p>
+          <h2 className="text-2xl font-semibold">People involved</h2>
+          <p className="text-muted-foreground text-sm">Volunteers, speakers and helpers</p>
         </div>
         <div className="flex gap-2">
           <input type="file" ref={fileInputRef} className="hidden" accept=".csv,.tsv,.txt" onChange={handleCSVImport} />
@@ -214,25 +214,25 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold">{stats.total}</p>
+            <p className="text-h1 font-semibold">{stats.total}</p>
             <p className="text-xs text-muted-foreground">Total</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-green-500">{stats.volunteers}</p>
+            <p className="text-h1 font-semibold text-data-positive">{stats.volunteers}</p>
             <p className="text-xs text-muted-foreground">Volunteers</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-purple-500">{stats.speakers}</p>
+            <p className="text-h1 font-semibold text-muted-foreground">{stats.speakers}</p>
             <p className="text-xs text-muted-foreground">Speakers</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-blue-500">{stats.attended}</p>
+            <p className="text-h1 font-semibold text-muted-foreground">{stats.attended}</p>
             <p className="text-xs text-muted-foreground">Attended</p>
           </CardContent>
         </Card>
@@ -241,12 +241,12 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+          <Input placeholder="Search by name or email" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
         </div>
         <Select value={filterRole} onValueChange={setFilterRole}>
           <SelectTrigger className="w-[160px]"><SelectValue placeholder="Role" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Roles</SelectItem>
+            <SelectItem value="all">All roles</SelectItem>
             {ROLES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -260,7 +260,7 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center py-12">
             <Users className="h-12 w-12 text-muted-foreground/20 mb-4" />
-            <p className="text-muted-foreground">No stakeholders found</p>
+            <p className="text-muted-foreground">Nobody here yet</p>
           </CardContent>
         </Card>
       ) : (
@@ -297,7 +297,7 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Stakeholder</DialogTitle>
+            <DialogTitle>Add a person</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -330,11 +330,11 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
       <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Invite Stakeholder</DialogTitle>
+            <DialogTitle>Invite someone</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Email Address</Label>
+              <Label>Email address</Label>
               <Input type="email" placeholder="email@example.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
             </div>
             <div>
@@ -351,7 +351,7 @@ export function StakeholderManager({ eventId }: StakeholderManagerProps) {
             <Button variant="outline" onClick={() => setShowInviteDialog(false)}>Cancel</Button>
             <Button onClick={handleInvite} disabled={inviting || !inviteEmail}>
               {inviting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
-              Send Invite
+              Send invite
             </Button>
           </DialogFooter>
         </DialogContent>
