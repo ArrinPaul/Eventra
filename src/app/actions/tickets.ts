@@ -2,6 +2,7 @@
 
 import { db } from '@/lib/db';
 import { tickets } from '@/lib/db/schema';
+import { generateQrPayload } from '@/core/utils/crypto';
 import { eq, isNull, sql, or } from 'drizzle-orm';
 import { validateRole, validateStaffPermission } from '@/lib/auth-utils';
 import { refreshExpiredTicketStatuses } from '@/lib/ticket-status';
@@ -24,7 +25,7 @@ export async function syncTicketQRCodes() {
     for (const ticket of missingQRTickets) {
       await db
         .update(tickets)
-        .set({ qrCode: ticket.ticketNumber })
+        .set({ qrCode: generateQrPayload(ticket.ticketNumber) })
         .where(eq(tickets.id, ticket.id));
       updatedCount++;
     }

@@ -4,6 +4,10 @@ import { escapeHtml as esc } from '@/core/utils/utils';
 const resendApiKey = process.env.RESEND_API_KEY;
 export const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
+// Resend's shared address only delivers to the owner of the Resend account. Set EMAIL_FROM to an
+// address on a domain verified in Resend to reach everyone.
+const FROM = process.env.EMAIL_FROM || 'Eventra <onboarding@resend.dev>';
+
 export interface EmailPayload {
   to: string;
   subject: string;
@@ -18,7 +22,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload) {
 
   try {
     const { data, error } = await resend.emails.send({
-      from: 'Eventra <notifications@eventra.com>',
+      from: FROM,
       to: [to],
       subject: subject,
       html: html,
@@ -34,6 +38,27 @@ export async function sendEmail({ to, subject, html }: EmailPayload) {
     console.error('Email service error:', error);
     return { error: 'Internal Server Error', success: false };
   }
+}
+
+/** Sends one email per person, 100 per request, which is Resend's limit. */
+export async function sendBulkEmail(emails: EmailPayload[]): Promise<{ sent: number; failed: number }> {
+  if (!resend) {
+    console.warn('Resend API key is missing. Bulk email skipped.');
+    return { sent: 0, failed: emails.length };
+  }
+
+  let sent = 0;
+  for (let i = 0; i < emails.length; i += 100) {
+    const batch = emails.slice(i, i + 100);
+    try {
+      const { error } = await resend.batch.send(batch.map((email) => ({ from: FROM, ...email })));
+      if (error) console.error('Resend batch error:', error);
+      else sent += batch.length;
+    } catch (error) {
+      console.error('Email service error:', error);
+    }
+  }
+  return { sent, failed: emails.length - sent };
 }
 
 /**

@@ -113,11 +113,11 @@ export default function EnhancedChatClient({ initialRoomId }: { initialRoomId?: 
     if (!user) return;
     try {
       const room = await createChatRoom({
-        name: `Chat with ${name}`,
+        name,
         type: 'direct',
         participantIds: [otherUserId]
       });
-      setChatRooms(prev => [room, ...prev]);
+      setChatRooms(prev => prev.some(r => r.id === room.id) ? prev : [{ ...room, name }, ...prev]);
       setSelectedRoomId(room.id);
       setIsStartingDM(false);
     } catch (e) {

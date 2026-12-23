@@ -57,6 +57,13 @@
       "when": 1798045478997,
       "tag": "0007_event_audience",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798046981126,
+      "tag": "0008_event_day",
+      "breakpoints": true
     }
   ]
 }

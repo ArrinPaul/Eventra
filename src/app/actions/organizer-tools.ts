@@ -3,9 +3,9 @@
 import { randomBytes } from 'crypto';
 import { db } from '@/lib/db';
 import { activityFeed, notifications, tickets, events, users } from '@/lib/db/schema';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
-import { sendEmail, constructAnnouncementEmail } from '@/core/services/email';
+import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 
 export type AnnouncementType = 'info' | 'warning' | 'urgent';
@@ -84,7 +84,7 @@ export async function createAnnouncement(input: {
         })
         .from(tickets)
         .innerJoin(users, eq(tickets.userId, users.id))
-        .where(and(eq(tickets.eventId, input.eventId), eq(tickets.status, 'confirmed')));
+        .where(and(eq(tickets.eventId, input.eventId), inArray(tickets.status, ['confirmed', 'checked-in'])));
 
       // 3. Create Notifications
       if (attendees.length > 0) {
@@ -96,33 +96,18 @@ export async function createAnnouncement(input: {
           link: `/events/${input.eventId}`
         }));
         await tx.insert(notifications).values(notifs);
-
-        // 4. Send Emails asynchronously (don't block the transaction response, but we're inside tx, careful)
-        // Actually, we should probably do this AFTER the transaction.
       }
 
       return { row, attendees };
     });
 
     // 4. Send Emails AFTER transaction
-    const { attendees } = result;
-    if (attendees.length > 0) {
-      for (const attendee of attendees) {
-        if (attendee.userEmail) {
-          const emailContent = constructAnnouncementEmail(
-            attendee.userName || 'Attendee',
-            event.title,
-            input.content,
-            input.type
-          );
-          sendEmail({
-            to: attendee.userEmail,
-            subject: emailContent.subject,
-            html: emailContent.html,
-          }).catch(err => logger.error('Announcement email failed', err));
-        }
-      }
-    }
+    await sendBulkEmail(
+      result.attendees.map((attendee) => ({
+        to: attendee.userEmail,
+        ...constructAnnouncementEmail(attendee.userName || 'Attendee', event.title, input.content, input.type),
+      }))
+    );
 
     return { success: true, id: result.row.id };
   } catch (error) {

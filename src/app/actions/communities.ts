@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { communities, communityMembers, posts, comments, users } from '@/lib/db/schema';
+import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
 import { auth } from '@clerk/nextjs/server';
 import { eq, and, desc, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
@@ -97,14 +97,14 @@ export async function createCommunity(rawInput: any) {
     });
 
     // Background tasks
-    logActivity({
+    await logActivity({
       userId: user.id,
       type: 'community_joined',
       targetId: result.id,
       content: `Created community: ${result.name}`,
     }).catch(console.error);
 
-    awardXP(user.id, 50, 'Creating a community').catch(console.error);
+    await awardXP(user.id, 50, 'Creating a community').catch(console.error);
 
     revalidatePath('/community');
     return { success: true, community: result };
@@ -151,13 +151,13 @@ export async function joinCommunity(communityId: string) {
         .where(eq(communities.id, communityId));
     });
 
-    logActivity({
+    await logActivity({
       userId: user.id,
       type: 'community_joined',
       targetId: communityId,
     }).catch(console.error);
 
-    awardXP(user.id, 10, 'Joining a community').catch(console.error);
+    await awardXP(user.id, 10, 'Joining a community').catch(console.error);
 
     revalidatePath(`/community/${communityId}`);
     return { success: true };
@@ -235,7 +235,7 @@ export async function createPost(rawInput: any) {
 
     const postId = newPost[0].id;
 
-    logActivity({
+    await logActivity({
       userId: user.id,
       type: 'post',
       targetId: postId,
@@ -246,7 +246,7 @@ export async function createPost(rawInput: any) {
       }
     }).catch(console.error);
 
-    awardXP(user.id, 20, 'Posting to the community').catch(console.error);
+    await awardXP(user.id, 20, 'Posting to the community').catch(console.error);
 
     revalidatePath(data.communityId ? `/community/${data.communityId}` : '/feed');
     return { success: true, post: newPost[0] };
@@ -257,22 +257,26 @@ export async function createPost(rawInput: any) {
 }
 
 /**
- * Like a post
+ * Like a post, or take the like back
  */
 export async function likePost(postId: string) {
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
 
   try {
     if (!(await canAccessPost(postId))) return { success: false, error: 'Post not found' };
-    await db
-      .update(posts)
-      .set({ likes: sql`${posts.likes} + 1` })
-      .where(eq(posts.id, postId));
-
-    awardXP(user.id, 2, 'Liking a post').catch(console.error);
+    const result = await db.transaction(async (tx) => {
+      const removed = await tx.delete(postLikes).where(and(eq(postLikes.postId, postId), eq(postLikes.userId, user.id))).returning();
+      const added = removed.length ? [] : await tx.insert(postLikes).values({ postId, userId: user.id }).onConflictDoNothing().returning();
+      const [post] = await tx
+        .update(posts)
+        .set({ likes: sql`greatest(${posts.likes} + ${added.length - removed.length}, 0)` })
+        .where(eq(posts.id, postId))
+        .returning({ likes: posts.likes });
+      return { liked: removed.length === 0, likes: post.likes };
+    });
 
     revalidatePath('/feed');
-    return { success: true };
+    return { success: true, ...result };
   } catch (error) {
     console.error('likePost Error:', error);
     return { success: false, error: 'Failed to like post' };
@@ -300,14 +304,14 @@ export async function createComment(rawInput: any) {
       content,
     }).returning();
 
-    logActivity({
+    await logActivity({
       userId: user.id,
       type: 'comment',
       targetId: postId,
       content: content.substring(0, 50),
     }).catch(console.error);
 
-    awardXP(user.id, 5, 'Commenting on a post').catch(console.error);
+    await awardXP(user.id, 5, 'Commenting on a post').catch(console.error);
 
     revalidatePath('/feed');
     return { success: true, comment: newComment[0] };

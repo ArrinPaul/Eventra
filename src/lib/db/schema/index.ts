@@ -75,6 +75,7 @@ export const events = pgTable('events', {
   coOrganizerIds: text('co_organizer_ids').array(),
   embedding: vector('embedding'),
   feedbackTemplateId: uuid('feedback_template_id'),
+  reminderSentAt: timestamp('reminder_sent_at'),
   branding: jsonb('branding'), // { primaryColor, logoUrl, customCss }
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -179,6 +180,13 @@ export const posts = pgTable('posts', {
   communityIdx: index('posts_community_idx').on(table.communityId),
   authorIdx: index('posts_author_idx').on(table.authorId),
 }));
+
+export const postLikes = pgTable('post_likes', {
+  postId: uuid('post_id').references(() => posts.id, { onDelete: 'cascade' }).notNull(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.postId, table.userId] }),
+})).enableRLS();
 
 export const comments = pgTable('comments', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -403,7 +411,7 @@ export const eventStaff = pgTable('event_staff', {
   permissions: jsonb('permissions'), // Array of permission strings if needed
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
-  eventUserIdx: index('event_staff_event_user_idx').on(table.eventId, table.userId),
+  eventUserIdx: uniqueIndex('event_staff_event_user_idx').on(table.eventId, table.userId),
 }));
 
 export const sponsors = pgTable('sponsors', {
@@ -1010,7 +1018,7 @@ export const agendaBookmarks = pgTable('agenda_bookmarks', {
   userId: text('user_id').references(() => users.id).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
-  sessionUserIdx: index('agenda_bookmarks_session_user_idx').on(table.sessionId, table.userId),
+  sessionUserIdx: uniqueIndex('agenda_bookmarks_session_user_idx').on(table.sessionId, table.userId),
 }));
 
 export const agendaSessionsRelations = relations(agendaSessions, ({ one, many }) => ({

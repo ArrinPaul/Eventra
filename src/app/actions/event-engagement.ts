@@ -2,7 +2,8 @@
 
 import { db } from '@/lib/db';
 import { activityFeed } from '@/lib/db/schema';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { auth } from '@clerk/nextjs/server';
 import { requireEventView, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 
 export type DiscussionMessage = {
@@ -17,8 +18,6 @@ export type DiscussionMessage = {
 };
 
 export async function getEventDiscussion(eventId: string): Promise<DiscussionMessage[]> {
-  await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
-
   try {
     await requireEventView(eventId);
     const rows = await db
@@ -78,10 +77,9 @@ export async function likeDiscussionMessage(id: string) {
     if (!row || row.type !== 'event_discussion' || !row.targetId) return { success: false };
     await requireEventView(row.targetId);
 
-    const current = (row.metadata ?? {}) as { likes?: number; isQuestion?: boolean; isAnswered?: boolean };
     await db
       .update(activityFeed)
-      .set({ metadata: { ...current, likes: Number(current.likes || 0) + 1 } })
+      .set({ metadata: sql`jsonb_set(coalesce(${activityFeed.metadata}, '{}'), '{likes}', to_jsonb(coalesce((${activityFeed.metadata}->>'likes')::int, 0) + 1))` })
       .where(eq(activityFeed.id, id));
 
     return { success: true };
@@ -123,8 +121,6 @@ export type EventPoll = {
 };
 
 export async function getEventPolls(eventId: string): Promise<EventPoll[]> {
-  await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
-
   try {
     await requireEventView(eventId);
     const rows = await db
@@ -234,12 +230,14 @@ export async function voteEventPoll(input: { id: string; optionIndex: number }) 
 
     if (!current.isActive) return { success: false };
 
-    const votes = { ...(current.votes || {}) };
-    votes[user.id] = input.optionIndex;
+    if (!current.options?.[input.optionIndex]) return { success: false };
 
+    // Written in one step, so two people voting at once do not erase each other.
     await db
       .update(activityFeed)
-      .set({ metadata: { ...current, votes } })
+      .set({
+        metadata: sql`jsonb_set(${activityFeed.metadata}, '{votes}', coalesce(${activityFeed.metadata}->'votes', '{}') || jsonb_build_object(${user.id}::text, ${input.optionIndex}::int))`,
+      })
       .where(eq(activityFeed.id, input.id));
 
     return { success: true };
@@ -256,7 +254,7 @@ export type EventReactionStat = {
 };
 
 export async function getEventReactions(eventId: string): Promise<EventReactionStat[]> {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const { userId } = await auth();
 
   try {
     await requireEventView(eventId);
@@ -273,7 +271,7 @@ export async function getEventReactions(eventId: string): Promise<EventReactionS
       const emoji = meta.emoji;
       if (!emoji) continue;
       counts.set(emoji, Number(counts.get(emoji) || 0) + 1);
-      if (row.userId === user.id) mine.add(emoji);
+      if (row.userId === userId) mine.add(emoji);
     }
 
     return Array.from(counts.entries()).map(([emoji, count]) => ({

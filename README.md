@@ -161,7 +161,7 @@ stateDiagram-v2
     published --> completed: end time reached
 ```
 
-A scheduled job (`/api/cron/lifecycle`) performs the time-based transitions, sends post-event feedback emails and releases expired waitlist reservations. It must be called by an external scheduler. See [Deployment](#deployment).
+A scheduled job (`/api/cron/lifecycle`) performs the time-based transitions, sends post-event feedback emails and releases expired waitlist reservations. GitHub Actions calls it twice an hour. See [Deployment](#deployment).
 
 ### AI and recommendations
 
@@ -265,7 +265,7 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 | :--- | :--- |
 | `QR_SECRET` | At least 16 characters. Signs ticket QR codes. |
 | `CLERK_WEBHOOK_SECRET` | Verifies Clerk user-sync webhooks |
-| `CRON_SECRET` | Authorizes `/api/cron/lifecycle`. **Not in `.env.example`.** |
+| `CRON_SECRET` | Authorizes `/api/cron/lifecycle` |
 | `JWT_SECRET` (or `AUTH_SECRET` or `SESSION_SECRET`) | At least 16 characters, used by the session helper |
 
 **Optional** (the matching feature is skipped when unset)
@@ -436,7 +436,7 @@ Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL databa
 2. Run `npm run env:check:staging` to validate values and connectivity.
 3. Run `npm run db:push` against the production database.
 4. Run `npm run build`, deploy, and check that `/api/health` returns `200`.
-5. **Schedule the lifecycle job.** Call `GET` or `POST /api/cron/lifecycle` regularly (for example every 5 to 15 minutes) with `Authorization: Bearer <CRON_SECRET>`. The repo contains no scheduler, so without this events never move from published to active to completed, feedback emails are not sent and expired waitlist reservations are not released.
+5. **Schedule the lifecycle job.** `.github/workflows/scheduled-jobs.yml` calls it twice an hour. Add two repository secrets on GitHub: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as on the host). Without them events never become active or completed, and no reminders or feedback emails are sent.
 6. Register the Clerk webhook URL with your production domain.
 
 ## Project status
@@ -445,7 +445,6 @@ The code type-checks and its 78 unit tests pass, and CI runs lint and a build. T
 
 - **Waitlist claims can oversell.** A reserved spot does not hold a seat, and the claim step skips the capacity check that normal registration uses. Details in [METHODOLOGY.md](./METHODOLOGY.md#3-capacity-control-and-the-waitlist).
 - **Recommendation caching is dead code.** The `ai_recommendation_cache` table and its helpers exist, but nothing reads or writes them, so every recommendation call re-runs the vector query and the AI flow.
-- **The lifecycle cron needs an external scheduler** (see [Deployment](#deployment)).
 - **There is no "archived" state.** Events end at `completed`.
 - **Email, SMS, Gemini and Clerk integrations** are not exercised by automated tests, so they need manual checks with real credentials.
 - **The 6-digit entry code** is a deliberate usability trade-off that the audit deferred.
@@ -456,11 +455,11 @@ The code type-checks and its 78 unit tests pass, and CI runs lint and a build. T
 | Symptom | Likely cause | Fix |
 | :--- | :--- | :--- |
 | App fails at start with "Invalid server environment variables" | A required variable is missing or too short | Run `npm run env:check` and fix what it lists. |
-| Production start throws about `QR_SECRET`, `CRON_SECRET` or webhook secrets | They are required when `NODE_ENV=production` | Set them. `CRON_SECRET` is not in `.env.example`. |
+| Production start throws about `QR_SECRET`, `CRON_SECRET` or webhook secrets | They are required when `NODE_ENV=production` | Set them.  |
 | `db:migrate` fails on the `vector` extension | The database user may not create extensions | Run `create extension if not exists vector;` as a database admin. |
 | Name, photo or role changes in Clerk do not appear in the app | The Clerk webhook is not reaching the app | Point a Clerk webhook at `/api/webhooks/clerk` and set `CLERK_WEBHOOK_SECRET`. |
 | AI features return nothing | No `GOOGLE_API_KEY` or `GEMINI_API_KEY`, a timeout (15 s) or quota | Set the key. Check the server log for the `[AI:...]` warning. |
-| Events never become active or completed | Nothing calls the lifecycle cron | Schedule `/api/cron/lifecycle` with `CRON_SECRET`. |
+| Events never become active or completed | Nothing calls the lifecycle cron | Set the `APP_URL` and `CRON_SECRET` secrets on GitHub and check the "Scheduled jobs" workflow. |
 | Image upload fails | File is not an image, over 10 MB, or `BLOB_READ_WRITE_TOKEN` is missing | Check the file, then connect a public Vercel Blob store to the project. |
 | `Too many requests` errors | The database rate limiter | Wait a minute. Limits are per user and IP. |
 | `npm ci` complains about peer dependencies | Peer ranges conflict | CI installs with `npm ci --force`. |

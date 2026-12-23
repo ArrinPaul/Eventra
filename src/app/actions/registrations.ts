@@ -179,10 +179,9 @@ export async function registerForEvent(eventId: string) {
       return ticket;
     });
 
-    // Send confirmation email asynchronously (don't block the response)
     if (user.email) {
       const emailContent = constructConfirmationEmail(user.name || 'Attendee', event.title, ticketNumber, entryCode);
-      sendEmail({
+      await sendEmail({
         to: user.email,
         subject: emailContent.subject,
         html: emailContent.html,

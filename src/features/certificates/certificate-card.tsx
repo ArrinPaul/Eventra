@@ -234,7 +234,7 @@ export function CertificateViewer({ html, certificateId, onClose }: CertificateV
   };
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/certificates/verify/${certificateId}`;
+    const shareUrl = `${window.location.origin}/certificates/verify?code=${encodeURIComponent(certificateId)}`;
     
     if (navigator.share) {
       try {

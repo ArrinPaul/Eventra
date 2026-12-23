@@ -40,7 +40,7 @@ import { getScannerEvents, checkInTicket, getAttendeeList, finalizeEvent } from 
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { usePolling } from '@/hooks/use-polling';
-import { verifyTicketOffline, OfflineStorage } from '@/core/utils/offline-ticket-verifier';
+import { verifyTicketOffline, OfflineStorage, type OfflineScanItem } from '@/core/utils/offline-ticket-verifier';
 
 type ScanResult = {
   success: boolean;
@@ -71,8 +71,8 @@ export default function CheckInScannerClient() {
 
   // Offline Support State
   const [isOffline, setIsOffline] = useState(false);
-  const [offlineQueue, setOfflineQueue] = useState<{ payload: string, timestamp: Date }[]>([]);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [offlineQueue, setOfflineQueue] = useState<OfflineScanItem[]>([]);
+  const syncingRef = useRef(false);
   const [localAttendeeList, setLocalAttendeeList] = useState<any[]>([]);
   const [isDownloading, setIsDownloading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -93,8 +93,8 @@ export default function CheckInScannerClient() {
   }, [selectedEventId]);
 
   useEffect(() => {
-    if (user && (user.role === 'organizer' || user.role === 'admin' || user.role === 'professional' || user.role === 'attendee')) {
-      // For now, let everyone load, the server action will protect it.
+    if (user) {
+      // Anyone can be staff at an event. The server only returns events they may scan.
       fetchEvents().finally(() => setLoading(false));
     } else {
       setLoading(false);
@@ -110,34 +110,28 @@ export default function CheckInScannerClient() {
   const checkInRate = totalRegistrations > 0 ? Math.round((checkInCount / totalRegistrations) * 100) : 0;
 
   const syncOfflineQueue = useCallback(async () => {
-    if (offlineQueue.length === 0 || isSyncing) return;
-    
-    setIsSyncing(true);
-    const queue = [...offlineQueue];
-    setOfflineQueue([]); 
-    localStorage.removeItem(`offline_queue_${user?.id}`);
-    
-    let successCount = 0;
-    let failCount = 0;
-
-    for (const item of queue) {
-      try {
-        await checkInTicket(item.payload, selectedEventId);
-        successCount++;
-      } catch (e) {
-        failCount++;
+    if (syncingRef.current || !user?.id || OfflineStorage.getQueue(user.id).length === 0) return;
+    syncingRef.current = true;
+    try {
+      const { synced, refused, left } = await OfflineStorage.syncQueue(user.id, (item) =>
+        checkInTicket(item.payload, item.eventId, { typed: item.typed, scannedAt: item.timestamp })
+      );
+      setOfflineQueue(left);
+      if (synced > 0) {
+        toast({ title: 'Offline check-ins saved', description: `${synced} check-ins were sent.` });
+        fetchEvents();
       }
+      if (refused.length > 0) {
+        toast({
+          title: `${refused.length} offline check-ins were refused`,
+          description: refused.map(({ item, error }) => `${item.ticketNumber}: ${error}`).join('\n'),
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      syncingRef.current = false;
     }
-
-    if (successCount > 0) {
-      toast({ title: "Sync Complete", description: `Successfully synced ${successCount} check-ins.` });
-      fetchEvents(); 
-    }
-    if (failCount > 0) {
-      toast({ title: "Sync Warning", description: `${failCount} check-ins failed during sync.`, variant: "destructive" });
-    }
-    setIsSyncing(false);
-  }, [offlineQueue, isSyncing, selectedEventId, user?.id, toast, fetchEvents]);
+  }, [user?.id, toast, fetchEvents]);
 
   useEffect(() => {
     setIsOffline(!navigator.onLine);
@@ -155,13 +149,9 @@ export default function CheckInScannerClient() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    const savedQueue = localStorage.getItem(`offline_queue_${user?.id}`);
-    if (savedQueue) {
-      try {
-        const parsed = JSON.parse(savedQueue);
-        setOfflineQueue(parsed.map((item: any) => ({ ...item, timestamp: new Date(item.timestamp) })));
-      } catch (e) {}
-    }
+    // Scans from an earlier visit, for example after the page was closed while offline.
+    setOfflineQueue(OfflineStorage.getQueue(user?.id));
+    if (navigator.onLine) syncOfflineQueue();
 
     return () => {
       window.removeEventListener('online', handleOnline);
@@ -171,12 +161,7 @@ export default function CheckInScannerClient() {
 
   useEffect(() => {
     if (selectedEventId) {
-      const savedList = localStorage.getItem(`attendees_${selectedEventId}`);
-      if (savedList) {
-        setLocalAttendeeList(JSON.parse(savedList));
-      } else {
-        setLocalAttendeeList([]);
-      }
+      setLocalAttendeeList(OfflineStorage.getCachedAttendees(selectedEventId));
     }
   }, [selectedEventId]);
 
@@ -186,7 +171,7 @@ export default function CheckInScannerClient() {
     try {
       const list = await getAttendeeList(selectedEventId);
       setLocalAttendeeList(list);
-      localStorage.setItem(`attendees_${selectedEventId}`, JSON.stringify(list));
+      OfflineStorage.saveCachedAttendees(selectedEventId, list);
       toast({ title: "List Downloaded", description: `Cached ${list.length} attendees for offline use.` });
     } catch (e) {
       toast({ title: "Download Failed", description: "Could not fetch attendee list.", variant: "destructive" });
@@ -211,7 +196,7 @@ export default function CheckInScannerClient() {
     }
   };
 
-  const handleProcessCheckIn = useCallback(async (payload: string) => {
+  const handleProcessCheckIn = useCallback(async (payload: string, typed = false) => {
     if (!selectedEventId) {
       toast({ title: 'Error', description: 'Please select an event first', variant: 'destructive' });
       return;
@@ -227,9 +212,10 @@ export default function CheckInScannerClient() {
           eventId: selectedEventId,
           timestamp: new Date().toISOString(),
           ticketNumber: offlineResult.ticket.ticketNumber,
+          typed,
         };
-        const updatedQueue = OfflineStorage.enqueue(item as any, user?.id);
-        setOfflineQueue(updatedQueue as any);
+        const updatedQueue = OfflineStorage.enqueue(item, user?.id);
+        setOfflineQueue(updatedQueue);
 
         const updatedList = localAttendeeList.map(t =>
           t.ticketNumber.toLowerCase() === offlineResult.ticket!.ticketNumber.toLowerCase()
@@ -270,7 +256,7 @@ export default function CheckInScannerClient() {
     }
 
     try {
-      const response = await checkInTicket(payload, selectedEventId);
+      const response = await checkInTicket(payload, selectedEventId, { typed });
       
       if (response.success) {
         setScanResult({
@@ -286,6 +272,9 @@ export default function CheckInScannerClient() {
           const audio = new Audio('/sounds/success.mp3');
           audio.play().catch(() => {});
         }
+      } else {
+        setScanResult({ success: false, message: response.error, timestamp: new Date() });
+        if (soundEnabled) new Audio('/sounds/error.mp3').play().catch(() => {});
       }
     } catch (error: any) {
       const errorMsg = getErrorMessage(error);
@@ -300,9 +289,10 @@ export default function CheckInScannerClient() {
             eventId: selectedEventId,
             timestamp: new Date().toISOString(),
             ticketNumber: offlineResult.ticket.ticketNumber,
+          typed,
           };
-          const updatedQueue = OfflineStorage.enqueue(item as any, user?.id);
-          setOfflineQueue(updatedQueue as any);
+          const updatedQueue = OfflineStorage.enqueue(item, user?.id);
+          setOfflineQueue(updatedQueue);
 
           const updatedList = localAttendeeList.map(t =>
             t.ticketNumber.toLowerCase() === offlineResult.ticket!.ticketNumber.toLowerCase()
@@ -402,12 +392,12 @@ export default function CheckInScannerClient() {
     );
   }
 
-  if (!user || (user.role !== 'organizer' && user.role !== 'admin' && user.role !== 'professional' && user.role !== 'attendee')) {
+  if (!user || (events.length === 0 && !loadError)) {
     return (
       <div className="container py-16 text-center text-foreground">
         <ScanLine className="h-16 w-16 mx-auto mb-6 text-muted-foreground opacity-20" />
-        <h1 className="text-2xl font-bold">Organizer Access Required</h1>
-        <p className="text-muted-foreground mt-2">Only organizers and admins can access the check-in scanner.</p>
+        <h1 className="text-2xl font-bold">No events to scan for</h1>
+        <p className="text-muted-foreground mt-2">You can scan tickets for events you organize, or where the organizer added you as staff.</p>
         <Button asChild className="mt-6" variant="outline"><a href="/explore">Back to Explore</a></Button>
       </div>
     );
@@ -576,12 +566,12 @@ export default function CheckInScannerClient() {
                     value={manualSearch}
                     onChange={(e) => setManualSearch(e.target.value)}
                     className="bg-card border-border h-12 font-mono uppercase"
-                    onKeyDown={(e) => e.key === 'Enter' && handleProcessCheckIn(manualSearch)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleProcessCheckIn(manualSearch, true)}
                     maxLength={20}
                   />
                   <Button 
                     disabled={!manualSearch || processing} 
-                    onClick={() => handleProcessCheckIn(manualSearch)}
+                    onClick={() => handleProcessCheckIn(manualSearch, true)}
                     className="h-12 w-12 bg-emerald-600 hover:bg-emerald-700"
                   >
                     {processing ? <Activity className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}

@@ -48,11 +48,13 @@ export async function saveEventMap(eventId: string, data: {
       where: eq(eventMaps.eventId, eventId),
     });
 
+    // All or nothing: one bad point must not leave an empty map behind.
+    const mapId = await db.transaction(async (tx) => {
     let mapId: string;
 
     if (existing) {
       mapId = existing.id;
-      await db.update(eventMaps).set({
+      await tx.update(eventMaps).set({
         imageUrl: data.imageUrl,
         imageWidth: data.imageWidth,
         imageHeight: data.imageHeight,
@@ -60,9 +62,9 @@ export async function saveEventMap(eventId: string, data: {
         updatedAt: new Date(),
       }).where(eq(eventMaps.id, mapId));
 
-      await db.delete(eventMapNodes).where(eq(eventMapNodes.mapId, mapId));
+      await tx.delete(eventMapNodes).where(eq(eventMapNodes.mapId, mapId));
     } else {
-      const [created] = await db.insert(eventMaps).values({
+      const [created] = await tx.insert(eventMaps).values({
         eventId,
         imageUrl: data.imageUrl,
         imageWidth: data.imageWidth,
@@ -74,7 +76,7 @@ export async function saveEventMap(eventId: string, data: {
     }
 
     if (data.nodes.length > 0) {
-      await db.insert(eventMapNodes).values(
+      await tx.insert(eventMapNodes).values(
         data.nodes.map(node => ({
           mapId,
           name: node.name,
@@ -87,6 +89,8 @@ export async function saveEventMap(eventId: string, data: {
         }))
       );
     }
+    return mapId;
+    });
 
     revalidatePath(`/events/${eventId}`);
     revalidatePath(`/events/${eventId}/map`);

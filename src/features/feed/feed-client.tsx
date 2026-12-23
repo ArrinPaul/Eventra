@@ -148,7 +148,7 @@ export default function FeedClient() {
     try {
       const result = await likePost(id as any);
       if (!result.success) throw new Error(t('likeFailed'));
-      setPostsRaw((prev) => prev.map((p) => (p.id === id ? { ...p, likes: Number(p.likes || 0) + 1 } : p)));
+      setPostsRaw((prev) => prev.map((p) => (p.id === id ? { ...p, likes: 'likes' in result ? result.likes : p.likes } : p)));
     } catch (e) {}
   };
 

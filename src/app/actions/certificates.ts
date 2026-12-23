@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { tickets, events, users, notifications, certificateTemplates } from '@/lib/db/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, count, desc, isNull, sql } from 'drizzle-orm';
 import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { certificatePersonalizedMessageFlow } from '@/lib/ai';
 import { revalidatePath } from 'next/cache';
@@ -123,7 +123,7 @@ export async function getCheckedInAttendees(eventId: string) {
   try {
     const result = await db
       .select({
-        id: users.id,
+        id: tickets.id,
         name: users.name,
         email: users.email,
         ticketNumber: tickets.ticketNumber,
@@ -172,37 +172,26 @@ export async function issueCertificate(ticketId: string) {
     throw new Error('Attendee must be checked in to receive a certificate');
   }
 
-  try {
-    // 1. Generate Personalized Message using AI
-    const { personalizedMessage } = await certificatePersonalizedMessageFlow({
-      userName: user.name || 'Attendee',
-      eventTitle: event.title,
-    });
+  const message = await writeCertificate(ticket.id, user, event.title);
+  revalidatePath(`/certificates`);
+  return { success: true, message };
+}
 
-    // 2. Update Ticket with the message and mark as "issued" (using a status or just the message presence)
-    await db
-      .update(tickets)
-      .set({ 
-        personalizedMessage,
-        updatedAt: new Date()
-      })
-      .where(eq(tickets.id, ticketId));
+/** Certificates must not depend on the AI service, so there is a standard text when it is down. */
+async function writeCertificate(ticketId: string, user: { id: string; name: string | null }, eventTitle: string) {
+  const { personalizedMessage } = await certificatePersonalizedMessageFlow({ userName: user.name || 'Attendee', eventTitle })
+    .catch(() => ({ personalizedMessage: '' }));
+  const message = personalizedMessage || `Thank you for taking part in ${eventTitle}.`;
 
-    // 3. Notify user
-    await db.insert(notifications).values({
-      userId: user.id,
-      title: 'Your Certificate is Ready!',
-      message: `Congratulations! Your certificate for ${event.title} is now available for download.`,
-      type: 'achievement',
-      link: `/certificates`
-    });
-
-    revalidatePath(`/certificates`);
-    return { success: true, message: personalizedMessage };
-  } catch (error) {
-    console.error('Certificate Issue Error:', error);
-    throw new Error('Failed to generate certificate');
-  }
+  await db.update(tickets).set({ personalizedMessage: message, updatedAt: new Date() }).where(eq(tickets.id, ticketId));
+  await db.insert(notifications).values({
+    userId: user.id,
+    title: 'Your Certificate is Ready!',
+    message: `Congratulations! Your certificate for ${eventTitle} is now available for download.`,
+    type: 'achievement',
+    link: `/certificates`
+  });
+  return message;
 }
 
 /**
@@ -234,11 +223,12 @@ export async function sendCertificateEmail(ticketId: string) {
     // Send certificate email
     if (user.email) {
       const emailContent = constructCertificateEmail(user.name || 'Attendee', event.title);
-      await sendEmail({
+      const { success } = await sendEmail({
         to: user.email,
         subject: emailContent.subject,
         html: emailContent.html,
       });
+      if (!success) throw new Error('The email service refused the message');
     }
 
     // Create notification
@@ -257,37 +247,30 @@ export async function sendCertificateEmail(ticketId: string) {
 }
 
 /**
- * Bulk issue certificates for all checked-in attendees of an event
+ * Issue certificates to checked-in attendees, 50 per call so a big event does not
+ * time out. Call it again while `remaining` is above zero.
  */
 export async function bulkIssueCertificates(eventId: string) {
   await validateEventOwnership(eventId);
 
-  const checkedInTickets = await db
-    .select()
+  const pending = and(eq(tickets.eventId, eventId), eq(tickets.status, 'checked-in'), isNull(tickets.personalizedMessage));
+  const batch = await db
+    .select({ id: tickets.id, title: events.title, user: { id: users.id, name: users.name } })
     .from(tickets)
-    .where(and(
-      eq(tickets.eventId, eventId),
-      eq(tickets.status, 'checked-in'),
-      sql`${tickets.personalizedMessage} IS NULL`
-    ));
+    .innerJoin(events, eq(tickets.eventId, events.id))
+    .innerJoin(users, eq(tickets.userId, users.id))
+    .where(pending)
+    .limit(50);
 
-  if (checkedInTickets.length === 0) {
-    return { success: true, count: 0, message: 'No pending certificates for checked-in attendees' };
+  let issued = 0;
+  for (let i = 0; i < batch.length; i += 10) {
+    const results = await Promise.allSettled(batch.slice(i, i + 10).map(({ id, user, title }) => writeCertificate(id, user, title)));
+    issued += results.filter((r) => r.status === 'fulfilled').length;
   }
 
-  // Process in background or small batches to avoid timeouts
-  let issuedCount = 0;
-  for (const ticket of checkedInTickets) {
-    try {
-      await issueCertificate(ticket.id);
-      issuedCount++;
-    } catch (e) {
-      console.error(`Failed to issue bulk certificate for ticket ${ticket.id}:`, e);
-    }
-  }
-
+  const [remaining] = await db.select({ count: count() }).from(tickets).where(pending);
   revalidatePath('/organizer');
-  return { success: true, count: issuedCount };
+  return { success: true, count: issued, remaining: remaining.count };
 }
 
 /**
@@ -347,15 +330,15 @@ export async function verifyCertificate(certificateNumber: string) {
       .limit(1);
 
     if (result.length === 0) {
-      return { valid: false };
+      return { valid: false as const };
     }
 
     return { 
-      valid: true, 
+      valid: true as const,
       ...result[0] 
     };
   } catch (error) {
     console.error('verifyCertificate Error:', error);
-    return { valid: false };
+    return { valid: false as const };
   }
 }

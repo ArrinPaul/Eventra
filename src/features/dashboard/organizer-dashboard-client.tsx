@@ -57,7 +57,7 @@ export default function OrganizerDashboard() {
     try {
       const result = await deleteEvent(id);
       if (!result.success) throw new Error(result.error);
-      toast({ title: 'Event deleted' });
+      toast({ title: result.cancelled ? 'Event cancelled. Attendees were told.' : 'Event deleted' });
       loadData();
     } catch (e) {
       toast({ title: 'Failed to delete', variant: 'destructive' });
@@ -260,7 +260,7 @@ export default function OrganizerDashboard() {
                 </div>
                 <div className="pt-8 mt-auto border-t border-notion-hairline/50 flex justify-between items-center">
                   <Button variant="link" className="text-notion-primary font-black p-0 h-auto text-[10px] uppercase tracking-[0.2em] group-hover:translate-x-1 transition-transform" asChild>
-                    <Link href={`/organizer/insights/${event.id}`}>View Insights <ChevronRight size={12} className="ml-1" /></Link>
+                    <Link href={`/events/${event.id}/report`}>View Insights <ChevronRight size={12} className="ml-1" /></Link>
                   </Button>
                   <div className="flex gap-1">
                      {[1, 2, 3].map(i => <div key={i} className="w-1 h-3 rounded-full bg-notion-primary/20 group-hover:bg-notion-primary transition-colors" style={{ transitionDelay: `${i * 100}ms` }} />)}

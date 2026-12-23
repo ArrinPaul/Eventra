@@ -37,6 +37,7 @@ import {
   sendConnectionRequest,
 } from '@/app/actions/networking';
 import { useTranslations } from 'next-intl';
+import { useCallback } from 'react';
 
 export default function NetworkingClient() {
   const { user } = useAuth();
@@ -47,38 +48,28 @@ export default function NetworkingClient() {
   const [connections, setConnections] = useState<any[]>([]);
   const [publicUsers, setPublicUsers] = useState<any[]>([]);
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function load() {
-      try {
-        const snapshot = await getNetworkingSnapshot();
-        if (!mounted) return;
-
-        setPublicUsers(snapshot.publicUsers);
-        setConnections(
-          snapshot.acceptedConnections.map((c: any) => ({
-            id: c.otherUser.id,
-            status: c.status,
-            direction: c.direction,
-            otherUser: {
-              id: c.otherUser.id,
-              name: c.otherUser.name,
-              image: c.otherUser.image,
-              role: c.otherUser.role,
-            },
-          }))
-        );
-      } catch (error) {
-        console.error('Networking load failed', error);
-      }
+  const refresh = useCallback(async () => {
+    try {
+      const snapshot = await getNetworkingSnapshot();
+      setPublicUsers(snapshot.publicUsers);
+      setConnections(
+        [...snapshot.acceptedConnections, ...snapshot.pendingReceived, ...snapshot.pendingSent].map((c) => ({ ...c, id: c.otherUser.id }))
+      );
+    } catch (error) {
+      console.error('Networking load failed', error);
     }
-
-    load();
-    return () => {
-      mounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const handleRespond = async (id: string, accept: boolean) => {
+    const result = await respondToConnectionRequest(id, accept);
+    if (result.success) toast({ title: accept ? t('accepted') : t('declined') });
+    else toast({ title: t('errorTitle'), description: result.error, variant: 'destructive' });
+    refresh();
+  };
 
   const acceptedConnections = connections.filter((c: any) => c.status === 'accepted');
   const pendingReceived = connections.filter((c: any) => c.status === 'pending' && c.direction === 'received');
@@ -88,15 +79,7 @@ export default function NetworkingClient() {
     try {
       const result = await sendConnectionRequest(userId as any);
       if (!result.success) throw new Error(result.error || 'Failed to connect');
-      setConnections((prev) => [
-        ...prev,
-        {
-          id: userId,
-          status: 'accepted',
-          direction: 'sent',
-          otherUser: publicUsers.find((u) => u.id === userId),
-        },
-      ]);
+      refresh();
       toast({ title: t('requestSent'), description: t('requestSentDesc') });
     } catch (e: any) {
       toast({ title: t('errorTitle'), description: e.message || t('sendRequestFailed'), variant: "destructive" });
@@ -218,10 +201,10 @@ export default function NetworkingClient() {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={async () => { await respondToConnectionRequest(c.id, true); toast({ title: t('accepted') }); }}>
+                      <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => handleRespond(c.id, true)}>
                         <Check className="w-4 h-4 mr-1" /> {t('accept')}
                       </Button>
-                      <Button size="sm" variant="outline" className="border-border text-destructive hover:bg-destructive/10" onClick={async () => { await respondToConnectionRequest(c.id, false); toast({ title: t('declined') }); }}>
+                      <Button size="sm" variant="outline" className="border-border text-destructive hover:bg-destructive/10" onClick={() => handleRespond(c.id, false)}>
                         <X className="w-4 h-4" />
                       </Button>
                     </div>

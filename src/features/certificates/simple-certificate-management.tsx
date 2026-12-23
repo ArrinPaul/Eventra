@@ -197,8 +197,13 @@ export function SimpleCertificateManagement({ eventId, eventTitle }: SimpleCerti
     }
     setDistributing(true);
     try {
-      const result = await bulkIssueCertificates(eventId);
-      toast({ title: `Certificates distributed to ${result?.count || 0} attendees` });
+      let issued = 0;
+      let result;
+      do {
+        result = await bulkIssueCertificates(eventId);
+        issued += result.count;
+      } while (result.remaining > 0 && result.count > 0);
+      toast({ title: `Certificates issued to ${issued} attendees` });
     } catch (e) {
       toast({ title: 'Distribution failed', variant: 'destructive' });
     } finally {

@@ -92,7 +92,7 @@ export default function EventsClient() {
       if (!result.success) {
         throw new Error(result.error || t('deleteError'));
       }
-      toast({ title: t('eventDeleted'), variant: 'destructive' });
+      toast({ title: result.cancelled ? 'Event cancelled. Attendees were told.' : t('eventDeleted') });
       loadEvents(); // Refresh list
     } catch (error) {
       console.error('Error deleting event:', error);

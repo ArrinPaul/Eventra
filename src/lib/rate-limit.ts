@@ -14,7 +14,8 @@ async function getClientIdentifier(userId?: string) {
     ?? 'unknown';
 
   if (userId) {
-    return `user:${userId}:ip:${ip}`;
+    // Without the address: a caller can send any address, and would get a fresh limit each time.
+    return `user:${userId}`;
   }
 
   return `ip:${ip}`;

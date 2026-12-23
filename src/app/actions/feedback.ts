@@ -1,12 +1,12 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { feedbackTemplates, eventFeedback, events, notifications, tickets } from '@/lib/db/schema';
+import { feedbackTemplates, eventFeedback, events, notifications, tickets, users } from '@/lib/db/schema';
 import { eq, and, desc, sql, avg } from 'drizzle-orm';
 import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@clerk/nextjs/server';
-import { sendEmail, constructFeedbackEmail } from '@/core/services/email';
+import { sendBulkEmail, constructFeedbackEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 
 /**
@@ -227,38 +227,19 @@ export async function sendFeedbackEmails(eventId: string) {
     const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
     if (!event) throw new Error('Event not found');
 
-    const attendeeTickets = await db
-      .select({ userId: tickets.userId })
+    const attendees = await db
+      .select({ name: users.name, email: users.email })
       .from(tickets)
+      .innerJoin(users, eq(tickets.userId, users.id))
       .where(and(
         eq(tickets.eventId, eventId),
         eq(tickets.status, 'checked-in')
       ));
 
-    let sent = 0;
-    let failed = 0;
-
-    for (const ticket of attendeeTickets) {
-      const attendee = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, ticket.userId) });
-      if (!attendee?.email) { failed++; continue; }
-
-      try {
-        const emailContent = constructFeedbackEmail(
-          attendee.name || 'Attendee',
-          event.title,
-          `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002'}/events/${eventId}/feedbacks`
-        );
-        await sendEmail({
-          to: attendee.email,
-          subject: emailContent.subject,
-          html: emailContent.html,
-        });
-        sent++;
-        await new Promise(r => setTimeout(r, 100));
-      } catch (e) {
-        failed++;
-      }
-    }
+    const url = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:9002'}/events/${eventId}/feedback`;
+    const { sent, failed } = await sendBulkEmail(
+      attendees.map(({ name, email }) => ({ to: email, ...constructFeedbackEmail(name || 'Attendee', event.title, url) }))
+    );
 
     return { success: true, sent, failed };
   } catch (error) {

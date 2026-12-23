@@ -2,12 +2,12 @@
 
 import { db } from '@/lib/db';
 import { eventUpdates, events, tickets, users } from '@/lib/db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, inArray } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import { requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
-import { sendEmail, constructAnnouncementEmail } from '@/core/services/email';
+import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 
 export async function createEventUpdate(data: {
   eventId: string;
@@ -42,39 +42,22 @@ export async function createEventUpdate(data: {
     });
 
     if (data.sendEmail) {
-      const attendeeTickets = await db
-        .select({ userId: tickets.userId })
+      const attendees = await db
+        .select({ name: users.name, email: users.email })
         .from(tickets)
+        .innerJoin(users, eq(tickets.userId, users.id))
         .where(and(
           eq(tickets.eventId, data.eventId),
-          eq(tickets.status, 'checked-in')
+          inArray(tickets.status, ['confirmed', 'checked-in'])
         ));
 
-      let sent = 0;
-      for (const ticket of attendeeTickets) {
-        const attendee = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, ticket.userId) });
-        if (!attendee?.email) continue;
-
-        try {
-          const emailContent = constructAnnouncementEmail(
-            attendee.name || 'Attendee',
-            event.title,
-            data.content,
-            data.type || 'general'
-          );
-          await sendEmail({
-            to: attendee.email,
-            subject: emailContent.subject,
-            html: emailContent.html,
-          });
-          sent++;
-          await new Promise(r => setTimeout(r, 100));
-        } catch (e) {
-          logger.error('Failed to send update email', e);
-        }
-      }
-
-      logger.info(`Sent ${sent} update emails for ${event.title}`);
+      const { sent, failed } = await sendBulkEmail(
+        attendees.map(({ name, email }) => ({
+          to: email,
+          ...constructAnnouncementEmail(name || 'Attendee', event.title, data.content, data.type || 'general'),
+        }))
+      );
+      logger.info(`Sent ${sent} update emails for ${event.title}, ${failed} failed`);
     }
 
     revalidatePath(`/events/${data.eventId}/notifications`);

@@ -3,9 +3,10 @@
 import { db } from '@/lib/db';
 import { chatRooms, chatMessages, users, chatParticipants } from '@/lib/db/schema';
 import { auth } from '@clerk/nextjs/server';
-import { eq, and, desc, sql, inArray } from 'drizzle-orm';
+import { eq, and, desc, ne, sql, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { alias } from 'drizzle-orm/pg-core';
 import { aiChatbotFlow } from '@/lib/ai';
 
 const sendMessageSchema = z.object({
@@ -42,7 +43,16 @@ export async function getChatRooms() {
       .where(eq(chatParticipants.userId, userId))
       .orderBy(desc(chatRooms.createdAt));
     
-    return userRooms;
+    // A direct chat is named after the other person, whoever started it.
+    const directIds = userRooms.filter((room) => room.type === 'direct').map((room) => room.id);
+    if (directIds.length === 0) return userRooms;
+    const others = await db
+      .select({ roomId: chatParticipants.roomId, name: users.name })
+      .from(chatParticipants)
+      .innerJoin(users, eq(users.id, chatParticipants.userId))
+      .where(and(inArray(chatParticipants.roomId, directIds), ne(chatParticipants.userId, userId)));
+    const names = new Map(others.map((other) => [other.roomId, other.name]));
+    return userRooms.map((room) => ({ ...room, name: names.get(room.id) ?? room.name }));
   } catch (error) {
     console.error('getChatRooms Error:', error);
     return [];
@@ -180,6 +190,20 @@ export async function createChatRoom(rawInput: any) {
   if (!validated.success) throw new Error('Invalid room data');
 
   const { name, type, eventId, participantIds } = validated.data;
+
+  if (type === 'direct') {
+    const otherId = participantIds?.find((id) => id !== userId);
+    if (!otherId) throw new Error('Invalid room data');
+    const other = alias(chatParticipants, 'other');
+    const [existing] = await db
+      .select({ room: chatRooms })
+      .from(chatRooms)
+      .innerJoin(chatParticipants, and(eq(chatParticipants.roomId, chatRooms.id), eq(chatParticipants.userId, userId)))
+      .innerJoin(other, and(eq(other.roomId, chatRooms.id), eq(other.userId, otherId)))
+      .where(eq(chatRooms.type, 'direct'))
+      .limit(1);
+    if (existing) return existing.room;
+  }
 
   try {
     const result = await db.transaction(async (tx) => {
