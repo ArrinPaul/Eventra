@@ -1,8 +1,29 @@
 import 'server-only';
 
-import { and, eq } from 'drizzle-orm';
+import { and, count, eq, gt, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { notifications, users, waitlist } from '@/lib/db/schema';
+import { events, notifications, users, waitlist } from '@/lib/db/schema';
+
+/** People who are in line for a seat or hold a reservation that has not run out. */
+export const isQueued = or(
+  eq(waitlist.status, 'waiting'),
+  and(eq(waitlist.status, 'reserved'), gt(waitlist.expiresAt, sql`now()`))
+);
+
+/** Offers every free seat to the next people in line, for example after the capacity went up. */
+export async function fillFreeSeats(eventId: string) {
+  await db.transaction(async (tx) => {
+    const [event] = await tx.select().from(events).where(eq(events.id, eventId)).for('update');
+    if (!event?.waitlistEnabled) return;
+    const [reserved] = await tx
+      .select({ count: count() })
+      .from(waitlist)
+      .where(and(eq(waitlist.eventId, eventId), eq(waitlist.status, 'reserved'), isQueued));
+
+    let free = event.capacity === -1 ? Infinity : event.capacity - event.registeredCount - reserved.count;
+    while (free-- > 0 && (await autoPromoteFromWaitlist(eventId, tx)));
+  });
+}
 
 /**
  * Promote the next person from waitlist (Reservation model)

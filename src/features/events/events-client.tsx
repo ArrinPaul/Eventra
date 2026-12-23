@@ -4,16 +4,14 @@ import type { EventraEvent } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus, Edit, Trash2, Calendar, Clock, MapPin, Users, Tag, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { EventForm } from './event-form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import Link from 'next/link';
-import { getEvents, createEvent, updateEvent, deleteEvent } from '@/app/actions/events';
+import { getEvents, deleteEvent } from '@/app/actions/events';
 import { useTranslations } from 'next-intl';
 
-function EventCard({ event, isOrganizer, onEdit, onDelete }: { event: EventraEvent; isOrganizer: boolean; onEdit: (event: EventraEvent) => void; onDelete: (eventId: string) => void; }) {
+function EventCard({ event, canManage, onDelete }: { event: EventraEvent; canManage: boolean; onDelete: (eventId: string) => void; }) {
   const t = useTranslations('Events');
   const commonT = useTranslations('Common');
   const displayDate = event.startDate ? new Date(event.startDate) : (event.date ? new Date(event.date) : new Date());
@@ -37,9 +35,9 @@ function EventCard({ event, isOrganizer, onEdit, onDelete }: { event: EventraEve
           <div className="flex items-center text-muted-foreground"><Users className="mr-2 h-4 w-4"/><span>{t('audienceLabel', { audience: audienceLabel })}</span></div>
         </CardContent>
       </Link>
-      {isOrganizer && (
+      {canManage && (
         <CardFooter className="flex justify-end gap-2">
-            <Button variant="outline" size="icon" onClick={(e) => { e.stopPropagation(); onEdit(event); }}><Edit className="h-4 w-4" /></Button>
+            <Button variant="outline" size="icon" asChild><Link href={`/events/${event.id}/edit`} aria-label={t('editTitle')}><Edit className="h-4 w-4" /></Link></Button>
             <AlertDialog>
                 <AlertDialogTrigger asChild>
                     <Button variant="destructive" size="icon" onClick={(e) => e.stopPropagation()}><Trash2 className="h-4 w-4" /></Button>
@@ -69,8 +67,6 @@ export default function EventsClient() {
 
   const [events, setEvents] = useState<EventraEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<EventraEvent | null>(null);
 
   const isOrganizer = user?.role === 'organizer' || user?.role === 'admin';
 
@@ -90,29 +86,6 @@ export default function EventsClient() {
     loadEvents();
   }, [loadEvents]);
 
-  const handleSave = async (eventData: Omit<EventraEvent, 'id'>) => {
-    try {
-      if (editingEvent) {
-        await updateEvent(editingEvent.id, eventData);
-        toast({ title: t('eventUpdated'), description: t('eventUpdatedDescription', { title: eventData.title }) });
-      } else {
-        await createEvent(eventData);
-        toast({ title: t('eventCreated'), description: t('eventCreatedDescription', { title: eventData.title }) });
-      }
-      setEditingEvent(null);
-      setIsDialogOpen(false);
-      loadEvents(); // Refresh list
-    } catch (error) {
-      console.error('Error saving event:', error);
-      toast({ title: commonT('error'), description: t('saveError'), variant: 'destructive' });
-    }
-  };
-  
-  const handleEdit = (event: EventraEvent) => {
-    setEditingEvent(event);
-    setIsDialogOpen(true);
-  };
-  
   const handleDelete = async (eventId: string) => {
     try {
       const result = await deleteEvent(eventId);
@@ -142,24 +115,9 @@ export default function EventsClient() {
           <p className="text-muted-foreground mt-2">{t('subtitle')}</p>
         </div>
         {isOrganizer && (
-          <Dialog open={isDialogOpen} onOpenChange={(isOpen) => {
-            setIsDialogOpen(isOpen);
-            if (!isOpen) {
-              setEditingEvent(null);
-            }
-          }}>
-            <DialogTrigger asChild>
-              <Button onClick={() => setEditingEvent(null)}>
-                <Plus className="mr-2 h-4 w-4" /> {t('createTitle')}
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[625px]">
-              <DialogHeader>
-                <DialogTitle className="font-headline">{editingEvent ? t('editTitle') : t('createTitle')}</DialogTitle>
-              </DialogHeader>
-              <EventForm onSave={handleSave} event={editingEvent} />
-            </DialogContent>
-          </Dialog>
+          <Button asChild>
+            <Link href="/events/create"><Plus className="mr-2 h-4 w-4" /> {t('createTitle')}</Link>
+          </Button>
         )}
       </div>
 
@@ -175,7 +133,7 @@ export default function EventsClient() {
             </div>
           ) : (
             visibleEvents.map(event => (
-              <EventCard key={event.id} event={event} isOrganizer={isOrganizer} onEdit={handleEdit} onDelete={handleDelete} />
+              <EventCard key={event.id} event={event} canManage={user?.role === 'admin' || user?.id === event.organizerId} onDelete={handleDelete} />
             ))
           )}
         </div>

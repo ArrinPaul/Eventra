@@ -31,7 +31,7 @@ import { registerForEvent } from './registrations';
 beforeEach(() => {
   h.steps = [];
   h.selects = [];
-  h.event = { id: 'e1', title: 'Event', capacity: 100, registeredCount: 0, endDate: new Date(Date.now() + 86_400_000) };
+  h.event = { id: 'e1', title: 'Event', status: 'published', capacity: 100, registeredCount: 0, endDate: new Date(Date.now() + 86_400_000) };
 });
 
 describe('registerForEvent', () => {

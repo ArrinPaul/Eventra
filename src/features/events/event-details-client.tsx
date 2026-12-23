@@ -98,12 +98,12 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     try {
       const result = await registerForEvent(eventId);
       if (result.success) {
-        toast({
-          title: 'Success!',
-          description: (result as any).ticketNumber ? `Ticket ID: ${(result as any).ticketNumber}` : 'Successfully registered.',
-        });
-        const status = await getRegistrationStatus(eventId);
-        setRegistration(status);
+        if ('position' in result) {
+          toast({ title: 'You are on the waitlist', description: 'We will notify you when a seat opens up.' });
+          return;
+        }
+        toast({ title: 'You are registered', description: `Ticket ${result.ticketNumber}` });
+        setRegistration(await getRegistrationStatus(eventId));
         setEvent((prev: any) => ({ ...prev, registeredCount: prev.registeredCount + 1 }));
       } else {
         toast({
@@ -158,7 +158,9 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
   const isRegistered = !!registration;
   const isOrganizer = user && (user.id === event.organizerId || user.role === 'admin');
   const capacityPercent = event.capacity > 0 ? Math.min(100, Math.round((event.registeredCount / event.capacity) * 100)) : 0;
-  const isFull = event.registeredCount >= event.capacity;
+  const isUnlimited = event.capacity === -1;
+  const isFull = !isUnlimited && event.registeredCount >= event.capacity;
+  const isClosed = !['published', 'active'].includes(event.status) || new Date(event.endDate) < new Date();
   const isExternal = !!event.externalUrl;
 
   const locationDisplay = typeof event.location === 'string' 
@@ -421,7 +423,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
                     <p className="text-sm text-muted-foreground mt-1 font-medium">General Admission</p>
                   </div>
 
-                  {!isExternal && (
+                  {!isExternal && !isUnlimited && (
                     <div className="space-y-3">
                       <div className="flex justify-between text-sm font-medium">
                         <span className="text-muted-foreground flex items-center gap-1.5"><Users className="w-4 h-4" /> Capacity</span>
@@ -448,13 +450,15 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
                     <Button 
                       size="lg" 
                       onClick={() => handleRegister()} 
-                      disabled={registering || isRegistered || isFull || event.status === 'cancelled'} 
+                      disabled={registering || isRegistered || isClosed || (isFull && !event.waitlistEnabled)} 
                       className="w-full h-14 rounded-xl font-bold text-base mt-4"
                     >
                       {registering ? <Loader2 className="animate-spin w-5 h-5" /> : isRegistered ? (
                         <span className="flex items-center gap-2"><CheckCircle className="w-5 h-5" /> Registered</span>
+                      ) : isClosed ? (
+                        <span>Registration closed</span>
                       ) : isFull ? (
-                        <span className="flex items-center gap-2">Sold Out</span>
+                        <span>{event.waitlistEnabled ? 'Join the waitlist' : 'Full'}</span>
                       ) : (
                         <span className="flex items-center gap-2"><Ticket className="w-5 h-5" /> Register Now</span>
                       )}

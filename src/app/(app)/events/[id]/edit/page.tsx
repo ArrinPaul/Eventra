@@ -2,8 +2,6 @@
 
 import { EventForm } from '@/features/events/event-form';
 import { useAuth } from '@/hooks/use-auth';
-import { useRouter } from 'next/navigation';
-import { useToast } from '@/hooks/use-toast';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -15,13 +13,12 @@ import { SocialPostGenerator } from '@/features/organizer/social-post-generator'
 import { AttendancePredictor } from '@/features/organizer/attendance-predictor';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { getEventById, updateEvent } from '@/app/actions/events';
+import { TagManager } from '@/components/shared/tag-manager';
+import { getEventById } from '@/app/actions/events';
 
 export default function EventEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user, loading: authLoading } = useAuth();
-  const router = useRouter();
-  const { toast } = useToast();
 
   const [event, setEvent] = useState<any>(undefined);
   const [loading, setLoading] = useState(true);
@@ -71,20 +68,6 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
     );
   }
 
-  const handleSave = async (eventData: any) => {
-    try {
-      const result = await updateEvent(id, eventData);
-      if (result.success) {
-        toast({ title: 'Event updated successfully!' });
-        router.push(`/events/${id}`);
-      } else {
-        toast({ title: 'Error', description: String(result.error), variant: 'destructive' });
-      }
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    }
-  };
-
   return (
     <div className="container py-12 max-w-7xl mx-auto text-foreground">
       <div className="flex items-center gap-6 mb-12">
@@ -106,15 +89,17 @@ export default function EventEditPage({ params }: { params: Promise<{ id: string
               <h2 className="text-2xl font-black font-headline">Event Configuration</h2>
             </CardHeader>
             <CardContent className="p-8">
-              <EventForm
-                onSave={handleSave}
-                event={event}
-              />
+              <EventForm event={event} />
             </CardContent>
           </Card>
         </div>
 
         <div className="lg:col-span-4 space-y-8">
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Tags</CardTitle></CardHeader>
+            <CardContent><TagManager eventId={event.id} /></CardContent>
+          </Card>
+
           <AnnouncementManager eventId={event.id} />
           
           <AttendancePredictor eventId={event.id} />

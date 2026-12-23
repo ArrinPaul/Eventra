@@ -1,8 +1,8 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { events } from '@/lib/db/schema';
-import { eq, desc, and, or, ilike, sql } from 'drizzle-orm';
+import { events, users } from '@/lib/db/schema';
+import { eq, desc, and, or, ilike, inArray, sql, getTableColumns } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { auth } from '@clerk/nextjs/server';
@@ -12,6 +12,8 @@ import { z } from 'zod';
 
 import { logActivity } from '@/lib/activity-log';
 import { awardXP } from '@/lib/gamification/awards';
+import { LIVE_STATUSES } from '@/lib/event-options';
+import { fillFreeSeats } from '@/lib/waitlist';
 
 export type ActionResponse<T> = {
   success: boolean;
@@ -21,11 +23,13 @@ export type ActionResponse<T> = {
 
 // --- SCHEMAS ---
 
+const eventDate = z.union([z.string(), z.number(), z.date()]).pipe(z.coerce.date());
+
 const eventSchema = z.object({
   title: z.string().min(3).max(100),
   description: z.string().min(10),
-  startDate: z.string().or(z.date()),
-  endDate: z.string().or(z.date()),
+  startDate: eventDate,
+  endDate: eventDate,
   category: z.string(),
   type: z.enum(['physical', 'virtual', 'hybrid']).default('physical'),
   location: z.any(),
@@ -36,7 +40,16 @@ const eventSchema = z.object({
   visibility: z.enum(['public', 'private', 'unlisted']).default('public'),
   imageUrl: z.string().url().optional().or(z.literal('')),
   coOrganizerIds: z.array(z.string()).optional(),
+  status: z.enum(['draft', 'published']).optional(),
+  targetAudience: z.enum(['Student', 'Professional', 'Both']).optional(),
 });
+
+const END_BEFORE_START = 'The event must end after it starts.';
+
+const firstError = (error: z.ZodError) => `${error.issues[0].path.join('.')}: ${error.issues[0].message}`;
+
+// The embedding is 768 numbers per event that no page needs.
+const { embedding: _embedding, ...eventColumns } = getTableColumns(events);
 
 // --- ACTIONS ---
 
@@ -56,14 +69,14 @@ export async function getEvents(filters?: {
   try {
     const conditions = [];
 
-    // Only published events are browsable, and a caller cannot widen that by
-    // passing a status. Non-public listings stay out of the feed unless the
-    // caller is asking for their own events.
-    conditions.push(eq(events.status, 'published'));
-
+    // Only live, public events are browsable, and a caller cannot widen that by
+    // passing a status. Organizers also see their own drafts and private events.
     const { userId: callerId } = await auth();
     const isOwnListing = Boolean(filters?.organizerId && callerId && filters.organizerId === callerId);
-    if (!isOwnListing) {
+    if (isOwnListing) {
+      if (filters?.status) conditions.push(eq(events.status, filters.status));
+    } else {
+      conditions.push(inArray(events.status, LIVE_STATUSES));
       conditions.push(eq(events.visibility, 'public'));
     }
 
@@ -105,7 +118,7 @@ export async function getEvents(filters?: {
       }
     }
 
-    const result = await db.select().from(events)
+    const result = await db.select(eventColumns).from(events)
       .where(and(...conditions))
       .orderBy(desc(events.startDate))
       .limit(filters?.limit || 50)
@@ -123,8 +136,8 @@ export async function getEvents(filters?: {
  */
 export async function getCalendarEvents() {
   try {
-    const result = await db.select().from(events)
-      .where(and(eq(events.status, 'published'), eq(events.visibility, 'public')))
+    const result = await db.select(eventColumns).from(events)
+      .where(and(inArray(events.status, LIVE_STATUSES), eq(events.visibility, 'public')))
       .orderBy(events.startDate);
     return result;
   } catch (error) {
@@ -160,10 +173,11 @@ export async function createEvent(rawInput: any): Promise<ActionResponse<any>> {
   
   const validated = eventSchema.safeParse(rawInput);
   if (!validated.success) {
-    return { success: false, error: validated.error.flatten().fieldErrors };
+    return { success: false, error: firstError(validated.error) };
   }
 
   const data = validated.data;
+  if (data.endDate <= data.startDate) return { success: false, error: END_BEFORE_START };
 
   try {
     const slug = `${slugify(data.title)}-${Math.random().toString(36).substring(2, 7)}`;
@@ -172,10 +186,8 @@ export async function createEvent(rawInput: any): Promise<ActionResponse<any>> {
       ...data,
       slug,
       location: data.location || { venue: 'TBD' },
-      startDate: new Date(data.startDate),
-      endDate: new Date(data.endDate),
       organizerId: user.id,
-      status: 'published',
+      status: data.status ?? 'published',
     }).returning();
 
     const parentEvent = newEvent[0];
@@ -258,22 +270,40 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
 
   const validated = eventSchema.partial().safeParse(rawInput);
   if (!validated.success) {
-    return { success: false, error: validated.error.flatten().fieldErrors };
+    return { success: false, error: firstError(validated.error) };
   }
 
   const data = validated.data;
 
   try {
-    const updateData: any = { ...data };
-    if (data.startDate) updateData.startDate = new Date(data.startDate);
-    if (data.endDate) updateData.endDate = new Date(data.endDate);
-    updateData.updatedAt = new Date();
+    const [current] = await db
+      .select({ status: events.status, startDate: events.startDate, endDate: events.endDate, capacity: events.capacity, organizerRole: users.role })
+      .from(events)
+      .innerJoin(users, eq(users.id, events.organizerId))
+      .where(eq(events.id, id));
+
+    if ((data.endDate ?? current.endDate) <= (data.startDate ?? current.startDate)) {
+      return { success: false, error: END_BEFORE_START };
+    }
+    if (data.status && data.status !== current.status) {
+      // Cancelled, suspended, running and finished events do not go back to draft or published here.
+      if (!['draft', 'published'].includes(current.status)) {
+        return { success: false, error: `The status of a ${current.status} event cannot be changed.` };
+      }
+      if (data.status === 'published' && !['organizer', 'admin'].includes(current.organizerRole)) {
+        return { success: false, error: 'Only organizers can publish events.' };
+      }
+    }
+
+    const updateData = { ...data, updatedAt: new Date() };
 
     const result = await db
       .update(events)
       .set(updateData)
       .where(eq(events.id, id))
       .returning();
+
+    if (data.capacity !== undefined && data.capacity !== current.capacity) await fillFreeSeats(id);
 
     if (data.title || data.description) {
       updateEventEmbedding(id).catch(console.error);

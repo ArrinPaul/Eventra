@@ -50,6 +50,13 @@
       "when": 1797958637062,
       "tag": "0006_live_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798045478997,
+      "tag": "0007_event_audience",
+      "breakpoints": true
     }
   ]
 }

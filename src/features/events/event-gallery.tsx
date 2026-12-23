@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
+import { useStorage } from '@/lib/storage';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import {
@@ -49,6 +50,7 @@ interface EventGalleryProps {
 export function EventGallery({ eventId, isRegistered, isStaff }: EventGalleryProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { uploadFile } = useStorage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [photos, setPhotos] = useState<any[]>([]);
@@ -103,20 +105,11 @@ export function EventGallery({ eventId, isRegistered, isStaff }: EventGalleryPro
     setUploading(true);
     try {
       for (const file of pendingFiles) {
-        const reader = new FileReader();
-        const base64Promise = new Promise<string>((resolve, reject) => {
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-
-        const base64Data = await base64Promise;
-        const storageId = `img_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-
+        const url = await uploadFile(file);
         await uploadEventMedia({
           eventId,
-          url: base64Data,
-          storageId,
+          url,
+          storageId: url,
           caption: uploadCaption || '',
         });
       }
@@ -131,7 +124,7 @@ export function EventGallery({ eventId, isRegistered, isStaff }: EventGalleryPro
       setUploadCaption('');
       setUploadTags('');
     } catch (error) {
-      toast({ title: "Upload failed", variant: "destructive" });
+      toast({ title: "Upload failed", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
     } finally {
       setUploading(false);
     }

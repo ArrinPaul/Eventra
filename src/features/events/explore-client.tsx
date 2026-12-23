@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { getEvents } from '@/app/actions/events';
 import { useTranslations } from 'next-intl';
 import { EventCard } from './event-card';
+import { EVENT_CATEGORIES } from '@/lib/event-options';
 import { cn } from '@/core/utils/utils';
 import { useDebounce } from '@/hooks/use-debounce';
 
@@ -39,11 +40,7 @@ export default function ExploreClient() {
 
   const categories = [
     { value: 'All', label: 'All Categories' },
-    { value: 'Technology', label: 'Technology' },
-    { value: 'Business', label: 'Business' },
-    { value: 'Design', label: 'Design' },
-    { value: 'Science', label: 'Science' },
-    { value: 'Arts', label: 'Arts' },
+    ...EVENT_CATEGORIES.map((value) => ({ value, label: value })),
   ];
 
   const types = ['physical', 'virtual', 'hybrid'];
