@@ -37,6 +37,7 @@ export const users = pgTable('users', {
   website: text('website'),
   phone: text('phone'),
   mobile: text('mobile'),
+  notificationPreferences: jsonb('notification_preferences'),
   embedding: vector('embedding'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -126,6 +127,14 @@ export const tickets = pgTable('tickets', {
   entryCodeIdx: index('tickets_entry_code_idx').on(table.entryCode),
   entryCodeEventIdx: index('tickets_entry_code_event_idx').on(table.entryCode, table.eventId),
 }));
+
+export const savedEvents = pgTable('saved_events', {
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.eventId, table.userId] }),
+})).enableRLS();
 
 export const waitlist = pgTable('waitlist', {
   id: uuid('id').primaryKey().defaultRandom(),

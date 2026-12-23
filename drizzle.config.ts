@@ -34,6 +34,7 @@ export default defineConfig({
     'ticket_tiers',
     'tickets',
     'waitlist',
+    'saved_events',
     'communities',
     'community_members',
     'posts',

@@ -342,7 +342,7 @@ erDiagram
 | `cron/lifecycle` | Automated event lifecycle sync, secured by `CRON_SECRET` |
 | `tickets/verify` | Check-in verification by entry code |
 | `ai/chat`, `predict`, `tasks/generate`, `reports` | AI chat, prediction, task and report generation |
-| `certificates/{generate,preview,distribute}`, `attendees/export` | Certificates and exports |
+| `certificates/{generate,preview,distribute}` | Certificates |
 | `feedback/{submit,responses}`, `issues`, `stakeholders`, `tasks` | Organizer data |
 | `event-updates`, `event-gallery/[eventId]`, `notifications/push/subscribe`, `send-email` | Updates, media, push and email |
 | `health` | Liveness check with database latency |

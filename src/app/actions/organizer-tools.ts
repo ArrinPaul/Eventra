@@ -3,7 +3,10 @@
 import { randomBytes } from 'crypto';
 import { db } from '@/lib/db';
 import { activityFeed, notifications, tickets, events, users } from '@/lib/db/schema';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { wants } from '@/lib/preferences';
+import { WEBHOOK_EVENTS } from '@/lib/webhooks';
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
@@ -80,7 +83,8 @@ export async function createAnnouncement(input: {
         .select({ 
           userId: tickets.userId,
           userEmail: users.email,
-          userName: users.name
+          userName: users.name,
+          wantsEmail: sql<boolean>`${wants('email')}`,
         })
         .from(tickets)
         .innerJoin(users, eq(tickets.userId, users.id))
@@ -103,7 +107,7 @@ export async function createAnnouncement(input: {
 
     // 4. Send Emails AFTER transaction
     await sendBulkEmail(
-      result.attendees.map((attendee) => ({
+      result.attendees.filter((a) => a.wantsEmail).map((attendee) => ({
         to: attendee.userEmail,
         ...constructAnnouncementEmail(attendee.userName || 'Attendee', event.title, input.content, input.type),
       }))
@@ -220,8 +224,15 @@ export async function listWebhooks(eventId?: string): Promise<WebhookItem[]> {
   }
 }
 
-export async function createWebhook(input: { eventId?: string; url: string; events: string[] }) {
+const webhookSchema = z.object({
+  url: z.string().url().startsWith('https://', 'The address must start with https://').max(2000),
+  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1),
+});
+
+export async function createWebhook(input: { eventId?: string; url: string; events: string[] }): Promise<{ success: boolean; id: string | null; error?: string }> {
   const user = await validateRole(['organizer', 'admin']);
+  const parsed = webhookSchema.safeParse(input);
+  if (!parsed.success) return { success: false, id: null, error: parsed.error.issues[0].message };
   if (input.eventId) await validateEventOwnership(input.eventId);
 
   try {
@@ -240,7 +251,7 @@ export async function createWebhook(input: { eventId?: string; url: string; even
     return { success: true, id: row.id };
   } catch (error) {
     console.error('createWebhook Error:', error);
-    return { success: false, id: null as string | null };
+    return { success: false, id: null };
   }
 }
 

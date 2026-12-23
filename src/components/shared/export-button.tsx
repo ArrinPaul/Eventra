@@ -27,7 +27,10 @@ export function ExportButton({ data, filename, title }: ExportButtonProps) {
       ...data.map((row: any) => 
         headers.map(header => {
           const val = row[header];
-          return typeof val === 'string' ? `"${val.replace(/"/g, '""')}"` : val;
+          if (typeof val !== 'string') return val;
+          // People choose their own names, and a spreadsheet would run one that starts like a formula.
+          const safe = /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
+          return `"${safe.replace(/"/g, '""')}"`;
         }).join(',')
       )
     ].join('\n');

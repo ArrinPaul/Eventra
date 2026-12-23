@@ -11,6 +11,7 @@ import { logActivity } from '@/lib/activity-log';
 import { parseQrPayload } from '@/core/utils/crypto';
 import { logger } from '@/lib/logger';
 import { formatDistanceToNow } from 'date-fns';
+import { sendWebhooks } from '@/lib/webhooks';
 
 /**
  * Events this person may scan tickets for: their own, ones they co-organize, and
@@ -113,6 +114,7 @@ export async function checkInTicket(payload: string, eventId: string, options: {
       .returning();
     if (!updated) return refuse('Already scanned on another device');
 
+    sendWebhooks(eventId, 'checkin.completed', { ticketNumber: ticket.ticketNumber, userId: ticket.userId, name: ticket.user.name, checkedInAt: scannedAt });
     await Promise.allSettled([
       awardXP(ticket.userId, 50, `Attending ${event.title}`),
       logActivity({

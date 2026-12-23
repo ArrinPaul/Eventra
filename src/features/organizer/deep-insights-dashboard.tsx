@@ -117,10 +117,10 @@ export function DeepInsightsDashboard({ eventId, eventTitle }: DeepInsightsProps
                 <TrendingUp size={20} className="text-primary" />
                 Attendance Prediction
               </CardTitle>
-              <CardDescription>AI-driven estimation based on current registration trends</CardDescription>
+              <CardDescription>How many registered people will come, based on your finished events</CardDescription>
             </div>
             <Badge variant="outline" className="bg-primary/10 text-primary border-cyan-500/20">
-              {prediction?.confidenceScore || 85}% Confidence
+              {Math.round((prediction?.showRate ?? 0) * 100)}% usually come
             </Badge>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -135,9 +135,9 @@ export function DeepInsightsDashboard({ eventId, eventTitle }: DeepInsightsProps
                 </div>
               </div>
               <div className="space-y-4">
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Key Growth Factors</p>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Based on</p>
                 <ul className="space-y-2">
-                  {(prediction?.factors || ['Viral social sharing', 'Strong early-bird performance', 'Niche category demand']).map((f: string, i: number) => (
+                  {(prediction?.factors ?? []).map((f: string, i: number) => (
                     <li key={i} className="flex items-center gap-2 text-sm text-foreground/80">
                       <Sparkles size={14} className="text-amber-400 shrink-0" />
                       {f}

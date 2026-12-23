@@ -166,9 +166,7 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
         toast({ title: 'Camera Enabled' });
       } catch (err) {
         console.warn('Camera access denied or unavailable', err);
-        // Fallback simulation mode
-        setIsCameraOn(true);
-        toast({ title: 'Camera Activated (Preview Mode)' });
+        toast({ title: 'Camera is off', description: 'Allow camera access in your browser and try again.', variant: 'destructive' });
       }
     }
   };
@@ -184,15 +182,14 @@ export default function LiveStageClient({ event, isHost: isOrganizer }: LiveStag
     } else {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (streamRef.current) {
-          stream.getAudioTracks().forEach(track => streamRef.current?.addTrack(track));
-          webrtcManagerRef.current?.setLocalStream(streamRef.current);
-        }
+        if (streamRef.current) stream.getAudioTracks().forEach(track => streamRef.current?.addTrack(track));
+        else streamRef.current = stream;
+        webrtcManagerRef.current?.setLocalStream(streamRef.current);
         setIsMicOn(true);
         toast({ title: 'Microphone Unmuted' });
       } catch (err) {
-        setIsMicOn(true);
-        toast({ title: 'Microphone Active' });
+        console.warn('Microphone access denied or unavailable', err);
+        toast({ title: 'Microphone is off', description: 'Allow microphone access in your browser and try again.', variant: 'destructive' });
       }
     }
   };

@@ -62,6 +62,13 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
 
     // 2. Distributions
     const roleRows = await db.select({ role: users.role, count: sql<number>`count(*)` }).from(users).groupBy(users.role);
+    const countryRows = await db
+      .select({ country: sql<string>`initcap(trim(${users.country}))`, count: sql<number>`count(*)` })
+      .from(users)
+      .where(sql`trim(${users.country}) <> ''`)
+      .groupBy(sql`initcap(trim(${users.country}))`)
+      .orderBy(sql`count(*) desc`)
+      .limit(10);
     const statusRows = await db.select({ status: events.status, count: sql<number>`count(*)` }).from(events).groupBy(events.status);
     const categoryRows = await db.select({ category: events.category, count: sql<number>`count(*)` }).from(events).groupBy(events.category);
 
@@ -102,7 +109,7 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
         engagementTrends: [], 
         demographics: {
           byRole: Object.fromEntries(roleRows.map(r => [r.role, Number(r.count)])),
-          byCountry: { 'USA': 45, 'India': 32, 'UK': 12, 'Germany': 8, 'Canada': 5 },
+          byCountry: Object.fromEntries(countryRows.map(r => [r.country, Number(r.count)])),
         }
       }
     };

@@ -382,29 +382,6 @@ export const smartSchedulerFlow = ai.defineFlow(
 );
 
 /**
- * Flow for Predictive Attendance Estimation
- */
-export const predictiveAttendanceFlow = ai.defineFlow(
-  {
-    name: 'predictiveAttendanceFlow',
-    inputSchema: z.object({
-      eventDetails: z.any(),
-      registrationTrend: z.array(z.number()),
-    }),
-    outputSchema: z.object({
-      predictedTotal: z.number(),
-      confidenceScore: z.number(),
-      factors: z.array(z.string()),
-    }),
-  },
-  async (input) => {
-    const prompt = `Predict final attendance based on trend: ${input.registrationTrend.join(',')}. Return JSON.`;
-    const result = await safeGenerate('predictiveAttendanceFlow', { prompt, output: { format: 'json' } });
-    return (result?.output as any) || { predictedTotal: 0, confidenceScore: 0, factors: [] };
-  }
-);
-
-/**
  * Flow for AI Sentiment Analysis (Event Feedback)
  */
 export const aiSentimentAnalysisFlow = ai.defineFlow(

@@ -2,11 +2,13 @@
 
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
-import { eq, desc, not, inArray, ilike, or } from 'drizzle-orm';
+import { and, eq, desc, not, inArray, ilike, or } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { syncUserToClerk } from '@/lib/clerk-sync';
+import { requireAuth } from '@/lib/auth-utils';
+import { preferencesSchema, wants, type Preferences } from '@/lib/preferences';
 
 
 export async function getUserById(id: string) {
@@ -43,9 +45,12 @@ export async function searchUsers(query: string) {
         interests: users.interests,
       })
       .from(users)
-      .where(or(
-        ilike(users.name, `%${query}%`),
-        ilike(users.email, `%${query}%`)
+      .where(and(
+        wants('publicProfile'),
+        or(
+          ilike(users.name, `%${query}%`),
+          ilike(users.email, `%${query}%`)
+        )
       ))
       .limit(10);
     return results;
@@ -53,6 +58,19 @@ export async function searchUsers(query: string) {
     logger.error('searchUsers Error', error);
     return [];
   }
+}
+
+export async function getPreferences(): Promise<Preferences> {
+  const user = await requireAuth();
+  return preferencesSchema.parse(user.notificationPreferences ?? {});
+}
+
+export async function savePreferences(input: Preferences) {
+  const user = await requireAuth();
+  await db
+    .update(users)
+    .set({ notificationPreferences: preferencesSchema.parse(input), updatedAt: new Date() })
+    .where(eq(users.id, user.id));
 }
 
 const userUpdateSchema = z.object({

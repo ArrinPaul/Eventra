@@ -3,11 +3,10 @@
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
 import { events, eventFeedback, tickets } from '@/lib/db/schema';
-import { eq, and, gte, sql } from 'drizzle-orm';
+import { eq, and, ne, sql } from 'drizzle-orm';
 import { 
   eventSummarizerFlow, 
   socialMediaPostFlow, 
-  predictiveAttendanceFlow, 
   aiSentimentAnalysisFlow,
   organizerTaskListFlow
 } from '@/lib/ai';
@@ -25,7 +24,7 @@ type SocialPlatform = 'twitter' | 'linkedin' | 'instagram';
 
 export type PredictiveAttendanceResult = {
   predictedTotal: number;
-  confidenceScore: number;
+  showRate: number;
   factors: string[];
 };
 
@@ -76,64 +75,34 @@ export async function generateSocialMediaPosts(eventId: string): Promise<string[
 }
 
 /**
- * Distribute a social media post (Mock for Phase 3)
+ * Expected turnout, from how many people really came to this organizer's
+ * finished events. No history means no prediction, rather than a made-up one.
  */
-export async function distributeSocialPost(eventId: string, platform: string, content: string) {
+export async function getPredictiveAttendance(eventId: string): Promise<PredictiveAttendanceResult> {
   await validateEventOwnership(eventId);
 
-  // In a real implementation, this would handle OAuth tokens for X/LinkedIn/Instagram
-  // and use their respective APIs to post content.
-  
-  // Simulate network delay
-  await new Promise(resolve => setTimeout(resolve, 1500));
+  const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
+  if (!event) throw new Error('Event not found');
 
-  return { 
-    success: true, 
-    platform, 
-    postedAt: new Date().toISOString(),
-    link: platform === 'twitter' ? 'https://x.com/eventra/status/123' : '#'
-  };
-}
+  const [past] = await db
+    .select({
+      events: sql<number>`count(distinct ${events.id})::int`,
+      registered: sql<number>`count(*)::int`,
+      came: sql<number>`(count(*) filter (where ${tickets.status} = 'checked-in'))::int`,
+    })
+    .from(tickets)
+    .innerJoin(events, eq(events.id, tickets.eventId))
+    .where(and(eq(events.organizerId, event.organizerId), eq(events.status, 'completed'), ne(tickets.status, 'cancelled')));
 
-export async function getPredictiveAttendance(eventId: string) {
-  // Guard: Owner or admin
-  await validateEventOwnership(eventId);
-
-  try {
-    const event = await db.query.events.findFirst({
-      where: eq(events.id, eventId)
-    });
-
-    if (!event) throw new Error('Event not found');
-
-    // Get registration trend (counts per day for last 7 days)
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    const trendData = await db
-      .select({
-        count: sql<number>`count(*)::int`,
-        date: sql<string>`DATE(purchase_date)`
-      })
-      .from(tickets)
-      .where(and(eq(tickets.eventId, eventId), gte(tickets.purchaseDate, sevenDaysAgo)))
-      .groupBy(sql`DATE(purchase_date)`)
-      .orderBy(sql`DATE(purchase_date)`);
-
-    const registrationTrend = trendData.map(d => d.count);
-    // Fill with zeros if less than 7 days of data
-    while (registrationTrend.length < 7) registrationTrend.unshift(0);
-
-    const prediction = await predictiveAttendanceFlow({
-      eventDetails: event,
-      registrationTrend,
-    });
-
-    return prediction as PredictiveAttendanceResult;
-  } catch (error) {
-    console.error('Prediction Error:', error);
-    return { predictedTotal: 0, confidenceScore: 0, factors: [] };
+  if (!past.came) {
+    return { predictedTotal: 0, showRate: 0, factors: ['There is no prediction yet. It needs a finished event where you checked people in.'] };
   }
+  const showRate = past.came / past.registered;
+  return {
+    predictedTotal: Math.round(event.registeredCount * showRate),
+    showRate,
+    factors: [`At your ${past.events} finished events, ${past.came} of ${past.registered} registered people came.`],
+  };
 }
 
 /**

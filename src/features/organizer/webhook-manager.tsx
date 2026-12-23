@@ -54,17 +54,14 @@ export function WebhookManager({ eventId }: { eventId?: string }) {
 
     setIsSubmitting(true);
     try {
-      await createWebhook({
-        url,
-        events: selectedEvents as any,
-        eventId: eventId as any,
-      });
+      const result = await createWebhook({ url, events: selectedEvents, eventId });
+      if (!result.success) throw new Error(result.error);
       setUrl('');
       const rows = await listWebhooks(eventId);
       setWebhooks(rows.map((w) => ({ id: w.id, url: w.url, events: w.events, secret: w.secret })));
       toast({ title: 'Webhook created!' });
     } catch (error) {
-      toast({ title: 'Failed to create webhook', variant: 'destructive' });
+      toast({ title: 'Failed to create webhook', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     } finally {
       setIsSubmitting(false);
     }

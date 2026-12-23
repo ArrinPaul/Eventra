@@ -5,6 +5,7 @@ import { follows, users } from '@/lib/db/schema';
 import { and, eq, ne, or, sql } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { createChatRoom, sendMessage } from './chat';
+import { wants } from '@/lib/preferences';
 
 export type NetworkUser = {
   id: string;
@@ -46,7 +47,7 @@ export async function getNetworkingSnapshot(): Promise<{
         bio: users.bio,
       })
       .from(users)
-      .where(ne(users.id, userId))
+      .where(and(ne(users.id, userId), wants('publicProfile')))
       .limit(200);
 
     const linked = await db

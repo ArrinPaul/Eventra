@@ -21,7 +21,7 @@ export function isInternalAddress(address: string): boolean {
  * Fetches a web page from a user-supplied link, refusing addresses inside our
  * own network. Redirects are followed by hand so each hop is checked too.
  * shortcut: DNS is looked up again by fetch, so a host that changes its answer in between gets
- * through. Pin the address if this is ever opened to more than admins.
+ * through. The answer is never shown to the person who gave the link. Pin the address if that changes.
  */
 export async function fetchPublicPage(link: string, init: RequestInit = {}): Promise<Response> {
   let url = new URL(link);

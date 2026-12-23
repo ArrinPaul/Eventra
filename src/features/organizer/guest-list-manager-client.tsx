@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,8 @@ import {
   Info
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { importAttendees } from '@/app/actions/registrations';
+import { getAttendeeExport, importAttendees } from '@/app/actions/registrations';
+import { ExportButton } from '@/components/shared/export-button';
 import Papa from 'papaparse';
 
 interface GuestListManagerProps {
@@ -32,6 +33,12 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
   const [isImporting, setIsInviting] = useState(false);
   const [previewData, setPreviewData] = useState<any[]>([]);
   const [importResults, setImportResults] = useState<{ success: number, failed: number, errors: string[] } | null>(null);
+
+  const [attendees, setAttendees] = useState<Awaited<ReturnType<typeof getAttendeeExport>>>([]);
+  const loadAttendees = useCallback(() => {
+    getAttendeeExport(eventId).then(setAttendees).catch(() => setAttendees([]));
+  }, [eventId]);
+  useEffect(loadAttendees, [loadAttendees, importResults]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -91,6 +98,12 @@ export function GuestListManagerClient({ eventId, eventTitle }: GuestListManager
 
   return (
     <div className="space-y-8 text-foreground">
+      {attendees.length > 0 && (
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-muted-foreground">{attendees.length} people on the list</p>
+          <ExportButton data={attendees} filename="attendees" title={`Attendees of ${eventTitle}`} />
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         
         {/* Upload Card */}

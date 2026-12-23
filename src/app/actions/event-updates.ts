@@ -7,6 +7,7 @@ import { auth } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import { requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
+import { wants } from '@/lib/preferences';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 
 export async function createEventUpdate(data: {
@@ -48,7 +49,8 @@ export async function createEventUpdate(data: {
         .innerJoin(users, eq(tickets.userId, users.id))
         .where(and(
           eq(tickets.eventId, data.eventId),
-          inArray(tickets.status, ['confirmed', 'checked-in'])
+          inArray(tickets.status, ['confirmed', 'checked-in']),
+          wants('email')
         ));
 
       const { sent, failed } = await sendBulkEmail(

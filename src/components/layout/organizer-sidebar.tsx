@@ -28,7 +28,6 @@ import {
   Sparkles,
   Award,
   MessageSquare,
-  Eye,
   Contact2,
   Building2,
   Clock,
@@ -58,7 +57,6 @@ const sidebarGroups = [
       { title: 'Certificates', href: '/organizer/certificates', icon: Award },
       { title: 'Feedback', href: '/organizer/feedback', icon: MessageSquare },
       { title: 'Scanner', href: '/check-in-scanner', icon: QrCode },
-      { title: 'CV Density', href: '/organizer/attendance-scanner', icon: Eye },
     ],
   },
   {

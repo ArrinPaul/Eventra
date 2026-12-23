@@ -18,7 +18,7 @@ export async function anonymizeUser(id: string) {
         role: 'attendee',
         image: null, bio: null, skills: null, interests: null, college: null, degree: null, year: null, company: null,
         designation: null, country: null, gender: null, bloodGroup: null, organizationName: null, website: null,
-        phone: null, mobile: null, embedding: null,
+        phone: null, mobile: null, embedding: null, notificationPreferences: null,
         updatedAt: new Date(),
       })
       .where(eq(users.id, id));
