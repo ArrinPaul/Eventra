@@ -100,10 +100,6 @@ export default function UserManagement() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isMoreLoading, setIsMoreLoading] = useState(false);
 
-  const updateRoleMutation = async (data: { userId: string; role: string }) => {
-    return await updateAdminUserRole(data.userId, data.role);
-  };
-
   const updateStatusMutation = async (data: { userId: string; status: string }) => {
     // Basic status update would go here, currently uses placeholder response
     return { success: true };
@@ -193,7 +189,11 @@ export default function UserManagement() {
 
   const handleChangeRole = async (userId: string, newRole: any) => {
     try {
-      await updateRoleMutation({ userId: userId as any, role: newRole });
+      const result = await updateAdminUserRole(userId, newRole);
+      if (!result.success) {
+        toast({ title: 'Update Failed', description: result.error, variant: 'destructive' });
+        return;
+      }
       setUsersRaw((prev) => prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)));
       toast({ title: 'Role Updated' });
     } catch (e) {
@@ -271,6 +271,9 @@ export default function UserManagement() {
                             <DropdownMenuContent align="end">
                                 <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'admin')}>Set as Admin</DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'organizer')}>Set as Organizer</DropdownMenuItem>
+                                {(user.role === 'organizer' || user.role === 'admin') && (
+                                  <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'attendee')}>Remove {user.role} role</DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem onClick={() => handleChangeStatus(user.id, 'suspended')}>Suspend</DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => { setSelectedUser(user); setShowBanDialog(true); }} className="text-red-600">Ban User</DropdownMenuItem>
                             </DropdownMenuContent>

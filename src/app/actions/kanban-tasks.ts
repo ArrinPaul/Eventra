@@ -1,12 +1,24 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { kanbanTasks } from '@/lib/db/schema';
+import { events, kanbanTasks } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { auth } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import { validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
+import { z } from 'zod';
+
+const taskSchema = z.object({
+  id: z.string(),
+  taskId: z.string().optional(),
+  content: z.string().min(1).max(1000),
+  column: z.string(),
+  priority: z.string(),
+  estimatedDuration: z.string().default('TBD'),
+  completed: z.boolean().default(false),
+  subtasks: z.array(z.any()).default([]),
+});
 
 export async function getEventTasks(eventId: string) {
   await validateEventOwnership(eventId);
@@ -29,22 +41,19 @@ export async function saveEventTasks(eventId: string, tasks: any[]) {
   const user = await validateEventOwnership(eventId);
   if (!user) return { success: false, error: 'Unauthorized' };
 
-  try {
-    await db.delete(kanbanTasks).where(eq(kanbanTasks.eventId, eventId));
+  const parsed = z.array(taskSchema).max(500).safeParse(tasks);
+  if (!parsed.success) return { success: false, error: 'Failed to save tasks' };
 
-    for (const task of tasks) {
-      await db.insert(kanbanTasks).values({
-        taskId: task.id,
-        content: task.content,
-        column: task.column,
-        priority: task.priority,
-        estimatedDuration: task.estimatedDuration,
-        completed: task.completed || false,
-        subtasks: task.subtasks || [],
-        eventId,
-        organizerId: user.id,
-      });
-    }
+  try {
+    await db.transaction(async (tx) => {
+      // Two quick saves must run one after the other, or both sets of rows stay.
+      await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for('update');
+      await tx.delete(kanbanTasks).where(eq(kanbanTasks.eventId, eventId));
+      if (parsed.data.length === 0) return;
+      await tx.insert(kanbanTasks).values(
+        parsed.data.map(({ id, taskId, ...task }) => ({ ...task, taskId: taskId ?? id, eventId, organizerId: user.id }))
+      );
+    });
 
     revalidatePath(`/events/${eventId}/plan`);
     return { success: true };

@@ -221,7 +221,7 @@ export async function createPost(rawInput: any) {
 
   const data = validated.data;
 
-  if (data.communityId && !(await canAccessCommunity(data.communityId))) {
+  if (data.communityId && !(await getMembership(data.communityId, user.id))) {
     return { success: false, error: 'You are not a member of this community' };
   }
 
@@ -474,16 +474,14 @@ export async function getCommunityMembers(communityId: string): Promise<Communit
   }
 }
 
-export async function getMyCommunityMembership(communityId: string): Promise<boolean> {
+export async function getMyCommunityStatus(communityId: string): Promise<'member' | 'pending' | 'none'> {
   const { userId } = await auth();
-  if (!userId) return false;
-
-  try {
-    return !!(await getMembership(communityId, userId));
-  } catch (error) {
-    console.error('getMyCommunityMembership Error:', error);
-    return false;
-  }
+  if (!userId) return 'none';
+  const row = await db.query.communityMembers.findFirst({
+    where: and(eq(communityMembers.communityId, communityId), eq(communityMembers.userId, userId)),
+  });
+  if (!row) return 'none';
+  return row.role === 'pending' ? 'pending' : 'member';
 }
 
 export async function updatePost(postId: string, content: string) {

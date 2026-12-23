@@ -31,8 +31,12 @@ export function useAuth() {
   const updateUser = async (data: Partial<User>) => {
     if (!user?.id) return null;
     const result = await updateUserDetails(user.id, data);
-    // Note: Clerk metadata update should ideally happen via webhook or direct API
-    // but for now we rely on our database as the source for extended fields.
+    if (!result.success) throw new Error(result.error ?? 'Your profile could not be saved.');
+    if (data.onboardingCompleted) {
+      // The role just changed in Clerk. Fetch it now, or the next page still sees the old one.
+      await clerkUser?.reload();
+      await session?.getToken({ skipCache: true });
+    }
     return result.user;
   };
 

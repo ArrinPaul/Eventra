@@ -60,11 +60,12 @@ export default function EventModeration() {
 
   const handleModerate = async (eventId: string, action: 'approve' | 'reject' | 'suspend') => {
     try {
-      await moderateEventStatus(eventId, action);
+      const result = await moderateEventStatus(eventId, action);
+      if (!result.success) throw new Error('Moderation failed');
       setEvents((prev) =>
         prev.map((event) =>
           event.id === eventId
-            ? { ...event, status: action === 'approve' ? 'published' : action === 'reject' ? 'cancelled' : 'draft' }
+            ? { ...event, status: action === 'approve' ? 'published' : action === 'reject' ? 'cancelled' : 'suspended' }
             : event
         )
       );

@@ -116,17 +116,20 @@ export async function canAccessEventManagement(userId: string, eventId: string):
   return !!staff;
 }
 
+/** Events an organizer has not published, or an admin took down. */
+const TEAM_ONLY = ['draft', 'suspended'];
+
 /**
  * Drafts are visible to the event's team only. Private events are also visible
  * to people who hold a ticket. Everything else is open to anyone with the link.
  */
 export async function canViewEvent(event: { id: string; status: string; visibility: string }): Promise<boolean> {
-  if (event.status !== 'draft' && event.visibility !== 'private') return true;
+  if (!TEAM_ONLY.includes(event.status) && event.visibility !== 'private') return true;
 
   const { userId } = await auth();
   if (!userId) return false;
   if (await canAccessEventManagement(userId, event.id)) return true;
-  if (event.status === 'draft') return false;
+  if (TEAM_ONLY.includes(event.status)) return false;
 
   return holdsTicket(userId, event.id);
 }

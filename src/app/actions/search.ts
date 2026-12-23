@@ -2,7 +2,8 @@
 
 import { db } from '@/lib/db';
 import { events, users, communities, tickets } from '@/lib/db/schema';
-import { ilike, or, and, eq, sql, desc } from 'drizzle-orm';
+import { ilike, or, and, eq, inArray, sql, desc } from 'drizzle-orm';
+import { LIVE_STATUSES } from '@/lib/event-options';
 import { auth } from '@clerk/nextjs/server';
 
 export async function globalSearch(query: string) {
@@ -25,7 +26,7 @@ export async function globalSearch(query: string) {
       .from(events)
       .where(
         and(
-          eq(events.status, 'published'),
+          inArray(events.status, LIVE_STATUSES),
           eq(events.visibility, 'public'),
           or(
             ilike(events.title, searchTerm),

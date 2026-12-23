@@ -34,46 +34,9 @@ const nextConfig: NextConfig = {
 
     return config;
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'placehold.co',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'picsum.photos',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'api.qrserver.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '*.public.blob.vercel-storage.com',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'img.clerk.com',
-        port: '',
-        pathname: '/**',
-      },
-    ],
-  },
+  // shortcut: pictures are shown as uploaded. Imported events link to pictures on any website, and
+  // Vercel's free plan limits resizing. Shrink pictures at upload if pages get slow.
+  images: { unoptimized: true },
   async headers() {
     // Only advertise a permissive CORS origin when one is actually
     // configured. Falling back to localhost:9002 with credentials allowed

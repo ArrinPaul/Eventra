@@ -3,9 +3,10 @@
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { eq, desc, not, inArray, ilike, or } from 'drizzle-orm';
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
+import { syncUserToClerk } from '@/lib/clerk-sync';
 
 
 export async function getUserById(id: string) {
@@ -72,7 +73,9 @@ const userUpdateSchema = z.object({
   website: z.string().nullable().optional(),
   phone: z.string().nullable().optional(),
   mobile: z.string().nullable().optional(),
-  onboardingCompleted: z.boolean().optional(),
+  // Only ever switched on: switching it off would allow picking a role again.
+  onboardingCompleted: z.literal(true).optional().catch(undefined),
+  role: z.enum(['student', 'professional', 'organizer']).optional().catch(undefined),
 });
 
 export async function updateUserDetails(id: string, data: any) {
@@ -106,7 +109,7 @@ export async function updateUserDetails(id: string, data: any) {
     let email = '';
     const existingUser = await db.query.users.findFirst({
       where: eq(users.id, id),
-      columns: { email: true }
+      columns: { email: true, role: true, onboardingCompleted: true }
     });
 
     if (existingUser) {
@@ -117,33 +120,25 @@ export async function updateUserDetails(id: string, data: any) {
       email = clerkUser?.emailAddresses[0]?.emailAddress || '';
     }
 
+    // The role is chosen once, during signup. Later only an admin can change it.
+    const { role, ...profile } = validated.data;
+    const mayChooseRole = userId === id && !existingUser?.onboardingCompleted && (existingUser?.role ?? 'attendee') === 'attendee';
+    const changes = { ...profile, ...(role && mayChooseRole ? { role } : {}), updatedAt: new Date() };
+
     const [updated] = await db
       .insert(users)
       .values({
         id: id,
         email: email,
-        ...validated.data,
-        updatedAt: new Date(),
+        ...changes,
       })
       .onConflictDoUpdate({
         target: users.id,
-        set: {
-          ...validated.data,
-          updatedAt: new Date(),
-        },
+        set: changes,
       })
       .returning();
 
-    // Sync to Clerk metadata if onboarding or role changed
-    if (updated && (data.onboardingCompleted !== undefined || data.role !== undefined)) {
-      const client = await clerkClient();
-      await client.users.updateUserMetadata(id, {
-        publicMetadata: {
-          onboardingCompleted: updated.onboardingCompleted,
-          role: updated.role,
-        }
-      });
-    }
+    if (updated && validated.data.onboardingCompleted) await syncUserToClerk(updated);
 
     return { success: true, user: updated };
   } catch (error) {

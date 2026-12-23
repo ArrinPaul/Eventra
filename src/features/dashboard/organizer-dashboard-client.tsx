@@ -35,7 +35,6 @@ export default function OrganizerDashboard() {
     try {
       const data = await getEvents({
         organizerId: user.id,
-        status: 'published'
       });
       setManagedEvents(data as any);
     } catch (error) {

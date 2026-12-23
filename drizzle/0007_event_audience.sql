@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "target_audience" text DEFAULT 'Both' NOT NULL;

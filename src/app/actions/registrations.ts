@@ -3,11 +3,13 @@
 import { db } from '@/lib/db';
 import { tickets, events, waitlist, ticketTiers, notifications, users } from '@/lib/db/schema';
 import { auth } from '@clerk/nextjs/server';
-import { eq, and, desc, lt, or, sql } from 'drizzle-orm';
+import { randomBytes } from 'crypto';
+import { eq, and, count, desc, lt, ne, or, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { canViewEvent, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { canViewEvent, requireAuth, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { autoPromoteFromWaitlist } from '@/lib/waitlist';
+import { autoPromoteFromWaitlist, isQueued } from '@/lib/waitlist';
+import { LIVE_STATUSES } from '@/lib/event-options';
 
 import { logActivity } from '@/lib/activity-log';
 import { awardXP } from '@/lib/gamification/awards';
@@ -24,6 +26,7 @@ function getErrorText(error: unknown, fallback: string) {
       message.includes('Ticket tier not found') ||
       message.includes('This ticket tier is sold out') ||
       message.includes('Event is full') ||
+      message.includes('Registration is closed') ||
       message.includes('Already on waitlist') ||
       message.includes('No active reservation found') ||
       message.includes('Your reservation has expired') ||
@@ -38,17 +41,42 @@ function getErrorText(error: unknown, fallback: string) {
   return fallback;
 }
 
+const isOpen = (event: { status: string; endDate: Date }) => LIVE_STATUSES.includes(event.status) && event.endDate > new Date();
+
 /**
  * Call after updating the event row in the same transaction: that row lock makes
  * concurrent registrations wait, so the second one sees the first one's ticket.
+ * Someone who cancelled gets their old ticket back with new codes.
  */
-async function assertNoTicket(tx: Pick<typeof db, 'select'>, eventId: string, userId: string) {
-  const [ticket] = await tx
-    .select({ id: tickets.id })
+async function issueTicket(
+  tx: Pick<typeof db, 'select' | 'insert' | 'update'>,
+  event: { id: string; endDate: Date },
+  userId: string,
+  prefix = 'TKT'
+) {
+  const existing = await tx
+    .select({ id: tickets.id, status: tickets.status })
     .from(tickets)
-    .where(and(eq(tickets.eventId, eventId), eq(tickets.userId, userId)))
-    .limit(1);
-  if (ticket) throw new Error('Already registered');
+    .where(and(eq(tickets.eventId, event.id), eq(tickets.userId, userId)));
+  if (existing.some((ticket) => ticket.status !== 'cancelled')) throw new Error('Already registered');
+
+  const ticketNumber = `${prefix}-${randomBytes(4).toString('hex').toUpperCase()}`;
+  const entryCode = generateEntryCode();
+  const values = {
+    eventId: event.id,
+    userId,
+    ticketNumber,
+    entryCode,
+    status: 'confirmed',
+    price: '0',
+    qrCode: generateQrPayload(ticketNumber),
+    expiresAt: new Date(event.endDate.getTime() + 24 * 60 * 60 * 1000),
+    updatedAt: new Date(),
+  };
+  if (existing.length > 0) await tx.update(tickets).set(values).where(eq(tickets.id, existing[0].id));
+  else await tx.insert(tickets).values(values);
+
+  return { ticketNumber, entryCode };
 }
 
 /**
@@ -68,13 +96,13 @@ export async function registerForEvent(eventId: string) {
 
     // 1. Check if already registered
     const existing = await db
-      .select()
+      .select({ id: tickets.id })
       .from(tickets)
-      .where(and(eq(tickets.eventId, eventId), eq(tickets.userId, user.id)))
+      .where(and(eq(tickets.eventId, eventId), eq(tickets.userId, user.id), ne(tickets.status, 'cancelled')))
       .limit(1);
 
     if (existing.length > 0) {
-      return { success: false, message: 'Already registered' };
+      return { success: false, error: 'Already registered' };
     }
 
     // 2. Get event details
@@ -85,19 +113,21 @@ export async function registerForEvent(eventId: string) {
     // Private events are invite-only: the organizer adds people through the guest list.
     if (!event || !(await canViewEvent(event))) return { success: false, error: 'Event not found' };
 
-    // 3. Full event: join the waitlist when there is one
-    if (event.capacity !== -1 && event.registeredCount >= event.capacity) {
-      if (event.waitlistEnabled) return joinWaitlist(eventId, user.id);
-      return { success: false, error: 'Event is full' };
+    if (!isOpen(event)) return { success: false, error: 'Registration is closed' };
+
+    // 3. Full event: join the waitlist when there is one. A free seat belongs to the people already in line.
+    if (event.capacity !== -1) {
+      const [line] = event.waitlistEnabled
+        ? await db.select({ count: count() }).from(waitlist).where(and(eq(waitlist.eventId, eventId), isQueued))
+        : [{ count: 0 }];
+      if (event.registeredCount + line.count >= event.capacity) {
+        if (event.waitlistEnabled) return joinWaitlist(eventId, user.id);
+        return { success: false, error: 'Event is full' };
+      }
     }
 
     // 4. Create free ticket for public registration
-    const ticketNumber = `TKT-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
-    const entryCode = generateEntryCode();
-    const expiresAt = new Date(event.endDate);
-    expiresAt.setHours(expiresAt.getHours() + 24);
-
-    await db.transaction(async (tx) => {
+    const { ticketNumber, entryCode } = await db.transaction(async (tx) => {
       // Update registration counts. The capacity guard is re-checked here, in
       // the same statement that increments, so two concurrent registrations
       // cannot both slip past the pre-check above and oversell the event.
@@ -114,17 +144,7 @@ export async function registerForEvent(eventId: string) {
         throw new Error('Event is full');
       }
 
-      await assertNoTicket(tx, eventId, user.id);
-      await tx.insert(tickets).values({
-        eventId,
-        userId: user.id,
-        ticketNumber,
-        entryCode,
-        status: 'confirmed',
-        price: '0',
-        qrCode: generateQrPayload(ticketNumber),
-        expiresAt,
-      });
+      const ticket = await issueTicket(tx, event, user.id);
 
       // Milestone Logic (skip for unlimited capacity events)
       if (updatedEvent.capacity > 0) {
@@ -153,9 +173,10 @@ export async function registerForEvent(eventId: string) {
       await tx.insert(notifications).values({
         userId: user.id,
         title: 'Registration Confirmed',
-        message: `Your registration for ${event.title} is confirmed. Ticket: ${ticketNumber}`,
+        message: `Your registration for ${event.title} is confirmed. Ticket: ${ticket.ticketNumber}`,
         type: 'success',
       });
+      return ticket;
     });
 
     // Send confirmation email asynchronously (don't block the response)
@@ -203,8 +224,12 @@ async function joinWaitlist(eventId: string, userId: string) {
       .where(and(eq(waitlist.eventId, eventId), eq(waitlist.userId, userId)))
       .limit(1);
 
-    if (existing.length > 0) {
-      return { success: false, message: 'Already on waitlist' };
+    const [entry] = existing;
+    if (entry?.status === 'reserved' && entry.expiresAt && entry.expiresAt > new Date()) {
+      return { success: false, error: 'A seat is reserved for you. Claim it from your notifications.' };
+    }
+    if (entry?.status === 'waiting') {
+      return { success: false, error: 'Already on waitlist' };
     }
 
     // Get current max position
@@ -217,12 +242,14 @@ async function joinWaitlist(eventId: string, userId: string) {
 
     const position = (lastEntry[0]?.position || 0) + 1;
 
-    await db.insert(waitlist).values({
-      eventId,
-      userId,
-      position,
-      status: 'waiting',
-    });
+    if (entry) {
+      await db
+        .update(waitlist)
+        .set({ position, status: 'waiting', expiresAt: null, updatedAt: new Date() })
+        .where(eq(waitlist.id, entry.id));
+    } else {
+      await db.insert(waitlist).values({ eventId, userId, position, status: 'waiting' });
+    }
 
     revalidatePath(`/events/${eventId}`);
     return { success: true, message: 'Added to waitlist', position };
@@ -315,14 +342,6 @@ export async function claimWaitlistSpot(eventId: string) {
         throw new Error('Your reservation has expired');
       }
 
-      // 2. Create the real ticket
-      const ticketNumber = `TKT-WAIT-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
-      const entryCode = generateEntryCode();
-
-      const event = await tx.query.events.findFirst({ where: eq(events.id, eventId) });
-      const expiresAt = new Date(event?.endDate || Date.now());
-      expiresAt.setHours(expiresAt.getHours() + 24);
-
       // 3. Mark waitlist as promoted (fulfilled)
       await tx
         .update(waitlist)
@@ -344,18 +363,9 @@ export async function claimWaitlistSpot(eventId: string) {
       if (!updatedEvent) {
         throw new Error('Event is full');
       }
+      if (!isOpen(updatedEvent)) throw new Error('Registration is closed');
 
-      await assertNoTicket(tx, eventId, userId);
-      await tx.insert(tickets).values({
-        eventId,
-        userId: userId,
-        ticketNumber,
-        entryCode,
-        status: 'confirmed',
-        price: '0',
-        qrCode: generateQrPayload(ticketNumber),
-        expiresAt,
-      });
+      const { ticketNumber } = await issueTicket(tx, updatedEvent, userId, 'TKT-WAIT');
 
       return { success: true, ticketNumber };
     });
@@ -373,7 +383,7 @@ export async function claimWaitlistSpot(eventId: string) {
  * Cancel a registration and trigger waitlist promotion
  */
 export async function cancelRegistration(ticketId: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin']);
+  const user = await requireAuth();
 
   try {
     const ticket = await db.query.tickets.findFirst({
@@ -415,7 +425,7 @@ export async function cancelRegistration(ticketId: string) {
     });
 
     if (!cancelled) {
-      return { success: false, error: 'Ticket is already cancelled' };
+      return { success: false, error: 'Only a confirmed ticket can be cancelled' };
     }
 
     revalidatePath('/tickets');
@@ -441,7 +451,8 @@ export async function getRegistrationStatus(eventId: string) {
       .where(
         and(
           eq(tickets.eventId, eventId),
-          eq(tickets.userId, userId)
+          eq(tickets.userId, userId),
+          ne(tickets.status, 'cancelled')
         )
       )
       .limit(1);
@@ -500,42 +511,14 @@ export async function importAttendees(eventId: string, guestList: { email: strin
           continue;
         }
 
-        // 2. Check if already registered
-        const existing = await db.query.tickets.findFirst({
-          where: and(eq(tickets.eventId, eventId), eq(tickets.userId, targetUser.id))
-        });
-
-        if (existing) {
-          results.failed++;
-          results.errors.push(`Already registered: ${guest.email}`);
-          continue;
-        }
-
-        // 3. Create ticket
-        const ticketNumber = `TKT-GUEST-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-        const entryCode = generateEntryCode();
-
-        const eventData = await db.query.events.findFirst({ where: eq(events.id, eventId) });
-        const expiresAt = new Date(eventData?.endDate || Date.now());
-        expiresAt.setHours(expiresAt.getHours() + 24);
-
+        // 2. Create ticket. The organizer may go over capacity for invited guests.
         await db.transaction(async (tx) => {
-          await tx
+          const [event] = await tx
             .update(events)
             .set({ registeredCount: sql`${events.registeredCount} + 1` })
-            .where(eq(events.id, eventId));
-
-          await assertNoTicket(tx, eventId, targetUser.id);
-          await tx.insert(tickets).values({
-            eventId,
-            userId: targetUser.id,
-            ticketNumber,
-            entryCode,
-            status: 'confirmed',
-            price: '0',
-            qrCode: generateQrPayload(ticketNumber),
-            expiresAt,
-          });
+            .where(eq(events.id, eventId))
+            .returning();
+          await issueTicket(tx, event, targetUser.id, 'TKT-GUEST');
         });
 
         results.success++;

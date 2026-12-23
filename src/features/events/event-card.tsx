@@ -20,6 +20,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import type { EventraEvent } from '@/types';
 import { useTranslations } from 'next-intl';
+import { registerForEvent } from '@/app/actions/registrations';
 import { cn } from '@/core/utils/utils';
 
 export function EventCard({ event }: { event: EventraEvent }) {
@@ -49,9 +50,12 @@ export function EventCard({ event }: { event: EventraEvent }) {
     
     setIsRegistering(true);
     try {
-      // Simulate registration logic for native events
-      await new Promise(resolve => setTimeout(resolve, 800));
-      toast({ title: "Registration Successful", description: `You're now synced for ${event.title.replace(/-/g, ' ')}` });
+      const result = await registerForEvent(event.id);
+      if (result.success) {
+        toast({ title: 'position' in result ? 'You are on the waitlist' : 'You are registered', description: event.title });
+      } else {
+        toast({ title: commonT('failed'), description: result.error, variant: 'destructive' });
+      }
     } catch (error) {
       toast({ title: commonT('failed'), variant: 'destructive' });
     } finally { setIsRegistering(false); }

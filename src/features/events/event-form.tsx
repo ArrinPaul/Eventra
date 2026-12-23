@@ -1,324 +1,312 @@
 'use client';
-import { useState, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useRef, useState } from 'react';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useForm, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { addDays, format } from 'date-fns';
 import * as z from 'zod';
+import { ImagePlus, Loader2, Sparkles } from 'lucide-react';
+import { createEvent, updateEvent } from '@/app/actions/events';
+import { getAIEventPlan, getAISchedulingRecommendations } from '@/app/actions/event-planning';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useStorage } from '@/lib/storage';
-import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import Image from 'next/image';
-import { ImagePlus, Loader2, X } from 'lucide-react';
+import { EVENT_CATEGORIES } from '@/lib/event-options';
+import { useStorage } from '@/lib/storage';
 import type { EventraEvent } from '@/types';
 
 const formSchema = z.object({
-  title: z.string().min(3),
-  date: z.string().min(1),
-  time: z.string().min(1),
-  endTime: z.string().min(1),
-  location: z.string().min(2),
-  category: z.enum(['Workshop', 'Talk', 'Panel', 'Tech', 'Networking', 'Social', 'Career']),
-  targetAudience: z.enum(['Student', 'Professional', 'Both']),
-  description: z.string().min(10),
-  capacity: z.coerce.number().min(1).max(100000),
-  status: z.enum(['draft', 'published']),
+  title: z.string().trim().min(3, 'Use at least 3 characters').max(100, 'Use at most 100 characters'),
+  description: z.string().trim().min(10, 'Use at least 10 characters'),
+  date: z.string().min(1, 'Pick a start date'),
+  time: z.string().min(1, 'Pick a start time'),
+  endDate: z.string().min(1, 'Pick an end date'),
+  endTime: z.string().min(1, 'Pick an end time'),
   type: z.enum(['physical', 'virtual', 'hybrid']),
+  location: z.string().trim().min(2, 'Say where it takes place'),
+  category: z.string().min(1, 'Pick a category'),
+  targetAudience: z.enum(['Student', 'Professional', 'Both']),
+  capacity: z.coerce.number().int('Use a whole number').min(1, 'At least 1 person').max(100000),
+  waitlistEnabled: z.boolean(),
+  visibility: z.enum(['public', 'unlisted', 'private']),
+  status: z.enum(['draft', 'published']),
 });
 
-type EventFormProps = {
-  onSave: (event: Omit<EventraEvent, 'id'>) => Promise<void> | void;
-  event: EventraEvent | null;
-};
+type FormValues = z.infer<typeof formSchema>;
 
-function getDateString(event: EventraEvent): string {
-  if (event.startDate) {
-    const date = event.startDate instanceof Date ? event.startDate : new Date(event.startDate);
-    return date.toISOString().split('T')[0];
+const VISIBILITY = [
+  { value: 'public', label: 'Public: listed on Explore' },
+  { value: 'unlisted', label: 'Unlisted: anyone with the link' },
+  { value: 'private', label: 'Private: guest list only' },
+];
+
+function getDefaults(event: EventraEvent | null): FormValues {
+  if (!event) {
+    return {
+      title: '', description: '', date: '', time: '', endDate: '', endTime: '', type: 'physical', location: '', category: '',
+      targetAudience: 'Both', capacity: 50, waitlistEnabled: false, visibility: 'public', status: 'draft',
+    };
   }
-  return '';
+  const venue: unknown = typeof event.location === 'string' ? event.location : event.location?.venue;
+  return {
+    title: event.title,
+    description: event.description,
+    date: format(event.startDate, 'yyyy-MM-dd'),
+    time: format(event.startDate, 'HH:mm'),
+    endDate: format(event.endDate, 'yyyy-MM-dd'),
+    endTime: format(event.endDate, 'HH:mm'),
+    type: event.type as FormValues['type'],
+    location: typeof venue === 'string' ? venue : (venue as { name?: string } | undefined)?.name ?? '',
+    category: event.category,
+    targetAudience: (event.targetAudience as FormValues['targetAudience']) ?? 'Both',
+    capacity: event.capacity,
+    waitlistEnabled: event.waitlistEnabled ?? false,
+    visibility: event.visibility ?? 'public',
+    status: event.status === 'draft' ? 'draft' : 'published',
+  };
 }
 
-function getTimeString(value: Date | number | string | undefined): string {
-  if (!value) return '';
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toTimeString().slice(0, 5);
-}
-
-function getLocationString(event: EventraEvent): string {
-  if (typeof event.location === 'string') return event.location;
-  if (typeof event.location?.venue === 'string') return event.location.venue;
-  if (event.location?.venue?.name) return event.location.venue.name;
-  return '';
-}
-
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-
-export function EventForm({ onSave, event }: EventFormProps) {
-  const { user } = useAuth();
-  const { uploadFile } = useStorage();
+/** Creates an event, or edits the one it is given. */
+export function EventForm({ event }: { event: EventraEvent | null }) {
+  const router = useRouter();
   const { toast } = useToast();
-  const [imageUrl, setImageUrl] = useState<string | null>(event?.imageUrl || null);
-  const [uploading, setUploading] = useState(false);
+  const { uploadFile } = useStorage();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imageUrl, setImageUrl] = useState(event?.imageUrl || '');
+  const [uploading, setUploading] = useState(false);
+  const [thinking, setThinking] = useState<'plan' | 'time' | null>(null);
+  const [timeAdvice, setTimeAdvice] = useState('');
+
+  const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: getDefaults(event) });
+  // Running, finished, cancelled and suspended events keep their status.
+  const canChangeStatus = !event || event.status === 'draft' || event.status === 'published';
+  const type = form.watch('type');
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !user) return;
-
+    e.target.value = '';
+    if (!file) return;
     setUploading(true);
     try {
-      const url = await uploadFile(file);
-      setImageUrl(url);
+      setImageUrl(await uploadFile(file));
     } catch (err) {
-      console.error('Upload failed:', err);
-      // A `blob:` URL only lives in this tab — saving it as the event image
-      // would break on the very next reload, so don't persist it.
-      toast({
-        title: 'Image upload failed',
-        description: 'Please try a different image or try again.',
-        variant: 'destructive',
-      });
+      toast({ title: 'Image upload failed', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  // ... (resizeImage remains the same)
-
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: event ? {
-        title: event.title,
-        date: getDateString(event),
-        time: event.time || '',
-        endTime: getTimeString(event.endDate) || '',
-        location: getLocationString(event),
-        category: (event.category as z.infer<typeof formSchema>['category']) || 'Workshop',
-        targetAudience: (event.targetAudience as 'Student' | 'Professional' | 'Both') || 'Both',
-        description: event.description,
-        capacity: event.capacity ?? 100,
-        status: (event.status as 'draft' | 'published') ?? 'draft',
-        type: (event.type as 'physical' | 'virtual' | 'hybrid') ?? 'physical',
-    } : {
-      title: '',
-      date: '',
-      time: '',
-      endTime: '',
-      location: '',
-      category: 'Workshop',
-      targetAudience: 'Both',
-      description: '',
-      capacity: 50,
-      status: 'draft',
-      type: 'physical',
-    },
-  });
-
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    const startDate = new Date(values.date + 'T' + values.time);
-    const endDate = new Date(values.date + 'T' + values.endTime);
-    // An end time earlier than the start time on the same calendar date means
-    // the event runs past midnight (e.g. 22:00-01:00) — roll to the next day
-    // rather than silently producing a negative-duration event.
-    if (endDate <= startDate) {
-      endDate.setDate(endDate.getDate() + 1);
+  const askAI = async (kind: 'plan' | 'time') => {
+    if (!(await form.trigger(['title', 'category']))) return;
+    const { title, category, description, targetAudience } = form.getValues();
+    setThinking(kind);
+    try {
+      if (kind === 'plan') {
+        const plan: any = await getAIEventPlan({ title, category, description: description || undefined });
+        if (!plan.success || !plan.description) throw new Error();
+        const agenda = (plan.agenda ?? []).map((item: any) => `${item.time}: ${item.title}`).join('\n');
+        form.setValue('description', agenda ? `${plan.description}\n\nAgenda\n${agenda}` : plan.description, { shouldValidate: true });
+      } else {
+        const advice = await getAISchedulingRecommendations({ title, category, targetAudience });
+        if (!advice.bestDays?.length) throw new Error();
+        setTimeAdvice(`Good days: ${advice.bestDays.join(', ')}. Good times: ${advice.bestTimeSlots.join(', ')}. ${advice.reasoning}`);
+      }
+    } catch {
+      toast({ title: 'AI is not available right now', description: 'You can fill this in yourself.', variant: 'destructive' });
+    } finally {
+      setThinking(null);
     }
-    const eventData: Omit<EventraEvent, 'id'> = {
-      title: values.title,
-      description: values.description,
-      startDate: startDate.getTime(),
-      endDate: endDate.getTime(),
-      location: { venue: values.location },
-      type: values.type,
-      category: values.category,
-      capacity: values.capacity,
-      status: values.status,
-      organizerId: '' as any,
-      registeredCount: 0,
-      date: values.date,
-      time: values.time,
-      targetAudience: values.targetAudience,
+  };
+
+  const onSubmit = async ({ date, time, endDate, endTime, location, status, ...values }: FormValues) => {
+    const start = new Date(`${date}T${time}`);
+    let end = new Date(`${endDate}T${endTime}`);
+    // An end time before the start on the same date means the event runs past midnight.
+    if (endDate === date && end <= start) end = addDays(end, 1);
+    if (end <= start) {
+      form.setError('endDate', { message: 'The event must end after it starts' });
+      return;
+    }
+
+    const data = {
+      ...values,
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+      location: { ...(typeof event?.location === 'object' ? event.location : {}), venue: location },
+      imageUrl,
+      ...(canChangeStatus ? { status } : {}),
     };
-    if (imageUrl) (eventData as any).imageUrl = imageUrl;
-    onSave(eventData);
-  }
+    try {
+      const result = event ? await updateEvent(event.id, data) : await createEvent(data);
+      if (!result.success) throw new Error(result.error);
+      toast({ title: event ? 'Changes saved' : status === 'draft' ? 'Draft saved' : 'Event published' });
+      router.push(`/events/${result.data.id}`);
+    } catch (err) {
+      toast({ title: 'The event was not saved', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
+    }
+  };
 
   return (
-    <Card className="max-w-4xl mx-auto border-none shadow-2xl">
-      <CardHeader className="p-10 pb-0 space-y-4">
-        <Badge variant="outline" className="w-fit">Event Setup</Badge>
-        <CardTitle className="text-4xl md:text-5xl tracking-tighter">
-          Event <span className="text-primary italic">Configuration.</span>
-        </CardTitle>
-        <CardDescription className="text-lg font-medium">
-          Define the details for your next event.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-10">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-10">
-            {/* Image Upload */}
-            <div className="space-y-4">
-              <label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Event Image</label>
-              <div className="relative group">
-                {imageUrl ? (
-                  <div className="relative w-full h-80 rounded-[2rem] overflow-hidden border-2 border-border/60 bg-muted/20 group-hover:border-primary/30 transition-all duration-500 shadow-xl">
-                    <Image src={imageUrl} alt="Event" fill className="object-cover group-hover:scale-105 transition-transform duration-700" unoptimized={imageUrl.startsWith('blob:') || imageUrl.startsWith('data:')} />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                       <Button type="button" variant="outline" className="bg-background/20 text-white border-white/20 hover:bg-background/40" onClick={() => { setImageUrl(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
-                         Change Image
-                       </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="w-full h-80 rounded-[2rem] border-2 border-dashed border-border/60 hover:border-primary/40 bg-muted/20 flex flex-col items-center justify-center gap-6 transition-all duration-500 group-hover:bg-muted/30 shadow-inner">
-                    <div className="w-20 h-20 rounded-3xl bg-background border border-border/60 flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm">
-                      {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <ImagePlus className="h-8 w-8 text-muted-foreground" />}
-                    </div>
-                    <div className="text-center space-y-1">
-                      <p className="font-bold text-foreground">Upload Event Image</p>
-                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Supports JPG, PNG, WEBP • Max 5MB</p>
-                    </div>
-                  </button>
-                )}
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Cover image</p>
+          {imageUrl ? (
+            <div className="space-y-3">
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-muted">
+                <Image src={imageUrl} alt="Event cover" fill className="object-cover" />
               </div>
+              <Button type="button" variant="outline" onClick={() => setImageUrl('')}>Remove image</Button>
             </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-muted/20 hover:border-primary/40"
+            >
+              {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <ImagePlus className="h-8 w-8 text-muted-foreground" />}
+              <span className="font-medium">Upload an image</span>
+              <span className="text-sm text-muted-foreground">PNG, JPG, WebP or GIF, up to 10 MB</span>
+            </button>
+          )}
+          <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={handleImageUpload} />
+        </div>
 
-            <div className="space-y-8">
-              <FormField control={form.control} name="title" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Event Title</FormLabel>
-                  <FormControl><Input placeholder="Enter event name..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}/>
+        <TextField control={form.control} name="title" label="Title" />
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <FormField control={form.control} name="date" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Date</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-                <FormField control={form.control} name="time" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Start Time</FormLabel>
-                    <FormControl><Input type="time" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-                <FormField control={form.control} name="endTime" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">End Time</FormLabel>
-                    <FormControl><Input type="time" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-              </div>
+        <div className="grid gap-6 md:grid-cols-2">
+          <SelectField
+            control={form.control}
+            name="category"
+            label="Category"
+            options={[...new Set([...EVENT_CATEGORIES, ...(event ? [event.category] : [])])].map((value) => ({ value, label: value }))}
+          />
+          <SelectField
+            control={form.control}
+            name="targetAudience"
+            label="Who is it for?"
+            options={[
+              { value: 'Both', label: 'Everyone' },
+              { value: 'Student', label: 'Students' },
+              { value: 'Professional', label: 'Professionals' },
+            ]}
+          />
+        </div>
 
-              <FormField control={form.control} name="location" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Location</FormLabel>
-                  <FormControl><Input placeholder="Venue name or virtual link..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}/>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <FormField control={form.control} name="category" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Category</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Workshop">Workshop</SelectItem>
-                        <SelectItem value="Talk">Talk</SelectItem>
-                        <SelectItem value="Panel">Panel</SelectItem>
-                        <SelectItem value="Tech">Tech</SelectItem>
-                        <SelectItem value="Networking">Networking</SelectItem>
-                        <SelectItem value="Social">Social</SelectItem>
-                        <SelectItem value="Career">Career</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-                <FormField control={form.control} name="targetAudience" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Target Audience</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Student">Student</SelectItem>
-                        <SelectItem value="Professional">Professional</SelectItem>
-                        <SelectItem value="Both">Both</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <FormField control={form.control} name="capacity" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Capacity</FormLabel>
-                    <FormControl><Input type="number" min={1} {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-                <FormField control={form.control} name="status" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Status</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="draft">Draft</SelectItem>
-                        <SelectItem value="published">Publish Live</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-                <FormField control={form.control} name="type" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Event Type</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="physical">Physical</SelectItem>
-                        <SelectItem value="virtual">Virtual</SelectItem>
-                        <SelectItem value="hybrid">Hybrid</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}/>
-              </div>
-
-              <FormField control={form.control} name="description" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Description</FormLabel>
-                  <FormControl><Textarea placeholder="Describe your event..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}/>
+        <FormField control={form.control} name="description" render={({ field }) => (
+          <FormItem>
+            <div className="flex items-center justify-between gap-4">
+              <FormLabel>Description</FormLabel>
+              <Button type="button" variant="outline" size="sm" onClick={() => askAI('plan')} disabled={thinking !== null}>
+                {thinking === 'plan' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                Write with AI
+              </Button>
             </div>
+            <FormControl><Textarea rows={8} {...field} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
 
-            <Button type="submit" size="xl" className="w-full">Create Event</Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+        <div className="space-y-4">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <TextField control={form.control} name="date" label="Start date" type="date" />
+            <TextField control={form.control} name="time" label="Start time" type="time" />
+            <TextField control={form.control} name="endDate" label="End date" type="date" />
+            <TextField control={form.control} name="endTime" label="End time" type="time" />
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => askAI('time')} disabled={thinking !== null}>
+            {thinking === 'time' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+            Suggest a good time
+          </Button>
+          {timeAdvice && <p className="text-sm text-muted-foreground">{timeAdvice}</p>}
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <SelectField
+            control={form.control}
+            name="type"
+            label="Format"
+            options={[
+              { value: 'physical', label: 'In person' },
+              { value: 'virtual', label: 'Online' },
+              { value: 'hybrid', label: 'In person and online' },
+            ]}
+          />
+          <TextField
+            control={form.control}
+            name="location"
+            label={type === 'virtual' ? 'Where online?' : 'Venue'}
+            description={type === 'physical' ? undefined : 'Everyone can see this, so do not put a private meeting link here. Eventra includes a live stage.'}
+          />
+          <TextField control={form.control} name="capacity" label="Capacity" type="number" />
+          <SelectField control={form.control} name="visibility" label="Who can see it?" options={VISIBILITY} />
+        </div>
+
+        <FormField control={form.control} name="waitlistEnabled" render={({ field }) => (
+          <FormItem className="flex items-center gap-3 space-y-0">
+            <FormControl><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} /></FormControl>
+            <FormLabel>Offer a waitlist when the event is full</FormLabel>
+          </FormItem>
+        )} />
+
+        {canChangeStatus ? (
+          <SelectField
+            control={form.control}
+            name="status"
+            label="Status"
+            options={[
+              { value: 'draft', label: 'Draft: only your team can see it' },
+              { value: 'published', label: 'Published: people can register' },
+            ]}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">This event is {event.status}, so its status cannot be changed here.</p>
+        )}
+
+        <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting || uploading}>
+          {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {event ? 'Save changes' : 'Create event'}
+        </Button>
+      </form>
+    </Form>
   );
 }
 
+type FieldProps = { control: Control<FormValues>; name: keyof FormValues; label: string };
+
+function TextField({ control, name, label, type = 'text', description }: FieldProps & { type?: string; description?: string }) {
+  return (
+    <FormField control={control} name={name} render={({ field }) => (
+      <FormItem>
+        <FormLabel>{label}</FormLabel>
+        <FormControl><Input type={type} {...field} value={field.value as string | number} /></FormControl>
+        {description && <FormDescription>{description}</FormDescription>}
+        <FormMessage />
+      </FormItem>
+    )} />
+  );
+}
+
+function SelectField({ control, name, label, options }: FieldProps & { options: { value: string; label: string }[] }) {
+  return (
+    <FormField control={control} name={name} render={({ field }) => (
+      <FormItem>
+        <FormLabel>{label}</FormLabel>
+        <Select value={field.value as string} onValueChange={field.onChange}>
+          <FormControl><SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger></FormControl>
+          <SelectContent>
+            {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <FormMessage />
+      </FormItem>
+    )} />
+  );
+}

@@ -4,6 +4,9 @@ import { db } from '@/lib/db';
 import { users, events, activityFeed } from '@/lib/db/schema';
 import { and, desc, eq, ilike, or, inArray, sql } from 'drizzle-orm';
 import { validateRole } from '@/lib/auth-utils';
+import { syncUserToClerk } from '@/lib/clerk-sync';
+import { LIVE_STATUSES } from '@/lib/event-options';
+import { z } from 'zod';
 
 export type ActionResponse<T> = {
   success: boolean;
@@ -145,20 +148,41 @@ export async function getUserByEmail(email: string): Promise<AdminUserRow | null
   }
 }
 
-export async function updateAdminUserRole(userId: string, role: string) {
-  await validateRole(['admin']);
+const roleSchema = z.enum(['attendee', 'student', 'professional', 'speaker', 'vendor', 'organizer', 'admin']);
+
+/**
+ * Taking the organizer role away also unpublishes that person's events. People
+ * who registered keep their tickets.
+ */
+export async function updateAdminUserRole(userId: string, role: string): Promise<{ success: boolean; error?: string }> {
+  const admin = await validateRole(['admin']);
+  const parsed = roleSchema.safeParse(role);
+  if (!parsed.success) return { success: false, error: 'Unknown role' };
+  if (userId === admin.id) return { success: false, error: 'You cannot change your own role' };
 
   try {
-    const [updated] = await db
-      .update(users)
-      .set({ role: role as any, updatedAt: new Date() })
-      .where(eq(users.id, userId))
-      .returning({ id: users.id, role: users.role });
+    const updated = await db.transaction(async (tx) => {
+      const [user] = await tx
+        .update(users)
+        .set({ role: parsed.data, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning({ id: users.id, role: users.role, onboardingCompleted: users.onboardingCompleted });
+      if (user && user.role !== 'organizer' && user.role !== 'admin') {
+        await tx
+          .update(events)
+          .set({ status: 'draft', updatedAt: new Date() })
+          .where(and(eq(events.organizerId, userId), inArray(events.status, LIVE_STATUSES)));
+      }
+      return user;
+    });
+    if (!updated) return { success: false, error: 'User not found' };
 
-    return { success: !!updated, user: updated ?? null };
+    // The server already uses the new role. This updates what the browser and the admin pages see.
+    await syncUserToClerk(updated);
+    return { success: true };
   } catch (error) {
     console.error('updateAdminUserRole Error:', error);
-    return { success: false, user: null as { id: string; role: string } | null };
+    return { success: false, error: 'The change was not fully saved. Please try again.' };
   }
 }
 
@@ -199,7 +223,7 @@ export async function listModerationEvents(filters?: {
 export async function moderateEventStatus(eventId: string, action: 'approve' | 'reject' | 'suspend') {
   await validateRole(['admin']);
 
-  const nextStatus = action === 'approve' ? 'published' : action === 'reject' ? 'cancelled' : 'draft';
+  const nextStatus = action === 'approve' ? 'published' : action === 'reject' ? 'cancelled' : 'suspended';
 
   try {
     const [updated] = await db

@@ -71,6 +71,7 @@ export const events = pgTable('events', {
   parentEventId: uuid('parent_event_id'),
   waitlistEnabled: boolean('waitlist_enabled').default(false).notNull(),
   visibility: text('visibility').default('public').notNull(),
+  targetAudience: text('target_audience').default('Both').notNull(),
   coOrganizerIds: text('co_organizer_ids').array(),
   embedding: vector('embedding'),
   feedbackTemplateId: uuid('feedback_template_id'),
