@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { networkingMeetings, users, events } from '@/lib/db/schema';
-import { eq, and, or, desc, sql } from 'drizzle-orm';
+import { eq, and, or, desc, inArray, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
@@ -18,6 +18,17 @@ export interface RequestMeetingInput {
   durationMinutes?: number; // 15 or 30 mins default
   meetingType?: 'virtual' | 'in_person';
   locationDetails?: string;
+}
+
+/** Whether either person already has something at this time, at any event. */
+async function isBusy(people: string[], start: Date, end: Date, ignoreMeetingId?: string) {
+  const meetings = await db.query.networkingMeetings.findMany({
+    where: and(
+      or(inArray(networkingMeetings.requesterId, people), inArray(networkingMeetings.recipientId, people)),
+      ignoreMeetingId ? ne(networkingMeetings.id, ignoreMeetingId) : undefined
+    ),
+  });
+  return checkSlotConflict(start, end, meetings);
 }
 
 /**
@@ -39,20 +50,8 @@ export async function requestMeeting(input: RequestMeetingInput) {
       return { success: false, error: 'Meeting time must be in the future.' };
     }
 
-    // Check existing meetings of recipient to prevent double bookings
-    const recipientMeetings = await db.query.networkingMeetings.findMany({
-      where: and(
-        eq(networkingMeetings.recipientId, input.recipientId),
-        eq(networkingMeetings.eventId, input.eventId as any)
-      ),
-    });
-
-    const hasConflict = checkSlotConflict(startDate, endDate, recipientMeetings);
-    if (hasConflict) {
-      return {
-        success: false,
-        error: 'This attendee already has a scheduled meeting at this time slot. Please choose another slot.',
-      };
+    if (await isBusy([user.id, input.recipientId], startDate, endDate)) {
+      return { success: false, error: 'One of you already has a meeting at this time. Please choose another slot.' };
     }
 
     const roomId = `meet_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -97,6 +96,10 @@ export async function respondToMeeting(meetingId: string, action: 'accept' | 'de
 
     if (meeting.recipientId !== user.id) {
       return { success: false, error: 'Unauthorized: Only the recipient can respond to this request.' };
+    }
+
+    if (meeting.status !== 'pending') {
+      return { success: false, error: `This meeting was already ${meeting.status}.` };
     }
 
     const newStatus = action === 'accept' ? 'accepted' : 'declined';

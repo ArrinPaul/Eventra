@@ -17,7 +17,7 @@ export type NetworkUser = {
 
 export type NetworkConnection = {
   otherUser: NetworkUser;
-  status: 'accepted';
+  status: 'accepted' | 'pending';
   direction: 'sent' | 'received';
 };
 
@@ -64,33 +64,22 @@ export async function getNetworkingSnapshot(): Promise<{
       .innerJoin(users, or(eq(users.id, follows.followerId), eq(users.id, follows.followingId)))
       .where(or(eq(follows.followerId, userId), eq(follows.followingId, userId)));
 
-    const accepted: NetworkConnection[] = [];
-    const seen = new Set<string>();
-
-    for (const row of linked) {
-      const otherId = row.followerId === userId ? row.followingId : row.followerId;
-      if (row.id !== otherId || seen.has(otherId)) continue;
-      seen.add(otherId);
-
-      accepted.push({
-        otherUser: {
-          id: row.id,
-          name: row.name,
-          image: row.image,
-          role: row.role,
-          interests: row.interests,
-          bio: row.bio,
-        },
-        status: 'accepted',
-        direction: row.followerId === userId ? 'sent' : 'received',
-      });
+    // Each row is one person's side. Both sides together make a connection, one side alone is a request.
+    const connections = new Map<string, NetworkConnection>();
+    for (const { followerId, followingId, ...otherUser } of linked) {
+      const direction = followerId === userId ? 'sent' : 'received';
+      if (otherUser.id !== (direction === 'sent' ? followingId : followerId)) continue;
+      const known = connections.get(otherUser.id);
+      if (known) known.status = 'accepted';
+      else connections.set(otherUser.id, { otherUser, status: 'pending', direction });
     }
+    const all = [...connections.values()];
 
     return {
       publicUsers,
-      acceptedConnections: accepted,
-      pendingReceived: [],
-      pendingSent: [],
+      acceptedConnections: all.filter((c) => c.status === 'accepted'),
+      pendingReceived: all.filter((c) => c.status === 'pending' && c.direction === 'received'),
+      pendingSent: all.filter((c) => c.status === 'pending' && c.direction === 'sent'),
     };
   } catch (error) {
     console.error('getNetworkingSnapshot Error:', error);
@@ -106,19 +95,7 @@ export async function sendConnectionRequest(receiverId: string) {
   }
 
   try {
-    const existing = await db.query.follows.findFirst({
-      where: and(eq(follows.followerId, userId), eq(follows.followingId, receiverId)),
-    });
-
-    if (existing) {
-      return { success: true };
-    }
-
-    await db.insert(follows).values({
-      followerId: userId,
-      followingId: receiverId,
-    });
-
+    await db.insert(follows).values({ followerId: userId, followingId: receiverId }).onConflictDoNothing();
     return { success: true };
   } catch (error) {
     console.error('sendConnectionRequest Error:', error);
@@ -137,13 +114,11 @@ export async function respondToConnectionRequest(connectionUserId: string, accep
       return { success: true };
     }
 
-    const reverse = await db.query.follows.findFirst({
-      where: and(eq(follows.followerId, userId), eq(follows.followingId, connectionUserId)),
+    const request = await db.query.follows.findFirst({
+      where: and(eq(follows.followerId, connectionUserId), eq(follows.followingId, userId)),
     });
-
-    if (!reverse) {
-      await db.insert(follows).values({ followerId: userId, followingId: connectionUserId });
-    }
+    if (!request) return { success: false, error: 'This request no longer exists' };
+    await db.insert(follows).values({ followerId: userId, followingId: connectionUserId }).onConflictDoNothing();
 
     return { success: true };
   } catch (error) {

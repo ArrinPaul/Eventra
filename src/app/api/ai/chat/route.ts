@@ -1,7 +1,7 @@
 import { aiChatbotFlow } from '@/lib/ai';
 import { db } from '@/lib/db';
 import { aiChatSessions, aiChatMessages } from '@/lib/db/schema';
-import { eq, asc } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -57,10 +57,10 @@ export async function POST(req: Request) {
         .select()
         .from(aiChatMessages)
         .where(eq(aiChatMessages.sessionId, chatSessionId!))
-        .orderBy(asc(aiChatMessages.createdAt))
+        .orderBy(desc(aiChatMessages.createdAt))
         .limit(10);
 
-      history = messages.map(m => ({
+      history = messages.reverse().map(m => ({
         role: m.role === 'assistant' ? 'model' : 'user',
         content: [{ text: m.content }],
       }));

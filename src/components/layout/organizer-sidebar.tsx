@@ -288,7 +288,7 @@ export function OrganizerSidebar() {
           {collapsed ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Link href="/support" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-background/60 border border-border/40 text-muted-foreground hover:text-primary transition-all shadow-lg hover:scale-110">
+                <Link href="https://github.com/ArrinPaul/Eventra/issues" target="_blank" rel="noopener noreferrer" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-background/60 border border-border/40 text-muted-foreground hover:text-primary transition-all shadow-lg hover:scale-110">
                   <HelpCircle className="w-5 h-5" />
                 </Link>
               </TooltipTrigger>
@@ -297,7 +297,7 @@ export function OrganizerSidebar() {
               </TooltipContent>
             </Tooltip>
           ) : (
-            <Link href="/support" className="flex items-center gap-4 p-3.5 rounded-3xl bg-background/60 border border-border/40 shadow-xl transition-all hover:bg-background/80 group">
+            <Link href="https://github.com/ArrinPaul/Eventra/issues" target="_blank" rel="noopener noreferrer" className="flex items-center gap-4 p-3.5 rounded-3xl bg-background/60 border border-border/40 shadow-xl transition-all hover:bg-background/80 group">
               <div className="w-10 h-10 rounded-2xl bg-muted flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm">
                 <HelpCircle className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
               </div>

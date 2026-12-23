@@ -56,6 +56,8 @@ export async function addEventStaff(eventId: string, email: string, role: string
         eventId,
         userId: user.id,
         role,
+        // Volunteers are there to scan. The owner can change this per person.
+        permissions: ['scan_tickets'],
       })
       .returning();
 
@@ -132,6 +134,7 @@ export async function getEventStaff(eventId: string) {
       .select({
         id: eventStaff.id,
         role: eventStaff.role,
+        permissions: eventStaff.permissions,
         createdAt: eventStaff.createdAt,
         user: {
           id: users.id,

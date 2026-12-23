@@ -125,24 +125,23 @@ export async function checkAndAwardBadges(userId: string) {
  */
 export async function awardXP(userId: string, amount: number, reason: string) {
   try {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
-    });
+    // Counted in the database, so two awards at the same moment both count.
+    const xp = sql`${users.xp} + ${amount}::int`;
+    const [user] = await db
+      .update(users)
+      .set({
+        xp,
+        points: sql`${users.points} + ${amount}::int`,
+        level: sql`floor(sqrt((${xp}) / 100.0))::int + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning({ xp: users.xp, level: users.level });
 
     if (!user) return null;
 
-    const newXP = user.xp + amount;
-    const newPoints = user.points + amount;
-    
-    const newLevel = Math.floor(Math.sqrt(newXP / 100)) + 1;
-    const leveledUp = newLevel > user.level;
-
-    await db.update(users).set({
-      xp: newXP,
-      points: newPoints,
-      level: newLevel,
-      updatedAt: new Date(),
-    }).where(eq(users.id, userId));
+    const newLevel = user.level;
+    const leveledUp = newLevel > Math.floor(Math.sqrt((user.xp - amount) / 100)) + 1;
 
     // Notify user of XP gain
     await db.insert(notifications).values({
@@ -169,8 +168,7 @@ export async function awardXP(userId: string, amount: number, reason: string) {
       });
     }
 
-    // Check for badge triggers in background
-    checkAndAwardBadges(userId).catch(err => console.error('Badge check failed:', err));
+    await checkAndAwardBadges(userId).catch(err => console.error('Badge check failed:', err));
 
     revalidatePath('/');
     return { success: true, newLevel, leveledUp };

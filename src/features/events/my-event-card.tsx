@@ -189,7 +189,7 @@ export function MyEventCard({
             {variant === 'past' && (
               <>
                 <Button asChild variant="outline" className="flex-1 h-12 rounded-xl border-2 font-black uppercase tracking-widest text-[10px] hover:bg-muted">
-                  <Link href={`/certificates/${event.id}`}>
+                  <Link href="/certificates">
                     <Download className="h-4 w-4 mr-2" />
                     Get Cert
                   </Link>

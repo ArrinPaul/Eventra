@@ -17,6 +17,7 @@ export interface OfflineScanItem {
   eventId: string;
   timestamp: string;
   ticketNumber: string;
+  typed?: boolean;
 }
 
 export interface OfflineVerificationResult {
@@ -156,12 +157,34 @@ export const OfflineStorage = {
     return updated;
   },
 
-  clearQueue(userId?: string) {
-    if (typeof window === 'undefined') return;
-    try {
-      const key = userId ? `eventra_offline_queue_${userId}` : 'eventra_offline_queue_default';
-      localStorage.removeItem(key);
-    } catch {}
+  /**
+   * Sends saved scans, oldest first, each to its own event. A scan leaves the
+   * queue only after the server has answered for it. When the connection drops,
+   * the rest stays for the next try.
+   */
+  async syncQueue(
+    userId: string | undefined,
+    send: (item: OfflineScanItem) => Promise<{ success: boolean; error?: string; retry?: boolean }>
+  ) {
+    let synced = 0;
+    const refused: { item: OfflineScanItem; error: string }[] = [];
+    for (const item of this.getQueue(userId)) {
+      let result;
+      try {
+        result = await send(item);
+      } catch {
+        break;
+      }
+      if (!result.success && result.retry) break;
+      if (result.success) synced++;
+      else refused.push({ item, error: result.error ?? 'Refused' });
+      // Read again: new scans may have been added in the meantime.
+      this.saveQueue(
+        this.getQueue(userId).filter((q) => !(q.payload === item.payload && q.eventId === item.eventId && q.timestamp === item.timestamp)),
+        userId
+      );
+    }
+    return { synced, refused, left: this.getQueue(userId) };
   },
 
   getCachedAttendees(eventId: string): CachedAttendee[] {

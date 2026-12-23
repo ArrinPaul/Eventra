@@ -1,7 +1,7 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { events, users } from '@/lib/db/schema';
+import { events, notifications, tickets, users, waitlist } from '@/lib/db/schema';
 import { eq, desc, and, or, ilike, inArray, sql, getTableColumns } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
@@ -14,6 +14,8 @@ import { logActivity } from '@/lib/activity-log';
 import { awardXP } from '@/lib/gamification/awards';
 import { LIVE_STATUSES } from '@/lib/event-options';
 import { fillFreeSeats } from '@/lib/waitlist';
+import { runLater } from '@/lib/background';
+import { constructAnnouncementEmail, sendBulkEmail } from '@/core/services/email';
 
 export type ActionResponse<T> = {
   success: boolean;
@@ -193,7 +195,7 @@ export async function createEvent(rawInput: any): Promise<ActionResponse<any>> {
     const parentEvent = newEvent[0];
 
     // Background tasks
-    logActivity({
+    await logActivity({
       userId: user.id,
       type: 'event_created',
       targetId: parentEvent.id,
@@ -201,11 +203,11 @@ export async function createEvent(rawInput: any): Promise<ActionResponse<any>> {
       metadata: { category: parentEvent.category }
     }).catch(console.error);
 
-    awardXP(user.id, 100, 'Creating an event').catch(console.error);
-    updateEventEmbedding(parentEvent.id).catch(console.error);
+    await awardXP(user.id, 100, 'Creating an event').catch(console.error);
+    runLater(() => updateEventEmbedding(parentEvent.id));
 
     if (data.isRecurring && data.recurrenceRule) {
-      generateRecurringInstances(parentEvent.id, data.recurrenceRule).catch(console.error);
+      await generateRecurringInstances(parentEvent.id, data.recurrenceRule).catch(console.error);
     }
 
     revalidatePath('/explore');
@@ -253,6 +255,7 @@ export async function generateRecurringInstances(parentId: string, ruleString: s
         createdAt: new Date(),
         updatedAt: new Date(),
         embedding: null,
+        reminderSentAt: null,
       };
     });
 
@@ -295,7 +298,12 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
       }
     }
 
-    const updateData = { ...data, updatedAt: new Date() };
+    const updateData = {
+      ...data,
+      updatedAt: new Date(),
+      // A new date needs a new reminder.
+      ...(data.startDate && data.startDate.getTime() !== current.startDate.getTime() ? { reminderSentAt: null } : {}),
+    };
 
     const result = await db
       .update(events)
@@ -306,7 +314,7 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
     if (data.capacity !== undefined && data.capacity !== current.capacity) await fillFreeSeats(id);
 
     if (data.title || data.description) {
-      updateEventEmbedding(id).catch(console.error);
+      runLater(() => updateEventEmbedding(id));
     }
 
     revalidatePath('/explore');
@@ -321,17 +329,46 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
 }
 
 /**
- * Delete event
+ * Deletes an event nobody registered for. An event with tickets is cancelled
+ * instead, and its attendees are told.
  */
-export async function deleteEvent(id: string) {
+export async function deleteEvent(id: string): Promise<{ success: boolean; cancelled?: boolean; error?: string }> {
   await requireEventOwner(id);
 
   try {
-    await db.delete(events).where(eq(events.id, id));
+    const { cancelled, title, attendees } = await db.transaction(async (tx) => {
+      const [event] = await tx.select({ title: events.title, status: events.status }).from(events).where(eq(events.id, id)).for('update');
+      const holders = await tx
+        .select({ userId: users.id, name: users.name, email: users.email, status: tickets.status })
+        .from(tickets)
+        .innerJoin(users, eq(tickets.userId, users.id))
+        .where(eq(tickets.eventId, id));
+
+      if (holders.length === 0) {
+        await tx.delete(events).where(eq(events.id, id));
+        return { cancelled: false, title: event.title, attendees: [] };
+      }
+      if (event.status === 'completed') throw new Error('FINISHED');
+
+      await tx.update(events).set({ status: 'cancelled', updatedAt: new Date() }).where(eq(events.id, id));
+      await tx.update(tickets).set({ status: 'cancelled', updatedAt: new Date() }).where(and(eq(tickets.eventId, id), eq(tickets.status, 'confirmed')));
+      await tx.delete(waitlist).where(eq(waitlist.eventId, id));
+      return { cancelled: true, title: event.title, attendees: holders.filter((h) => h.status === 'confirmed') };
+    });
+
+    if (attendees.length > 0) {
+      const message = `${title} was cancelled by the organizer. Your ticket is no longer valid.`;
+      await db.insert(notifications).values(attendees.map(({ userId }) => ({ userId, title: 'Event cancelled', message, type: 'alert' })));
+      await sendBulkEmail(attendees.map(({ name, email }) => ({ to: email, ...constructAnnouncementEmail(name || 'Attendee', title, message, 'urgent') })));
+    }
+
     revalidatePath('/explore');
     revalidatePath('/organizer');
-    return { success: true };
+    return { success: true, cancelled };
   } catch (error) {
+    if (error instanceof Error && error.message === 'FINISHED') {
+      return { success: false, error: 'A finished event with attendees cannot be deleted.' };
+    }
     console.error('deleteEvent Error:', error);
     return { success: false, error: 'Database operation failed' };
   }
@@ -361,6 +398,7 @@ export async function cloneEvent(id: string) {
       organizerId: user.id,
       externalId: null,
       registeredCount: 0,
+      reminderSentAt: null,
     } as any).returning();
 
     revalidatePath('/organizer');

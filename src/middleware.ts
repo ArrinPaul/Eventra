@@ -8,6 +8,10 @@ const isPublicRoute = createRouteMatcher([
   '/register(.*)',
   '/api/webhooks/clerk(.*)',
   '/api/health',
+  '/api/cron(.*)', // checks CRON_SECRET itself
+  '/events/:id', // the server hides drafts and private events
+  '/certificates/verify(.*)',
+  '/offline',
   '/maintenance'
 ]);
 

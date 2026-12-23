@@ -37,6 +37,7 @@ export default defineConfig({
     'communities',
     'community_members',
     'posts',
+    'post_likes',
     'comments',
     'badges',
     'user_badges',

@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { WebhookEvent } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { anonymizeUser } from '@/lib/anonymize-user';
 
 export async function POST(req: Request) {
   const WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET;
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
     const { id } = evt.data;
 
     if (id) {
-      await db.delete(users).where(eq(users.id, id));
+      await anonymizeUser(id);
       return new Response('User deleted successfully', { status: 200 });
     }
   }

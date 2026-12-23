@@ -61,6 +61,7 @@ export function BulkDistributionClient({ eventId, eventTitle, eventDate, initial
     setProgress(0);
 
     const readyAttendees = attendees.filter(a => !!a.personalizedMessage && a.status !== 'sent');
+    let failed = 0;
     
     for (let i = 0; i < readyAttendees.length; i++) {
       const attendee = readyAttendees[i];
@@ -68,12 +69,17 @@ export function BulkDistributionClient({ eventId, eventTitle, eventDate, initial
         await sendCertificateEmail(attendee.id);
         setAttendees(prev => prev.map(a => a.id === attendee.id ? { ...a, status: 'sent' } : a));
       } catch (error) {
+        failed++;
         setAttendees(prev => prev.map(a => a.id === attendee.id ? { ...a, status: 'failed' } : a));
       }
       setProgress(Math.round(((i + 1) / readyAttendees.length) * 100));
     }
 
-    toast({ title: "Distribution Complete", description: `Processed ${readyAttendees.length} emails.` });
+    toast({
+      title: failed ? `${failed} emails could not be sent` : 'All emails sent',
+      description: `Sent ${readyAttendees.length - failed} of ${readyAttendees.length}.`,
+      variant: failed ? 'destructive' : 'default',
+    });
     setIsProcessing(false);
     setCurrentAction(null);
   };
