@@ -1,5 +1,5 @@
 import { getUserRegistrations } from '@/app/actions/registrations';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import AttendeeCheckInView from '@/features/check-in/attendee-check-in-view';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';

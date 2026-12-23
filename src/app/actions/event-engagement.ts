@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { activityFeed } from '@/lib/db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { requireEventView, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 
 export type DiscussionMessage = {

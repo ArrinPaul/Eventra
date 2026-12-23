@@ -1,69 +1,73 @@
-'use client';
+import Link from 'next/link';
+import { format } from 'date-fns';
+import { getRecommendations } from '@/app/actions/ai-recommendations';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
-import { Suspense } from 'react';
-import AiRecommendationDashboard from '@/features/ai/recommendation-dashboard';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sparkles, TrendingUp, Users, Target } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+export const metadata = { title: 'For You | Eventra', description: 'Events, communities and people that match your interests.' };
 
-function RecommendationsLoadingSkeleton() {
+export default async function ForYouPage() {
+  const { events, communities, people } = await getRecommendations();
+
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="animate-pulse h-40 bg-card rounded-[2rem] border border-border/50" />
-        ))}
+    <div className="space-y-12">
+      <div className="space-y-2">
+        <h1 className="text-4xl font-bold tracking-tight">For you</h1>
+        <p className="text-muted-foreground">Picked from your interests. Add more in your profile for better matches.</p>
       </div>
-      <div className="animate-pulse h-[600px] bg-card rounded-[2.5rem] border border-border/50" />
+
+      <Section title="Events" empty="There are no new events right now." isEmpty={events.length === 0}>
+        {events.map((event) => (
+          <Item key={event.id} href={`/events/${event.id}`} title={event.title} badge={event.category} detail={format(event.startDate, 'EEE d MMM, HH:mm')} reason={event.reason} />
+        ))}
+      </Section>
+
+      <Section title="Communities" empty="You have joined every open community." isEmpty={communities.length === 0}>
+        {communities.map((community) => (
+          <Item key={community.id} href={`/community/${community.id}`} title={community.name} badge={community.category} reason={community.reason} />
+        ))}
+      </Section>
+
+      <Section title="People" empty="There is nobody new to suggest." isEmpty={people.length === 0}>
+        {people.map((person) => (
+          <Card key={person.userId}>
+            <CardContent className="flex items-center gap-4 p-6">
+              <Avatar><AvatarImage src={person.image ?? undefined} alt="" /><AvatarFallback>{person.name[0]}</AvatarFallback></Avatar>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{person.name}</p>
+                <p className="text-sm text-muted-foreground">{person.conversationStarter}</p>
+              </div>
+              <Button asChild variant="outline" size="sm"><Link href={`/profile/${person.userId}`}>View</Link></Button>
+            </CardContent>
+          </Card>
+        ))}
+      </Section>
     </div>
   );
 }
 
-export default function AiRecommendationsPage() {
-  const t = useTranslations('AI');
-
+function Section({ title, empty, isEmpty, children }: { title: string; empty: string; isEmpty: boolean; children: React.ReactNode }) {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-12">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h1 className="text-4xl font-black font-headline tracking-tighter flex items-center gap-3">
-            <Sparkles className="h-10 w-10 text-primary rounded-full p-2 bg-primary/10" />
-            {t('recommendations')}
-          </h1>
-          <p className="text-xl text-muted-foreground mt-3 font-medium max-w-2xl">
-            Personalized suggestions powered by artificial intelligence to enhance your event experience and professional growth.
-          </p>
-        </div>
-      </div>
+    <section className="space-y-4">
+      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      {isEmpty ? <p className="text-muted-foreground">{empty}</p> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{children}</div>}
+    </section>
+  );
+}
 
-      {/* AI Features Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {[
-          { title: 'Smart Event Matching', icon: TrendingUp, color: 'text-emerald-500', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', desc: 'AI analyzes your preferences and behavior to suggest the most relevant events.' },
-          { title: 'Intelligent Networking', icon: Users, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20', desc: 'Connect with like-minded professionals based on skills, goals, and compatibility.' },
-          { title: 'Personalized Learning', icon: Target, color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-purple-500/20', desc: 'Curated content and learning paths tailored to your career development goals.' }
-        ].map((feature, i) => (
-            <Card key={i} className="bg-card border-border/50 rounded-[2rem] shadow-xl overflow-hidden group hover:border-primary/30 transition-all duration-300">
-                <CardHeader className="p-8 pb-4">
-                    <div className={`w-12 h-12 rounded-2xl ${feature.bg} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
-                        <feature.icon className={`h-6 w-6 ${feature.color}`} />
-                    </div>
-                    <CardTitle className="text-xl font-black font-headline">{feature.title}</CardTitle>
-                </CardHeader>
-                <CardContent className="p-8 pt-0">
-                    <p className="text-sm font-medium text-muted-foreground leading-relaxed">
-                        {feature.desc}
-                    </p>
-                </CardContent>
-            </Card>
-        ))}
-      </div>
-
-      <div className="bg-card border border-border/50 rounded-[3rem] shadow-2xl p-1 overflow-hidden">
-        <Suspense fallback={<RecommendationsLoadingSkeleton />}>
-            <AiRecommendationDashboard />
-        </Suspense>
-      </div>
-    </div>
+function Item({ href, title, badge, detail, reason }: { href: string; title: string; badge: string; detail?: string; reason: string }) {
+  return (
+    <Link href={href}>
+      <Card className="h-full transition-colors hover:border-primary">
+        <CardContent className="space-y-3 p-6">
+          <Badge variant="secondary">{badge}</Badge>
+          <p className="text-lg font-semibold leading-snug">{title}</p>
+          {detail && <p className="text-sm">{detail}</p>}
+          <p className="text-sm text-muted-foreground">{reason}</p>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }

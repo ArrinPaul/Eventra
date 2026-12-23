@@ -37,6 +37,8 @@ export const users = pgTable('users', {
   website: text('website'),
   phone: text('phone'),
   mobile: text('mobile'),
+  status: text('status').default('active').notNull(), // or 'banned'
+  banReason: text('ban_reason'),
   notificationPreferences: jsonb('notification_preferences'),
   embedding: vector('embedding'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -246,6 +248,16 @@ export const notifications = pgTable('notifications', {
 // Note: notifications are modeled as a simple users -> many(notifications) edge in `usersRelations`.
 // We intentionally avoid a dedicated `notificationsRelations` block right now because current access
 // patterns are user-centric list/read/delete operations and do not require reverse graph traversals.
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  endpoint: text('endpoint').primaryKey(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => ({
+  userIdx: index('push_subscriptions_user_idx').on(table.userId),
+})).enableRLS();
 
 export const follows = pgTable('follows', {
   followerId: text('follower_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),

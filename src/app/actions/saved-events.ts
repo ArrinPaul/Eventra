@@ -1,7 +1,7 @@
 'use server';
 
 import { and, desc, eq } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { events, savedEvents } from '@/lib/db/schema';

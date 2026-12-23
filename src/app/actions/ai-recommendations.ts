@@ -1,308 +1,149 @@
 'use server';
 
-import { createHash } from 'node:crypto';
-import { validateRole } from '@/lib/auth-utils';
-import { auth } from '@clerk/nextjs/server';
+import { and, asc, eq, gt, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { connectionRecommendationFlow, contentRecommendationFlow, generateEmbedding, recommendationFlow } from '@/lib/ai';
+import { requireAuth } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
-import { aiRecommendationCache, events, users, tickets, eventFeedback, communityMembers, communities } from '@/lib/db/schema';
-import { and, eq, ne, desc } from 'drizzle-orm';
-import { recommendationFlow, contentRecommendationFlow, connectionRecommendationFlow, generateEmbedding } from '@/lib/ai';
-import { sql } from 'drizzle-orm';
+import { aiRecommendationCache, communities, communityMembers, events, follows, tickets, users } from '@/lib/db/schema';
+import { LIVE_STATUSES } from '@/lib/event-options';
+import { wants } from '@/lib/preferences';
+import { isEnabled } from '@/lib/settings';
 
-export interface RecommendationBundle {
-	events: Array<{ id: string; title: string; category?: string; score?: number }>;
-	sessions: Array<{ id: string; title: string; track?: string; score?: number }>;
-	people: Array<{ id: string; name: string; role?: string; score?: number }>;
-}
+type Viewer = Awaited<ReturnType<typeof requireAuth>>;
 
-export type AIEventRecommendation = {
-  eventId: string;
-  relevanceScore: number;
-  reason: string;
-};
+export type EventPick = { id: string; title: string; category: string; startDate: Date; imageUrl: string | null; reason: string };
+export type CommunityPick = { id: string; name: string; category: string; reason: string };
+export type AIConnectionRecommendation = { userId: string; name: string; image: string | null; role: string; conversationStarter: string };
 
-export type AIContentRecommendation = {
-  contentId: string;
-  relevanceScore: number;
-  reason: string;
-};
+const HOURS_KEPT = 6;
 
-export type AIConnectionRecommendation = {
-  userId: string;
-  name: string;
-  image?: string | null;
-  role: string;
-  strength: number;
-  conversationStarter: string;
-};
+const splitInterests = (user: Viewer) => (user.interests ?? '').split(',').map((i) => i.trim()).filter(Boolean);
+const sharedInterest = (interests: string[], text: string) => interests.find((i) => text.toLowerCase().includes(i.toLowerCase()));
 
-const RECOMMENDATION_CACHE_TTL_MS = 1000 * 60 * 15;
+/** AI answers cost money and time, so each person's are kept for a few hours. Failures are not kept. */
+async function cached<T extends unknown[]>(userId: string, cacheKey: string, ask: () => Promise<T>): Promise<T> {
+  const mine = and(eq(aiRecommendationCache.userId, userId), eq(aiRecommendationCache.cacheKey, cacheKey));
+  const [hit] = await db
+    .select({ payload: aiRecommendationCache.payload })
+    .from(aiRecommendationCache)
+    .where(and(mine, gt(aiRecommendationCache.updatedAt, sql`now() - interval '${sql.raw(String(HOURS_KEPT))} hours'`)));
+  if (hit) return hit.payload as T;
 
-function buildRecommendationCacheKey(payload: {
-  userId: string;
-  userRole: string | null;
-  interests: string[];
-  eventIds: string[];
-}) {
-  const normalized = {
-    userId: payload.userId,
-    userRole: payload.userRole ?? 'unknown',
-    interests: payload.interests.map((interest) => interest.toLowerCase()).sort(),
-    eventIds: payload.eventIds.sort(),
-  };
-
-  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
-}
-
-function isCacheFresh(updatedAt: Date) {
-  return Date.now() - updatedAt.getTime() < RECOMMENDATION_CACHE_TTL_MS;
-}
-
-/**
- * Get personalized event recommendations using Vector search + Genkit
- */
-export async function getAIRecommendations(userId?: string): Promise<AIEventRecommendation[]> {
-  const caller = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
-  const targetUserId = userId || caller.id;
-
-  if (targetUserId !== caller.id && caller.role !== 'admin') {
-    throw new Error('Unauthorized');
+  const payload = await ask().catch(() => [] as unknown as T);
+  if (payload.length > 0) {
+    await db
+      .insert(aiRecommendationCache)
+      .values({ userId, cacheKey, payload })
+      .onConflictDoUpdate({ target: [aiRecommendationCache.userId, aiRecommendationCache.cacheKey], set: { payload, updatedAt: sql`now()` } });
   }
-
-  try {
-    // 1. Get User Profile & Embedding
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, targetUserId)
-    });
-
-    if (!user) throw new Error('User not found');
-
-    let userEmbedding = user.embedding;
-
-    // If user has no embedding, generate one from bio + interests
-    if (!userEmbedding && (user.interests || user.bio)) {
-      const textToEmbed = `${user.name} interests: ${user.interests || ''}. Bio: ${user.bio || ''}`;
-      const embeddingResult = await generateEmbedding(textToEmbed);
-      // ai.embed() resolves to [{ embedding: number[] }], not { embedding: { values } }.
-      const vector = embeddingResult?.[0]?.embedding;
-      if (vector) {
-        userEmbedding = vector;
-        // Update user record with the new embedding
-        await db.update(users).set({ embedding: userEmbedding }).where(eq(users.id, targetUserId));
-      }
-    }
-
-    // 2. Get User Interactions for context enrichment
-    const [pastRegistrations, userFeedback] = await Promise.all([
-      db.select({ eventTitle: events.title, category: events.category })
-        .from(tickets)
-        .innerJoin(events, eq(tickets.eventId, events.id))
-        .where(eq(tickets.userId, targetUserId))
-        .limit(5),
-      db.select({ rating: eventFeedback.rating, comment: eventFeedback.comment })
-        .from(eventFeedback)
-        .where(eq(eventFeedback.userId, targetUserId))
-        .limit(5)
-    ]);
-
-    // 3. Find Candidate Events via Vector Similarity (Hybrid approach)
-    let candidateEvents;
-    
-    // Get already registered event IDs to exclude
-    const registeredEventIds = pastRegistrations.map(r => r.eventTitle); // This is titles, need IDs
-    const regTickets = await db.select({ eventId: tickets.eventId }).from(tickets).where(eq(tickets.userId, targetUserId));
-    const excludedIds = regTickets.map(t => t.eventId);
-
-    if (userEmbedding) {
-      const userVector = JSON.stringify(userEmbedding);
-      candidateEvents = await db.execute(sql`
-        SELECT id, title, description, category
-        FROM events
-        WHERE status = 'published' AND visibility = 'public'
-          AND embedding IS NOT NULL
-          ${excludedIds.length > 0 ? sql`AND id NOT IN (${sql.join(excludedIds.map(id => sql`${id}`), sql`, `)})` : sql``}
-        ORDER BY embedding <=> ${userVector}::vector
-        LIMIT 15
-      `);
-    } else {
-      candidateEvents = await db
-        .select({
-          id: events.id,
-          title: events.title,
-          description: events.description,
-          category: events.category,
-        })
-        .from(events)
-        .where(and(
-          eq(events.status, 'published'),
-          eq(events.visibility, 'public'),
-          excludedIds.length > 0 ? sql`id NOT IN (${sql.join(excludedIds.map(id => sql`${id}`), sql`, `)})` : sql``
-        ))
-        .limit(15);
-    }
-
-    // 4. Run AI Recommendation Flow for final reasoning
-    const interests = user.interests
-      ? user.interests.split(',').map((i: string) => i.trim()).filter(Boolean)
-      : [];
-    
-    const enrichedInterests = Array.from(new Set([...interests, ...pastRegistrations.map(r => r.category)]));
-
-    const { recommendations } = await recommendationFlow({
-      userInterests: enrichedInterests,
-      userRole: user.role,
-      availableEvents: (candidateEvents as any).rows || (candidateEvents as any),
-    });
-
-    return (recommendations || []) as AIEventRecommendation[];
-  } catch (error) {
-    console.error('Recommendation Error:', error);
-    return [];
-  }
+  return payload;
 }
 
-/**
- * Get personalized connection suggestions (Similar tastes/interests)
- */
-export async function getAIConnectionRecommendations(userId?: string): Promise<AIConnectionRecommendation[]> {
-  const { userId: callerId } = await auth();
-  // No session means no suggestions — not an error worth crashing the caller.
-  if (!callerId) return [];
-
-  // Suggestions are derived from the target's private profile, so they are only
-  // ever computed for the caller themselves.
-  const targetUserId = callerId;
-  void userId;
-
-  try {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, targetUserId)
-    });
-
-    if (!user) {
-      console.warn(`[ai-recommendations] User not found for connections: ${targetUserId}`);
-      return [];
-    }
-
-    let userEmbedding = user.embedding;
-    if (!userEmbedding && (user.interests || user.bio)) {
-      const textToEmbed = `User Profile - Interests: ${user.interests || ''}. Bio: ${user.bio || ''}`;
-      const embeddingResult = await generateEmbedding(textToEmbed);
-      // ai.embed() resolves to [{ embedding: number[] }], not { embedding: { values } }.
-      const vector = embeddingResult?.[0]?.embedding;
-      if (vector) {
-        userEmbedding = vector;
-        await db.update(users).set({ embedding: userEmbedding }).where(eq(users.id, targetUserId));
-      }
-    }
-
-    // 1. Get similar users via vector search
-    let potentialMatches;
-    if (userEmbedding) {
-      const userVector = JSON.stringify(userEmbedding);
-      // Find top 10 users with similar interests, excluding self
-      const results = await db.execute(sql`
-        SELECT id, name, role, interests, bio, image
-        FROM users
-        WHERE id != ${targetUserId}
-          AND embedding IS NOT NULL
-        ORDER BY embedding <=> ${userVector}::vector
-        LIMIT 10
-      `);
-      potentialMatches = (results as any).rows || results;
-    } else {
-      potentialMatches = await db
-        .select({
-          id: users.id,
-          name: users.name,
-          role: users.role,
-          interests: users.interests,
-          image: users.image,
-          bio: users.bio
-        })
-        .from(users)
-        .where(ne(users.id, targetUserId))
-        .limit(10);
-    }
-
-    // 2. Filter out people they are already following/connected with
-    const userFollows = await db.execute(sql`
-      SELECT following_id FROM follows WHERE follower_id = ${targetUserId}
-    `);
-    const followingIds = new Set((((userFollows as any).rows || userFollows) as any[]).map((f: any) => f.following_id));
-    
-    const filteredMatches = (potentialMatches as any[]).filter(m => !followingIds.has(m.id));
-
-    if (filteredMatches.length === 0) return [];
-
-    // 3. Use AI to generate "Conversation Starters" and refine matches
-    const { connections } = await connectionRecommendationFlow({
-      userProfile: {
-        id: user.id,
-        name: user.name,
-        interests: user.interests,
-        role: user.role
-      },
-      network: filteredMatches.map(m => ({
-        id: m.id,
-        name: m.name,
-        interests: m.interests,
-        role: m.role
-      })),
-    });
-
-    // 4. Map back to the full user objects
-    const result: AIConnectionRecommendation[] = (connections || []).map(conn => {
-      const fullUser = filteredMatches.find(m => m.id === conn.userId);
-      return {
-        userId: conn.userId,
-        name: fullUser?.name || 'Unknown',
-        image: fullUser?.image,
-        role: fullUser?.role || 'Attendee',
-        strength: conn.strength,
-        conversationStarter: conn.conversationStarter
-      };
-    });
-
-    return result;
-  } catch (error) {
-    console.error('Connection Recommendation Error:', error);
-    return [];
-  }
+/** Turns someone's interests into numbers once, so the database can find similar events and people. */
+async function getEmbedding(user: Viewer): Promise<number[] | null> {
+  if (user.embedding) return user.embedding;
+  if (!user.interests && !user.bio) return null;
+  const vector = (await generateEmbedding(`Interests: ${user.interests ?? ''}. About: ${user.bio ?? ''}`).catch(() => null))?.[0]?.embedding;
+  if (vector) await db.update(users).set({ embedding: vector }).where(eq(users.id, user.id));
+  return vector ?? null;
 }
 
-// Additional recommendation streams (Content - Recommend Communities)
-export async function getAIContentRecommendations(userId?: string): Promise<AIContentRecommendation[]> {
-  const caller = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
-  const targetUserId = userId || caller.id;
+const byDistance = (column: typeof events.embedding | typeof users.embedding, vector: number[]) =>
+  sql`${column} <=> ${JSON.stringify(vector)}::vector nulls last`;
 
-  if (targetUserId !== caller.id && caller.role !== 'admin') {
-    throw new Error('Unauthorized');
-  }
+/** Upcoming public events this person has no ticket for. The AI picks and explains; without it, shared interests decide. */
+async function pickEvents(user: Viewer, vector: number[] | null): Promise<EventPick[]> {
+  const taken = db.select({ id: tickets.eventId }).from(tickets).where(and(eq(tickets.userId, user.id), ne(tickets.status, 'cancelled')));
+  const candidates = await db
+    .select({ id: events.id, title: events.title, description: events.description, category: events.category, startDate: events.startDate, imageUrl: events.imageUrl })
+    .from(events)
+    .where(and(inArray(events.status, LIVE_STATUSES), eq(events.visibility, 'public'), gt(events.startDate, new Date()), notInArray(events.id, taken)))
+    .orderBy(vector ? byDistance(events.embedding, vector) : asc(events.startDate))
+    .limit(15);
+  if (candidates.length === 0) return [];
 
-  try {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, targetUserId)
-    });
-
-    if (!user) throw new Error('User not found');
-
-    const interests = user.interests ? user.interests.split(',').map((i: string) => i.trim()) : [];
-
-    // Fetch communities as content
-    const availableCommunities = await db
-      .select({ id: communities.id, title: communities.name, category: communities.category })
-      .from(communities)
-      .limit(20);
-
-    const { recommendedContent } = await contentRecommendationFlow({
+  const interests = splitInterests(user);
+  const picks = await cached(user.id, 'events', async () =>
+    (await recommendationFlow({
       userInterests: interests,
-      availableContent: availableCommunities.map(c => ({ contentId: c.id, ...c })),
-    });
+      userRole: user.role,
+      availableEvents: candidates.map(({ id, title, description, category }) => ({ id, title, description, category })),
+    })).recommendations ?? []
+  );
+  const reasons = new Map(picks.map((pick) => [pick.eventId, pick.reason]));
+  const chosen = candidates.filter((c) => reasons.has(c.id));
+  return (chosen.length > 0 ? chosen : candidates).slice(0, 6).map(({ description, ...event }) => {
+    const shared = sharedInterest(interests, `${event.title} ${event.category} ${description}`);
+    return { ...event, reason: reasons.get(event.id) ?? (shared ? `Matches your interest in ${shared}` : 'Coming up soon') };
+  });
+}
 
-    return (recommendedContent || []) as AIContentRecommendation[];
-  } catch (error) {
-    console.error('Content Recommendation Error:', error);
-    return [];
-  }
+async function pickCommunities(user: Viewer): Promise<CommunityPick[]> {
+  const joined = db.select({ id: communityMembers.communityId }).from(communityMembers).where(eq(communityMembers.userId, user.id));
+  const candidates = await db
+    .select({ id: communities.id, name: communities.name, category: communities.category, description: communities.description })
+    .from(communities)
+    .where(and(eq(communities.isPrivate, false), notInArray(communities.id, joined)))
+    .orderBy(sql`${communities.memberCount} desc`)
+    .limit(20);
+  if (candidates.length === 0) return [];
+
+  const interests = splitInterests(user);
+  const picks = await cached(user.id, 'communities', async () =>
+    (await contentRecommendationFlow({
+      userInterests: interests,
+      availableContent: candidates.map((c) => ({ contentId: c.id, title: c.name, category: c.category })),
+    })).recommendedContent ?? []
+  );
+  const reasons = new Map(picks.map((pick) => [pick.contentId, pick.reason]));
+  const chosen = candidates.filter((c) => reasons.has(c.id));
+  return (chosen.length > 0 ? chosen : candidates).slice(0, 6).map(({ description, ...community }) => {
+    const shared = sharedInterest(interests, `${community.name} ${community.category} ${description}`);
+    return { ...community, reason: reasons.get(community.id) ?? (shared ? `Matches your interest in ${shared}` : 'Popular on Eventra') };
+  });
+}
+
+async function pickPeople(user: Viewer, vector: number[] | null): Promise<AIConnectionRecommendation[]> {
+  const known = db.select({ id: follows.followingId }).from(follows).where(eq(follows.followerId, user.id));
+  const candidates = await db
+    .select({ id: users.id, name: users.name, image: users.image, role: users.role, interests: users.interests })
+    .from(users)
+    .where(and(ne(users.id, user.id), eq(users.status, 'active'), wants('publicProfile'), notInArray(users.id, known)))
+    .orderBy(vector ? byDistance(users.embedding, vector) : sql`${users.points} desc`)
+    .limit(10);
+  if (candidates.length === 0) return [];
+
+  const interests = splitInterests(user);
+  const picks = await cached(user.id, 'people', async () =>
+    (await connectionRecommendationFlow({
+      userProfile: { name: user.name, interests: user.interests, role: user.role },
+      network: candidates.map(({ id, name, interests: theirs, role }) => ({ id, name, interests: theirs, role })),
+    })).connections ?? []
+  );
+  const starters = new Map(picks.map((pick) => [pick.userId, pick.conversationStarter]));
+  const chosen = candidates.filter((c) => starters.has(c.id));
+  return (chosen.length > 0 ? chosen : candidates).slice(0, 6).map((person) => {
+    const shared = sharedInterest(interests, person.interests ?? '');
+    return {
+      userId: person.id,
+      name: person.name || 'Member',
+      image: person.image,
+      role: person.role,
+      conversationStarter: starters.get(person.id) ?? (shared ? `You both like ${shared}.` : 'Say hello.'),
+    };
+  });
+}
+
+export async function getRecommendations() {
+  const user = await requireAuth();
+  if (!(await isEnabled('aiRecommendations'))) return { events: [], communities: [], people: [] };
+  const vector = await getEmbedding(user);
+  const [eventPicks, communityPicks, people] = await Promise.all([pickEvents(user, vector), pickCommunities(user), pickPeople(user, vector)]);
+  return { events: eventPicks, communities: communityPicks, people };
+}
+
+export async function getAIConnectionRecommendations(): Promise<AIConnectionRecommendation[]> {
+  const user = await requireAuth().catch(() => null);
+  if (!user || !(await isEnabled('aiRecommendations'))) return [];
+  return pickPeople(user, await getEmbedding(user));
 }

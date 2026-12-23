@@ -1,8 +1,8 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { tickets, events, waitlist, ticketTiers, notifications, users } from '@/lib/db/schema';
-import { auth } from '@clerk/nextjs/server';
+import { tickets, events, waitlist, ticketTiers, users } from '@/lib/db/schema';
+import { auth } from '@/lib/auth';
 import { randomBytes } from 'crypto';
 import { eq, and, count, desc, lt, ne, or, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
@@ -17,6 +17,7 @@ import { awardXP } from '@/lib/gamification/awards';
 import { generateQrPayload, generateEntryCode } from '@/core/utils/crypto';
 import { sendEmail, constructConfirmationEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
+import { notify } from '@/lib/notify';
 
 function getErrorText(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) {
@@ -153,13 +154,13 @@ export async function registerForEvent(eventId: string) {
         const milestones = [50, 80, 100];
 
         if (milestones.includes(percentage)) {
-          await tx.insert(notifications).values({
+          await notify({
             userId: updatedEvent.organizerId,
             title: 'Event Milestone Reached!',
             message: `Congratulations! ${updatedEvent.title} is now ${percentage}% full.`,
             type: 'achievement',
             link: `/organizer/pulse/${eventId}`
-          });
+          }, tx);
 
           await logActivity({
             userId: updatedEvent.organizerId,
@@ -171,12 +172,12 @@ export async function registerForEvent(eventId: string) {
       }
 
       // Create notification
-      await tx.insert(notifications).values({
+      await notify({
         userId: user.id,
         title: 'Registration Confirmed',
         message: `Your registration for ${event.title} is confirmed. Ticket: ${ticket.ticketNumber}`,
         type: 'success',
-      });
+      }, tx);
       return ticket;
     });
 
@@ -294,12 +295,12 @@ export async function processWaitlistReservations(eventId: string) {
           .where(eq(waitlist.id, entry.id));
         
         // Notify user about loss of spot
-        await tx.insert(notifications).values({
+        await notify({
           userId: entry.userId,
           title: 'Reservation Expired',
           message: `Your 24-hour window to claim your spot has expired.`,
           type: 'info'
-        });
+        }, tx);
 
         // Trigger next promotion
         await autoPromoteFromWaitlist(eventId, tx);

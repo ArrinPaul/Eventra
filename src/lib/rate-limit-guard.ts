@@ -1,5 +1,5 @@
 import 'server-only';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 /**

@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { activityFeed, users } from '@/lib/db/schema';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { and, eq, desc, inArray } from 'drizzle-orm';
 
 /**

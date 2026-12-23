@@ -273,7 +273,8 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 | Variable | Enables |
 | :--- | :--- |
 | `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | All AI features and embeddings |
-| `RESEND_API_KEY` | Email |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push messages. Create the keys with `npx web-push generate-vapid-keys`. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | SMS |
 | `BLOB_READ_WRITE_TOKEN` | File uploads, from a public Vercel Blob store |
 | `DATABASE_URL_UNPOOLED` | Direct connection for `npm run db:migrate` (falls back to `DATABASE_URL`) |

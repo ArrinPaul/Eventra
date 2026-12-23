@@ -1,8 +1,8 @@
 'use server';
 
 import { db } from '@/lib/db';
-import { agendaSessions, agendaBookmarks, events, users } from '@/lib/db/schema';
-import { eq, and, desc, asc, sql } from 'drizzle-orm';
+import { agendaSessions, agendaBookmarks, events, tickets } from '@/lib/db/schema';
+import { eq, and, asc, gt, ne } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth, requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
@@ -160,6 +160,27 @@ export async function getEventAgenda(eventId: string) {
   }
 }
 
+/** Upcoming sessions of the events this person has a ticket for. */
+export async function getMyAgenda() {
+  const user = await requireAuth();
+  const rows = await db
+    .select({ session: agendaSessions, eventTitle: events.title, bookmarkId: agendaBookmarks.id })
+    .from(agendaSessions)
+    .innerJoin(events, eq(events.id, agendaSessions.eventId))
+    .innerJoin(tickets, and(eq(tickets.eventId, events.id), eq(tickets.userId, user.id), ne(tickets.status, 'cancelled')))
+    .leftJoin(agendaBookmarks, and(eq(agendaBookmarks.sessionId, agendaSessions.id), eq(agendaBookmarks.userId, user.id)))
+    .where(gt(agendaSessions.endTime, new Date()))
+    .orderBy(asc(agendaSessions.startTime));
+
+  const interests = (user.interests ?? '').split(',').map((i) => i.trim()).filter(Boolean);
+  return rows.map(({ session, eventTitle, bookmarkId }) => {
+    const text = `${session.title} ${session.description ?? ''} ${session.track}`.toLowerCase();
+    return { ...session, eventTitle, isBookmarked: bookmarkId !== null, matches: interests.find((i) => text.includes(i.toLowerCase())) ?? null };
+  });
+}
+
+export type MyAgendaSession = Awaited<ReturnType<typeof getMyAgenda>>[number];
+
 /**
  * Toggle bookmark on an agenda session
  */
@@ -179,6 +200,9 @@ export async function toggleSessionBookmark(sessionId: string) {
       return { success: true, isBookmarked: false };
     }
 
+    const session = await db.query.agendaSessions.findFirst({ where: eq(agendaSessions.id, sessionId) });
+    if (!session) return { success: false, error: 'Session not found' };
+    await requireEventView(session.eventId);
     await db.insert(agendaBookmarks).values({
       sessionId: sessionId as any,
       userId: user.id,

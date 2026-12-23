@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { events, kanbanTasks } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';

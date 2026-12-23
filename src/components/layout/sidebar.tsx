@@ -45,11 +45,16 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
+import type { Feature } from '@/lib/settings';
+
 interface SidebarProps {
   className?: string;
+  features?: Partial<Record<Feature, boolean>>;
 }
 
-export function Sidebar({ className }: SidebarProps) {
+const FEATURE_OF: Record<string, Feature> = { '/chat': 'chatEnabled', '/ai-recommendations': 'aiRecommendations' };
+
+export function Sidebar({ className, features }: SidebarProps) {
   const { user, isAuthenticated, logout } = useAuth();
   const t = useTranslations('Common');
   const pathname = usePathname();
@@ -74,10 +79,11 @@ export function Sidebar({ className }: SidebarProps) {
     { href: '/search', label: 'Global Search', icon: Search },
     { href: '/organizer', label: 'Management', icon: Briefcase, roles: ['organizer', 'admin'] },
   ].filter(link => {
+    if (features?.[FEATURE_OF[link.href]] === false) return false;
     if (link.href === '/' || link.href === '/explore' || link.href === '/search' || link.href === '/map') return true;
     if (link.requireAuth && !isAuthenticated) return false;
     return !link.roles || (user && link.roles.includes(user.role));
-  }), [user, isAuthenticated]);
+  }), [user, isAuthenticated, features]);
 
   const sidebarWidth = isCollapsed ? '72px' : '260px';
   const [mobileOpen, setMobileOpen] = useState(false);

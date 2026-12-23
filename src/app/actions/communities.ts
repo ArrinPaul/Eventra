@@ -2,11 +2,12 @@
 
 import { db } from '@/lib/db';
 import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { eq, and, desc, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { validateRole } from '@/lib/auth-utils';
 import { z } from 'zod';
+import { FEATURE_OFF, isEnabled } from '@/lib/settings';
 
 import { logActivity } from '@/lib/activity-log';
 import { awardXP } from '@/lib/gamification/awards';
@@ -213,6 +214,7 @@ export async function respondToJoinRequest(communityId: string, requesterId: str
  */
 export async function createPost(rawInput: any) {
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  if (!(await isEnabled('feedEnabled'))) return { success: false, error: FEATURE_OFF };
   const validated = postSchema.safeParse(rawInput);
 
   if (!validated.success) {
@@ -288,6 +290,7 @@ export async function likePost(postId: string) {
  */
 export async function createComment(rawInput: any) {
   const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  if (!(await isEnabled('feedEnabled'))) return { success: false, error: FEATURE_OFF };
   const validated = commentSchema.safeParse(rawInput);
 
   if (!validated.success) {

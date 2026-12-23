@@ -2,7 +2,7 @@ import { getEventById } from '@/app/actions/events';
 import { processWaitlistReservations } from '@/app/actions/registrations';
 import { WaitlistClaimClient } from '@/features/events/waitlist-claim-client';
 import { notFound, redirect } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { waitlist } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';

@@ -2,11 +2,12 @@ import 'server-only';
 
 import { and, eq, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { events, notifications, rateLimits, stageMessages, stagePresence, tickets, users, waitlist } from '@/lib/db/schema';
+import { events, rateLimits, stageMessages, stagePresence, tickets, users, waitlist } from '@/lib/db/schema';
 import { constructAnnouncementEmail, constructFeedbackEmail, sendBulkEmail, type EmailPayload } from '@/core/services/email';
 import { autoPromoteFromWaitlist } from './waitlist';
 import { logger } from '@/lib/logger';
 import { wants, type Preferences } from '@/lib/preferences';
+import { notify } from '@/lib/notify';
 
 const getAttendees = (eventId: string, preference: keyof Preferences) =>
   db
@@ -25,7 +26,7 @@ async function tellAttendees(
 ) {
   const attendees = await getAttendees(eventId, preference);
   if (attendees.length === 0) return 0;
-  await db.insert(notifications).values(attendees.map(({ userId }) => ({ userId, type: 'system', ...notification })));
+  await notify(attendees.map(({ userId }) => ({ userId, type: 'system', ...notification })));
   return (await sendBulkEmail(attendees.filter((a) => a.wantsEmail).map((attendee) => ({ to: attendee.email, ...toEmail(attendee) })))).sent;
 }
 
@@ -86,12 +87,12 @@ const steps = {
     for (const entry of expired) {
       await db.transaction(async (tx) => {
         await tx.update(waitlist).set({ status: 'expired', updatedAt: new Date() }).where(eq(waitlist.id, entry.id));
-        await tx.insert(notifications).values({
+        await notify({
           userId: entry.userId,
           title: 'Reservation Expired',
           message: 'Your 24-hour window to claim your waitlist spot has expired.',
           type: 'info',
-        });
+        }, tx);
         // The freed spot must go back into the queue, not disappear.
         await autoPromoteFromWaitlist(entry.eventId, tx);
       });

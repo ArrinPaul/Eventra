@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { useWebPush } from '@/hooks/use-web-push';
 import type { Preferences } from '@/lib/preferences';
 
 const ITEMS: { key: keyof Preferences; label: string; description: string }[] = [
@@ -20,6 +21,16 @@ export default function UserPreferencesPanel({ initial }: { initial: Preferences
   const { toast } = useToast();
   const [prefs, setPrefs] = useState(initial);
   const [saving, setSaving] = useState(false);
+
+  const push = useWebPush();
+
+  const handlePush = async () => {
+    try {
+      await push.toggle();
+    } catch (error) {
+      toast({ title: 'Nothing was changed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -49,6 +60,17 @@ export default function UserPreferencesPanel({ initial }: { initial: Preferences
           ))}
         </CardContent>
       </Card>
+      {push.isSupported && (
+        <Card>
+          <CardContent className="flex items-center justify-between gap-6 p-6">
+            <div className="space-y-1">
+              <Label htmlFor="push" className="text-base">Notifications on this device</Label>
+              <p className="text-sm text-muted-foreground">Reminders, waitlist seats and announcements, even when Eventra is closed. Saved right away.</p>
+            </div>
+            <Switch id="push" checked={push.isSubscribed} disabled={push.loading} onCheckedChange={handlePush} />
+          </CardContent>
+        </Card>
+      )}
       <Button onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save changes
       </Button>

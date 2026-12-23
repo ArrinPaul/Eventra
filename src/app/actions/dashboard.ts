@@ -5,7 +5,7 @@ import { getEvents } from './events';
 import { getActivityFeed } from './feed';
 import { getUserStats, getLeaderboard } from './gamification';
 import { getAIConnectionRecommendations } from './ai-recommendations';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { validateRole } from '@/lib/auth-utils';
 
 /**
@@ -35,7 +35,7 @@ export async function getDashboardData() {
     getActivityFeed(5),
     getUserStats(userId),
     getLeaderboard(5),
-    getAIConnectionRecommendations(userId)
+    getAIConnectionRecommendations()
   ]);
 
   return {

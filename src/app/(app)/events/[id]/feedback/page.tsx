@@ -2,7 +2,7 @@ import { getEventById } from '@/app/actions/events';
 import { getFeedbackTemplates } from '@/app/actions/feedback';
 import { FeedbackSubmissionForm } from '@/features/feedback/feedback-submission-form';
 import { notFound } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 
 export default async function EventFeedbackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

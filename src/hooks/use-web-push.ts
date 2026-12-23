@@ -1,56 +1,48 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { removePushSubscription, savePushSubscription } from '@/app/actions/push';
 
+const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+
+/** Push messages for this browser. `isSupported` is false when the browser or the server cannot do it. */
 export function useWebPush() {
   const [isSupported, setIsSupported] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
-      setIsSupported(true);
-      navigator.serviceWorker.ready.then((reg) => {
-        reg.pushManager.getSubscription().then((sub) => {
-          setIsSubscribed(!!sub);
-        });
-      });
-    }
+    if (!PUBLIC_KEY || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    setIsSupported(true);
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.pushManager.getSubscription())
+      .then((subscription) => setIsSubscribed(!!subscription))
+      .catch(() => {});
   }, []);
 
-  const subscribe = async () => {
-    if (!isSupported) return false;
+  const toggle = async () => {
     setLoading(true);
     try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
-      
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        throw new Error('Notification permission was not granted');
+      await navigator.serviceWorker.register('/sw.js');
+      const { pushManager } = await navigator.serviceWorker.ready;
+      const existing = await pushManager.getSubscription();
+      if (existing) {
+        await removePushSubscription(existing.endpoint);
+        await existing.unsubscribe();
+        setIsSubscribed(false);
+        return;
       }
-
-      // Convert VAPID public key if available, or subscribe
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        // In full VAPID setups: applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY)
-      });
-
-      await fetch('/api/notifications/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscription }),
-      });
-
+      if ((await Notification.requestPermission()) !== 'granted') {
+        throw new Error('Allow notifications for this site in your browser settings.');
+      }
+      const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUBLIC_KEY });
+      await savePushSubscription(subscription.toJSON());
       setIsSubscribed(true);
-      return true;
-    } catch (error) {
-      console.warn('Web push subscription failed:', error);
-      return false;
     } finally {
       setLoading(false);
     }
   };
 
-  return { isSupported, isSubscribed, loading, subscribe };
+  return { isSupported, isSubscribed, loading, toggle };
 }

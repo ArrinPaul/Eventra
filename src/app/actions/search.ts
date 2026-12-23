@@ -3,8 +3,9 @@
 import { db } from '@/lib/db';
 import { events, users, communities, tickets } from '@/lib/db/schema';
 import { ilike, or, and, eq, inArray, sql, desc } from 'drizzle-orm';
+import { wants } from '@/lib/preferences';
 import { LIVE_STATUSES } from '@/lib/event-options';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 
 export async function globalSearch(query: string) {
   const { userId } = await auth();
@@ -45,9 +46,12 @@ export async function globalSearch(query: string) {
       })
       .from(users)
       .where(
-        or(
-          ilike(users.name, searchTerm),
-          ilike(users.email, searchTerm)
+        and(
+          wants('publicProfile'),
+          or(
+            ilike(users.name, searchTerm),
+            ilike(users.email, searchTerm)
+          )
         )
       )
       .limit(5),

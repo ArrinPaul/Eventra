@@ -5,7 +5,7 @@ import { tags, eventTags } from '@/lib/db/schema';
 import { eq, desc, sql, ilike, and } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { logger } from '@/lib/logger';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
 
 function slugify(text: string): string {

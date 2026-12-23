@@ -2,7 +2,8 @@ import 'server-only';
 
 import { and, count, eq, gt, or, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { events, notifications, users, waitlist } from '@/lib/db/schema';
+import { events, users, waitlist } from '@/lib/db/schema';
+import { notify } from '@/lib/notify';
 
 /** People who are in line for a seat or hold a reservation that has not run out. */
 export const isQueued = or(
@@ -73,13 +74,13 @@ export async function autoPromoteFromWaitlist(eventId: string, tx?: any, targetU
       .where(eq(waitlist.id, entry.id));
 
     // 3. Notify the user
-    await transaction.insert(notifications).values({
+    await notify({
       userId: entry.userId,
       title: 'A spot is available!',
       message: `A spot opened up for your waitlisted event. You have 24 hours to claim it before it goes to the next person.`,
       type: 'achievement',
       link: `/events/${eventId}/claim-spot`
-    });
+    }, transaction);
 
     return entry.userId;
   };

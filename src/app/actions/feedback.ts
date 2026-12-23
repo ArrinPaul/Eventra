@@ -5,7 +5,7 @@ import { feedbackTemplates, eventFeedback, events, notifications, tickets, users
 import { eq, and, desc, sql, avg } from 'drizzle-orm';
 import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { sendBulkEmail, constructFeedbackEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 

@@ -1,5 +1,5 @@
 import { GamificationClient } from '@/features/gamification/gamification-client';
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/lib/auth';
 import { getUserBadges, getUserStats } from '@/app/actions/gamification';
 import { db } from '@/lib/db';
 import { badges } from '@/lib/db/schema';
