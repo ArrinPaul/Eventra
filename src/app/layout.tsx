@@ -5,9 +5,6 @@ import { Toaster } from '@/components/ui/toaster';
 import { NotificationWatcher } from '@/features/notifications/notification-watcher';
 import { Anton, Archivo, IBM_Plex_Mono } from 'next/font/google';
 import { baseMetadata, viewport as seoViewport, generateOrganizationSchema } from '@/core/services/seo';
-import { NextIntlClientProvider } from 'next-intl';
-import { getUserLocale } from '@/core/services/locale-service';
-import { getMessages } from 'next-intl/server';
 import { ClerkProvider } from '@clerk/nextjs';
 
 const fontSans = Archivo({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -25,13 +22,11 @@ export const metadata: Metadata = {
   description: 'Find events, get a ticket and check in with your phone. Organizers run registration, check-in, sessions and certificates in one place.',
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getUserLocale();
-  const messages = await getMessages();
   const organizationSchema = generateOrganizationSchema();
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
@@ -41,7 +36,7 @@ export default async function RootLayout({
 
   return (
     <ClerkProvider publishableKey={publishableKey}>
-      <html lang={locale} suppressHydrationWarning className={`${fontSans.variable} ${fontMono.variable} ${fontPoster.variable}`}>
+      <html lang="en" suppressHydrationWarning className={`${fontSans.variable} ${fontMono.variable} ${fontPoster.variable}`}>
         <head>
           <script
             type="application/ld+json"
@@ -49,13 +44,11 @@ export default async function RootLayout({
           />
         </head>
         <body className="font-sans antialiased bg-background text-foreground">
-          <NextIntlClientProvider locale={locale} messages={messages}>
-            <Providers>
-              {children}
-              <NotificationWatcher />
-              <Toaster />
-            </Providers>
-          </NextIntlClientProvider>
+          <Providers>
+            {children}
+            <NotificationWatcher />
+            <Toaster />
+          </Providers>
         </body>
       </html>
     </ClerkProvider>

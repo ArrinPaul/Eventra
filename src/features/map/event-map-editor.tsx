@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useCallback } from 'react';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,8 +16,16 @@ import {
 import { useStorage } from '@/lib/storage';
 import { saveEventMap, type MapEdge, type MapNodeInput } from '@/app/actions/event-maps';
 import { NODE_CATEGORY_CONFIG } from './node-icon-map';
-import MapNodePalette, { type EditorMode } from './map-node-palette';
-import { Upload, Save, Trash2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { X } from 'lucide-react';
+
+type EditorMode = 'place' | 'connect' | 'select';
+const HELP: Record<EditorMode, string> = {
+  place: 'Click on the picture to add a place.',
+  connect: 'Click two places you can walk between.',
+  select: 'Click a place to change its name.',
+};
 
 interface EventMapEditorProps {
   eventId: string;
@@ -40,6 +49,7 @@ interface EventMapEditorProps {
 
 export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
   const { uploadFile } = useStorage();
+  const { toast } = useToast();
   const svgRef = useRef<SVGSVGElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -87,7 +97,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
       };
       img.src = url;
     } catch (err) {
-      console.error('Map image upload failed:', err);
+      toast({ title: 'The picture was not uploaded', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
     } finally {
       e.target.value = '';
     }
@@ -181,240 +191,113 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
   const handleSave = async () => {
     if (!imageUrl || !imageWidth || !imageHeight) return;
     setSaving(true);
-    await saveEventMap(eventId, {
-      imageUrl,
-      imageWidth,
-      imageHeight,
-      nodes,
-      edges,
-    });
+    const result = await saveEventMap(eventId, { imageUrl, imageWidth, imageHeight, nodes, edges }).catch(() => null);
     setSaving(false);
+    toast(result?.success ? { title: 'Map saved' } : { title: 'The map was not saved', description: 'Try again in a moment.', variant: 'destructive' });
   };
 
+  const file = <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />;
+  if (!imageUrl) {
+    return (
+      <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-72 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-card hover:border-notion-ink">
+        {file}
+        <span className="text-body-sm font-medium text-notion-ink">Choose a picture of the floor plan</span>
+        <span className="text-caption text-notion-ink-muted">Then you mark the rooms and the ways between them</span>
+      </button>
+    );
+  }
+
+  // Marks keep the same size on screen for small and large pictures.
+  const unit = imageWidth / 100;
+  const at = (node: { x: number; y: number }) => ({ x: (node.x / 100) * imageWidth, y: (node.y / 100) * imageHeight });
+
   return (
-    <div className="flex h-[700px] border rounded-lg overflow-hidden">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleImageUpload}
-      />
-
-      {/* Sidebar */}
-      <div className="w-72 border-r p-4 overflow-y-auto space-y-4">
-        <MapNodePalette
-          mode={mode}
-          onModeChange={setMode}
-          connectFrom={connectFrom}
-          selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-        />
-
-        {/* Node list */}
-        <div>
-          <h3 className="text-sm font-semibold mb-2">Places ({nodes.length})</h3>
-          <div className="space-y-1 max-h-48 overflow-y-auto">
-            {nodes.map(node => (
-              <div
-                key={node.id}
-                className={`flex items-center justify-between px-2 py-1 rounded text-xs cursor-pointer ${
-                  selectedNodeId === node.id ? 'bg-primary/10' : 'hover:bg-muted'
-                }`}
-                onClick={() => node.id && setSelectedNodeId(node.id)}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: node.color }}
-                  />
-                  <span className="truncate">{node.name}</span>
-                </div>
-                <button
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={(e) => { e.stopPropagation(); if (node.id) handleDeleteNode(node.id); }}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      {file}
+      <div>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <Tabs value={mode} onValueChange={(value) => { setMode(value as EditorMode); setConnectFrom(null); }}>
+            <TabsList><TabsTrigger value="place">Add places</TabsTrigger><TabsTrigger value="connect">Draw ways</TabsTrigger><TabsTrigger value="select">Change names</TabsTrigger></TabsList>
+          </Tabs>
+          <p className="text-caption text-notion-ink-muted">{connectFrom ? 'Now click the second place.' : HELP[mode]}</p>
         </div>
-
-        {/* Edge list */}
-        <div>
-          <h3 className="text-sm font-semibold mb-2">Paths ({edges.length})</h3>
-          <div className="space-y-1 max-h-32 overflow-y-auto">
-            {edges.map((edge, i) => {
-              const fromNode = nodes.find(n => n.id === edge.from);
-              const toNode = nodes.find(n => n.id === edge.to);
-              return (
-                <div key={i} className="flex items-center justify-between px-2 py-1 rounded text-xs bg-muted/50">
-                  <span>{fromNode?.name} &rarr; {toNode?.name}</span>
-                  <button
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => setEdges(prev => prev.filter((_, j) => j !== i))}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Canvas */}
-      <div className="flex-1 relative overflow-hidden bg-muted">
-        {imageUrl ? (
-          <svg
-            ref={svgRef}
-            viewBox={`0 0 ${imageWidth} ${imageHeight}`}
-            className="w-full h-full"
-            style={{ cursor: mode === 'place' ? 'crosshair' : 'default' }}
-            onClick={handleSvgClick}
-          >
+        <div className="overflow-auto rounded-xl border border-border bg-white">
+          <svg ref={svgRef} viewBox={`0 0 ${imageWidth} ${imageHeight}`} className={`block w-full min-w-[560px] ${mode === 'place' ? 'cursor-crosshair' : ''}`} onClick={handleSvgClick}>
             <image href={imageUrl} width={imageWidth} height={imageHeight} />
-
-            {/* Edges */}
             {edges.map((edge, i) => {
-              const fromNode = nodes.find(n => n.id === edge.from);
-              const toNode = nodes.find(n => n.id === edge.to);
-              if (!fromNode || !toNode) return null;
-              return (
-                <line
-                  key={i}
-                  x1={(fromNode.x / 100) * imageWidth}
-                  y1={(fromNode.y / 100) * imageHeight}
-                  x2={(toNode.x / 100) * imageWidth}
-                  y2={(toNode.y / 100) * imageHeight}
-                  stroke="#3b82f6"
-                  strokeWidth="3"
-                  strokeDasharray={connectFrom ? "8 4" : "none"}
-                  opacity="0.7"
-                />
-              );
+              const from = nodes.find((n) => n.id === edge.from);
+              const to = nodes.find((n) => n.id === edge.to);
+              if (!from || !to) return null;
+              return <line key={i} x1={at(from).x} y1={at(from).y} x2={at(to).x} y2={at(to).y} stroke="#C8351C" strokeWidth={unit * 0.4} strokeDasharray={`${unit} ${unit * 0.6}`} />;
             })}
-
-            {/* Nodes */}
             {nodes.map((node) => {
-              const px = (node.x / 100) * imageWidth;
-              const py = (node.y / 100) * imageHeight;
-              const isHighlighted = connectFrom === node.id || selectedNodeId === node.id;
+              const { x, y } = at(node);
+              const active = connectFrom === node.id || selectedNodeId === node.id;
               return (
-                <g
-                  key={node.id}
-                  onClick={(e) => { e.stopPropagation(); if (node.id) handleNodeClick(node.id); }}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <circle
-                    cx={px}
-                    cy={py}
-                    r={isHighlighted ? 16 : 12}
-                    fill={node.color || '#6366f1'}
-                    stroke="#fff"
-                    strokeWidth="3"
-                  />
-                  <text
-                    x={px}
-                    y={py + 4}
-                    textAnchor="middle"
-                    className="text-xs font-semibold fill-white pointer-events-none"
-                  >
-                    {node.icon || 'L'}
-                  </text>
-                  <text
-                    x={px}
-                    y={py + 30}
-                    textAnchor="middle"
-                    className="text-xs font-medium fill-foreground pointer-events-none"
-                  >
-                    {node.name.length > 12 ? node.name.substring(0, 10) + '...' : node.name}
-                  </text>
+                <g key={node.id} className="cursor-pointer" onClick={(e) => { e.stopPropagation(); if (node.id) handleNodeClick(node.id); }}>
+                  <circle cx={x} cy={y} r={unit * (active ? 1.5 : 1.1)} fill={active ? '#C8351C' : '#16120E'} stroke="#fff" strokeWidth={unit * 0.35} />
+                  <text x={x} y={y + unit * 3.2} textAnchor="middle" fontSize={unit * 1.7} fontWeight="600" fill="#16120E" stroke="#fff" strokeWidth={unit * 0.4} paintOrder="stroke">{node.name}</text>
                 </g>
               );
             })}
           </svg>
-        ) : (
-          <div className="flex items-center justify-center h-full">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex flex-col items-center gap-4 p-6 border-2 border-dashed rounded-lg hover:border-primary/50 transition-colors"
-            >
-              <Upload className="h-12 w-12 text-muted-foreground" />
-              <div className="text-center">
-                <p className="font-medium">Upload map image</p>
-                <p className="text-sm text-muted-foreground">
-                  Floor plan, venue layout, or campus map
-                </p>
-              </div>
-            </button>
-          </div>
-        )}
-
-        {/* Save button */}
-        {imageUrl && (
-          <div className="absolute bottom-4 right-4 z-10">
-            <Button onClick={handleSave} disabled={saving || !imageUrl}>
-              <Save className="h-4 w-4 mr-2" />
-              {saving ? 'Saving...' : 'Save map'}
-            </Button>
-          </div>
-        )}
+        </div>
       </div>
 
-      {/* Node Dialog */}
+      <aside className="space-y-6">
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={handleSave} disabled={saving}>{saving ? 'Saving' : 'Save map'}</Button>
+          <Button variant="outline" onClick={() => fileInputRef.current?.click()} title="This starts the map again">New picture</Button>
+        </div>
+        <section>
+          <h2 className="text-title text-notion-ink">Places</h2>
+          {nodes.length === 0 ? <p className="mt-1 text-caption text-notion-ink-muted">None yet.</p> : (
+            <ul className="mt-2 divide-y divide-border">
+              {nodes.map((node) => (
+                <li key={node.id} className="flex items-center gap-2 py-1.5 text-body-sm">
+                  <span className="min-w-0 flex-1 truncate">{node.name}</span>
+                  <span className="text-caption text-notion-ink-muted">{NODE_CATEGORY_CONFIG[node.category ?? 'location']?.label}</span>
+                  <button type="button" aria-label={`Remove ${node.name}`} className="rounded-sm p-1 text-notion-ink-muted hover:bg-muted hover:text-notion-ink" onClick={() => node.id && handleDeleteNode(node.id)}><X className="h-3.5 w-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {edges.length > 0 && (
+          <section>
+            <h2 className="text-title text-notion-ink">Ways</h2>
+            <ul className="mt-2 divide-y divide-border">
+              {edges.map((edge, i) => {
+                const label = `${nodes.find((n) => n.id === edge.from)?.name} to ${nodes.find((n) => n.id === edge.to)?.name}`;
+                return (
+                  <li key={i} className="flex items-center gap-2 py-1.5 text-body-sm">
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    <button type="button" aria-label={`Remove ${label}`} className="rounded-sm p-1 text-notion-ink-muted hover:bg-muted hover:text-notion-ink" onClick={() => setEdges((all) => all.filter((_, j) => j !== i))}><X className="h-3.5 w-3.5" /></button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </aside>
+
       <Dialog open={showNodeDialog} onOpenChange={setShowNodeDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editingNode ? 'Edit place' : 'Add place'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Name</Label>
-              <Input
-                value={nodeName}
-                onChange={(e) => setNodeName(e.target.value)}
-                placeholder="e.g. Main Stage, Booth A1"
-              />
-            </div>
-            <div>
-              <Label>Description (optional)</Label>
-              <Textarea
-                value={nodeDescription}
-                onChange={(e) => setNodeDescription(e.target.value)}
-                placeholder="What is here?"
-              />
-            </div>
+        <DialogContent className="max-w-md">
+          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); handleSaveNode(); }}>
+            <DialogHeader><DialogTitle>{editingNode ? 'Change this place' : 'Add a place'}</DialogTitle></DialogHeader>
+            <div className="space-y-1.5"><Label htmlFor="place-name">Name</Label><Input id="place-name" required maxLength={60} value={nodeName} onChange={(e) => setNodeName(e.target.value)} /></div>
             {!editingNode && (
-              <div>
-                <Label>Category</Label>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {Object.entries(NODE_CATEGORY_CONFIG).map(([key, config]) => (
-                    <button
-                      key={key}
-                      className={`px-3 py-1 rounded-full text-xs border transition-colors ${
-                        selectedCategory === key
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'border-muted-foreground/30 hover:border-primary'
-                      }`}
-                      onClick={() => setSelectedCategory(key)}
-                    >
-                      {config.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="place-kind">Kind</Label>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger id="place-kind"><SelectValue /></SelectTrigger>
+                  <SelectContent>{Object.entries(NODE_CATEGORY_CONFIG).map(([value, { label }]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+                </Select>
               </div>
             )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowNodeDialog(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveNode} disabled={!nodeName.trim()}>
-              {editingNode ? 'Update' : 'Add'}
-            </Button>
-          </DialogFooter>
+            <div className="space-y-1.5"><Label htmlFor="place-info">What is here? (optional)</Label><Textarea id="place-info" maxLength={300} rows={2} value={nodeDescription} onChange={(e) => setNodeDescription(e.target.value)} /></div>
+            <DialogFooter><Button type="submit" disabled={!nodeName.trim()}>{editingNode ? 'Save' : 'Add'}</Button></DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

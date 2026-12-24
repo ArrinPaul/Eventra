@@ -7,7 +7,6 @@ import { useForm, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { addDays, format } from 'date-fns';
 import * as z from 'zod';
-import { ImagePlus, Loader2, Sparkles } from 'lucide-react';
 import { createEvent, updateEvent } from '@/app/actions/events';
 import { getAIEventPlan, getAISchedulingRecommendations } from '@/app/actions/event-planning';
 import { Button } from '@/components/ui/button';
@@ -156,24 +155,23 @@ export function EventForm({ event }: { event: EventraEvent | null }) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <div className="space-y-2">
-          <p className="text-sm font-medium">Cover image</p>
+          <p className="text-body-sm font-medium">Cover picture</p>
           {imageUrl ? (
             <div className="space-y-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-muted">
+              <div className="relative aspect-[5/2] w-full overflow-hidden rounded-xl border border-border bg-muted">
                 <Image src={imageUrl} alt="Event cover" fill className="object-cover" />
               </div>
-              <Button type="button" variant="outline" onClick={() => setImageUrl('')}>Remove image</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setImageUrl('')}>Remove picture</Button>
             </div>
           ) : (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-muted/20 hover:border-primary/40"
+              className="flex aspect-[5/2] w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-card hover:border-notion-ink"
             >
-              {uploading ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <ImagePlus className="h-8 w-8 text-muted-foreground" />}
-              <span className="font-medium">Upload an image</span>
-              <span className="text-sm text-muted-foreground">PNG, JPG, WebP or GIF, up to 10 MB</span>
+              <span className="text-body-sm font-medium text-notion-ink">{uploading ? 'Uploading' : 'Choose a cover picture'}</span>
+              <span className="text-caption text-notion-ink-muted">PNG, JPG, WebP or GIF, up to 10 MB</span>
             </button>
           )}
           <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={handleImageUpload} />
@@ -205,8 +203,7 @@ export function EventForm({ event }: { event: EventraEvent | null }) {
             <div className="flex items-center justify-between gap-4">
               <FormLabel>Description</FormLabel>
               <Button type="button" variant="outline" size="sm" onClick={() => askAI('plan')} disabled={thinking !== null}>
-                {thinking === 'plan' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                Write with AI
+                {thinking === 'plan' ? 'Writing' : 'Write with AI'}
               </Button>
             </div>
             <FormControl><Textarea rows={8} {...field} /></FormControl>
@@ -222,10 +219,9 @@ export function EventForm({ event }: { event: EventraEvent | null }) {
             <TextField control={form.control} name="endTime" label="End time" type="time" />
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => askAI('time')} disabled={thinking !== null}>
-            {thinking === 'time' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-            Suggest a good time
+            {thinking === 'time' ? 'Thinking' : 'Suggest a good time'}
           </Button>
-          {timeAdvice && <p className="text-sm text-muted-foreground">{timeAdvice}</p>}
+          {timeAdvice && <p className="text-body-sm text-notion-ink-muted">{timeAdvice}</p>}
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
@@ -267,12 +263,11 @@ export function EventForm({ event }: { event: EventraEvent | null }) {
             ]}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">This event is {event.status}, so its status cannot be changed here.</p>
+          <p className="text-body-sm text-notion-ink-muted">This event is {event.status}, so its status cannot be changed here.</p>
         )}
 
-        <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting || uploading}>
-          {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {event ? 'Save changes' : 'Create event'}
+        <Button type="submit" size="lg" disabled={form.formState.isSubmitting || uploading}>
+          {form.formState.isSubmitting ? 'Saving' : event ? 'Save changes' : 'Create event'}
         </Button>
       </form>
     </Form>

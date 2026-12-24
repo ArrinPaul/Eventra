@@ -83,20 +83,20 @@ export function ChatClient({ me, initialRooms, initialRoomId }: ChatClientProps)
   const current = useRef(roomId);
   current.current = roomId;
 
-  const toEnd = () => requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight }));
-  const add = (fresh: Message[]) => setMessages((old) => {
+  const toEnd = useCallback(() => { requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight })); }, []);
+  const add = useCallback((fresh: Message[]) => setMessages((old) => {
     const known = new Set(old?.map((m) => m.message.id));
     const extra = fresh.filter((m) => !known.has(m.message.id));
     if (extra.length === 0 && old) return old;
     toEnd();
     return [...(old ?? []), ...extra];
-  });
+  }), [toEnd]);
 
   const refresh = useCallback(async () => {
     if (!roomId) return;
     const latest = await getChatMessages(roomId);
     if (current.current === roomId) add(latest);
-  }, [roomId]);
+  }, [roomId, add]);
 
   useEffect(() => { setMessages(null); refresh(); }, [refresh]);
   usePolling(refresh, 4000, !!roomId);

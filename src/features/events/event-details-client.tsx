@@ -29,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { AnnouncementBanner } from './announcement-banner';
 import { EventDiscussionBoard } from './event-discussion-board';
 import { EventGallery } from './event-gallery';
+import { EventNews } from './event-news';
 import { EventPolls } from './event-polls';
 import { EventReactions } from './event-reactions';
 
@@ -122,7 +123,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
         {canManage && (
           <>
             <Button size="sm" variant="ghost" onClick={clone} disabled={busy === 'clone'}>Copy</Button>
-            <Button size="sm" variant="outline" asChild><Link href={`/events/${eventId}/report`}>Report</Link></Button>
+            <Button size="sm" variant="outline" asChild><Link href={`/organizer/collab/${eventId}`}>Guests</Link></Button>
             <Button size="sm" asChild><Link href={`/events/${eventId}/edit`}>Edit event</Link></Button>
           </>
         )}
@@ -146,7 +147,9 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
               {canManage && !event.summary && (
                 <Button size="sm" variant="outline" onClick={summarize} disabled={busy === 'summary'}>{busy === 'summary' ? 'Writing' : 'Add a short summary'}</Button>
               )}
+              <EventNews eventId={eventId} />
               <EventReactions eventId={eventId} />
+              {user && !canManage && <p className="text-caption text-notion-ink-muted">Something wrong? <Link href={`/events/${eventId}/issues`} className="underline underline-offset-4 hover:text-notion-ink">Tell the organizer</Link></p>}
             </TabsContent>
             <TabsContent value="agenda"><MultiTrackAgenda eventId={eventId} eventTitle={event.title} /></TabsContent>
             <TabsContent value="discussion"><EventDiscussionBoard eventId={eventId} canManage={canManage} /></TabsContent>

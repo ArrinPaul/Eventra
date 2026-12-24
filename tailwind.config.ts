@@ -122,6 +122,10 @@ export default {
         '3xl': '16px',
         full: '9999px',
       },
+      keyframes: {
+        'stage-reaction': { from: { transform: 'translateY(0)', opacity: '1' }, to: { transform: 'translateY(-240px)', opacity: '0' } },
+      },
+      animation: { 'stage-reaction': 'stage-reaction 2.2s ease-out forwards' },
       boxShadow: {
         'notion-soft': '0 1px 2px rgb(22 18 14 / 0.05)',
         'notion-elevated': '0 8px 24px -8px rgb(22 18 14 / 0.18)',

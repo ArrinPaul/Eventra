@@ -1,320 +1,93 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { findDynamicPath, type PathStep } from './pathfinding';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/core/utils/utils';
 import { NODE_CATEGORY_CONFIG } from './node-icon-map';
-import { type DynamicMapNode } from './types';
-import { Navigation, MapPin, Clock, ArrowRight } from 'lucide-react';
+import { findDynamicPath } from './pathfinding';
+import type { DynamicMapNode } from './types';
 
-interface MapEvent {
-  id: string;
-  title: string;
-  nodeId: string;
-  startTime: string;
-  endTime: string;
-}
-
+interface Place { id: string; name: string; description: string | null; category: string; x: number; y: number }
 interface EventMapViewerProps {
-  map: {
-    imageUrl: string;
-    imageWidth: number;
-    imageHeight: number;
-    edges: Array<{ from: string; to: string }>;
-    nodes: Array<{
-      id: string;
-      name: string;
-      description: string | null;
-      category: string;
-      x: number;
-      y: number;
-      icon: string;
-      color: string;
-    }>;
-  };
-  events?: MapEvent[];
+  map: { imageUrl: string; imageWidth: number; imageHeight: number; edges: { from: string; to: string }[]; nodes: Place[] };
 }
 
-export function EventMapViewer({ map, events = [] }: EventMapViewerProps) {
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [navigationTarget, setNavigationTarget] = useState<string | null>(null);
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+function PlaceSelect({ id, label, places, value, onChange }: { id: string; label: string; places: Place[]; value: string | null; onChange: (id: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value ?? ''} onValueChange={onChange}>
+        <SelectTrigger id={id}><SelectValue placeholder="Choose a place" /></SelectTrigger>
+        <SelectContent>{places.map((place) => <SelectItem key={place.id} value={place.id}>{place.name}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
+}
 
-  const currentPath = useMemo(() => {
-    if (!selectedNodeId || !navigationTarget) return [];
-    return findDynamicPath(selectedNodeId, navigationTarget, map.nodes as DynamicMapNode[], map.edges);
-  }, [selectedNodeId, navigationTarget, map.nodes, map.edges]);
+export function EventMapViewer({ map }: EventMapViewerProps) {
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const places = useMemo(() => [...map.nodes].sort((a, b) => a.name.localeCompare(b.name)), [map.nodes]);
+  const path = useMemo(() => (from && to && from !== to ? findDynamicPath(from, to, map.nodes as DynamicMapNode[], map.edges) : []), [from, to, map]);
 
-  const eventsByNode = useMemo(() => {
-    const now = new Date();
-    const map = new Map<string, MapEvent[]>();
-    for (const ev of events) {
-      const start = new Date(ev.startTime);
-      const end = new Date(ev.endTime);
-      if (now >= start && now <= end) {
-        if (!map.has(ev.nodeId)) map.set(ev.nodeId, []);
-        map.get(ev.nodeId)!.push(ev);
-      }
-    }
-    return map;
-  }, [events]);
-
-  const handleNodeInteraction = (nodeId: string) => {
-    if (selectedNodeId === null) {
-      setSelectedNodeId(nodeId);
-    } else if (navigationTarget === null && nodeId !== selectedNodeId) {
-      setNavigationTarget(nodeId);
-    } else {
-      setSelectedNodeId(nodeId);
-      setNavigationTarget(null);
-    }
+  // Marks keep the same size on screen for small and large pictures.
+  const unit = map.imageWidth / 100;
+  const at = (id: string) => {
+    const place = map.nodes.find((n) => n.id === id)!;
+    return { x: (place.x / 100) * map.imageWidth, y: (place.y / 100) * map.imageHeight };
   };
-
-  const clearNavigation = () => {
-    setSelectedNodeId(null);
-    setNavigationTarget(null);
-  };
-
-  const selectedNode = selectedNodeId ? map.nodes.find(n => n.id === selectedNodeId) : null;
-  const targetNode = navigationTarget ? map.nodes.find(n => n.id === navigationTarget) : null;
+  const pick = (id: string) => (!from || (from && to) ? (setFrom(id), setTo(null)) : id !== from && setTo(id));
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
-      {/* Map area */}
-      <div className="flex-1 relative rounded-xl overflow-hidden border bg-muted">
-        <svg
-          viewBox={`0 0 ${map.imageWidth} ${map.imageHeight}`}
-          className="w-full h-full"
-          style={{ maxHeight: '70vh' }}
-        >
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="overflow-auto rounded-xl border border-border bg-white">
+        <svg viewBox={`0 0 ${map.imageWidth} ${map.imageHeight}`} className="block w-full min-w-[560px]" role="group" aria-label="Venue map">
           <image href={map.imageUrl} width={map.imageWidth} height={map.imageHeight} />
-
-          {/* Edges */}
-          {map.edges.map((edge, i) => {
-            const from = map.nodes.find(n => n.id === edge.from);
-            const to = map.nodes.find(n => n.id === edge.to);
-            if (!from || !to) return null;
-            const isInPath = currentPath.some(p => p.nodeId === edge.from) &&
-                             currentPath.some(p => p.nodeId === edge.to);
-            return (
-              <line
-                key={i}
-                x1={(from.x / 100) * map.imageWidth}
-                y1={(from.y / 100) * map.imageHeight}
-                x2={(to.x / 100) * map.imageWidth}
-                y2={(to.y / 100) * map.imageHeight}
-                stroke={isInPath ? '#22c55e' : '#94a3b8'}
-                strokeWidth={isInPath ? 5 : 2}
-                opacity={isInPath ? 1 : 0.4}
-              />
-            );
-          })}
-
-          {/* Navigation path overlay */}
-          {currentPath.length >= 2 && (
-            <polyline
-              points={currentPath.map(p => {
-                const node = map.nodes.find(n => n.id === p.nodeId)!;
-                return `${(node.x / 100) * map.imageWidth},${(node.y / 100) * map.imageHeight}`;
-              }).join(' ')}
-              fill="none"
-              stroke="#22c55e"
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray="12 6"
-              className=""
-            />
+          {path.length > 1 && (
+            <polyline points={path.map((step) => { const p = at(step.nodeId); return `${p.x},${p.y}`; }).join(' ')} fill="none" stroke="#C8351C" strokeWidth={unit * 0.7} strokeLinecap="round" strokeLinejoin="round" />
           )}
-
-          {/* Nodes */}
-          {map.nodes.map((node) => {
-            const px = (node.x / 100) * map.imageWidth;
-            const py = (node.y / 100) * map.imageHeight;
-            const liveCount = eventsByNode.get(node.id)?.length || 0;
-            const isStart = currentPath[0]?.nodeId === node.id;
-            const isEnd = currentPath[currentPath.length - 1]?.nodeId === node.id;
-            const isSelected = selectedNodeId === node.id;
-            const isHovered = hoveredNodeId === node.id;
-
+          {map.nodes.map((place) => {
+            const { x, y } = at(place.id);
+            const active = place.id === from || place.id === to;
             return (
-              <g
-                key={node.id}
-                onClick={() => handleNodeInteraction(node.id)}
-                onMouseEnter={() => setHoveredNodeId(node.id)}
-                onMouseLeave={() => setHoveredNodeId(null)}
-                style={{ cursor: 'pointer' }}
-              >
-                {/* Live event pulse */}
-                {liveCount > 0 && (
-                  <circle cx={px} cy={py} r="24" fill="#ef4444" opacity="0.2" className="" />
-                )}
-
-                {/* Selection ring */}
-                {(isSelected || isStart) && (
-                  <circle cx={px} cy={py} r="20" fill="none" stroke="#22c55e" strokeWidth="3" opacity="0.5" />
-                )}
-                {isEnd && (
-                  <circle cx={px} cy={py} r="20" fill="none" stroke="#ef4444" strokeWidth="3" opacity="0.5" />
-                )}
-
-                {/* Node circle */}
-                <circle
-                  cx={px}
-                  cy={py}
-                  r={isStart || isEnd ? 18 : isHovered ? 16 : 14}
-                  fill={isStart ? '#22c55e' : isEnd ? '#ef4444' : node.color}
-                  stroke="#fff"
-                  strokeWidth="3"
-                />
-
-                {/* Category symbol */}
-                <text
-                  x={px}
-                  y={py + 4}
-                  textAnchor="middle"
-                  className="text-xs font-semibold fill-white pointer-events-none"
-                >
-                  {NODE_CATEGORY_CONFIG[node.category]?.symbol || 'L'}
-                </text>
-
-                {/* Label */}
-                <text
-                  x={px}
-                  y={py + 32}
-                  textAnchor="middle"
-                  className="text-xs font-semibold fill-foreground pointer-events-none"
-                >
-                  {node.name}
-                </text>
-
-                {/* Live event badge */}
-                {liveCount > 0 && (
-                  <>
-                    <circle cx={px + 14} cy={py - 14} r="8" fill="#ef4444" />
-                    <text
-                      x={px + 14}
-                      y={py - 10}
-                      textAnchor="middle"
-                      className="text-xs font-semibold fill-white pointer-events-none"
-                    >
-                      {liveCount}
-                    </text>
-                  </>
-                )}
+              <g key={place.id} onClick={() => pick(place.id)} className="cursor-pointer">
+                <circle cx={x} cy={y} r={unit * (active ? 1.5 : 1.1)} fill={active ? '#C8351C' : '#16120E'} stroke="#fff" strokeWidth={unit * 0.35} />
+                <text x={x} y={y + unit * 3.2} textAnchor="middle" fontSize={unit * 1.7} fontWeight="600" fill="#16120E" stroke="#fff" strokeWidth={unit * 0.4} paintOrder="stroke">{place.name}</text>
               </g>
             );
           })}
         </svg>
       </div>
 
-      {/* Sidebar */}
-      <div className="w-80 space-y-4">
-        {/* Status */}
-        {selectedNode && !navigationTarget && (
-          <div className="p-4 rounded-lg border bg-data-positive-soft">
-            <div className="flex items-center gap-2 text-sm font-medium text-data-positive">
-              <MapPin className="h-4 w-4" />
-              You are at: {selectedNode.name}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Now pick where you want to go
-            </p>
-          </div>
-        )}
-
-        {/* Navigation directions */}
-        {currentPath.length >= 2 && (
-          <div className="p-4 rounded-lg border space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Navigation className="h-4 w-4" />
-                Navigation
-              </div>
-              <Button size="sm" variant="ghost" onClick={clearNavigation}>
-                Clear
-              </Button>
-            </div>
-
-            <div className="text-xs text-muted-foreground">
-              {selectedNode?.name} &rarr; {targetNode?.name}
-            </div>
-
-            <div className="space-y-2">
-              {currentPath.map((step, i) => (
-                <div key={step.nodeId} className="flex items-start gap-2">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold text-white flex-shrink-0 ${
-                    i === 0 ? 'bg-data-positive' : i === currentPath.length - 1 ? 'bg-data-negative' : 'bg-primary'
-                  }`}>
-                    {i === 0 ? 'A' : i === currentPath.length - 1 ? 'B' : i}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium">{step.name}</p>
-                    <p className="text-xs text-muted-foreground">{step.instruction}</p>
-                  </div>
-                  {step.distance > 0 && (
-                    <span className="text-xs text-muted-foreground flex-shrink-0">
-                      ~{step.distance}m
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Selected node info */}
-        {selectedNode && (
-          <div className="p-4 rounded-lg border space-y-2">
-            <h3 className="font-semibold">{selectedNode.name}</h3>
-            {selectedNode.description && (
-              <p className="text-sm text-muted-foreground">{selectedNode.description}</p>
-            )}
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{ backgroundColor: selectedNode.color }}
-              />
-              {NODE_CATEGORY_CONFIG[selectedNode.category]?.label || selectedNode.category}
-            </div>
-            {eventsByNode.get(selectedNode.id)?.map(ev => (
-              <div key={ev.id} className="flex items-center gap-2 text-xs p-2 bg-muted rounded">
-                <Clock className="h-3 w-3" />
-                <span className="truncate">{ev.title}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* All nodes */}
-        <div className="p-4 rounded-lg border">
-          <h3 className="text-sm font-semibold mb-2">All locations</h3>
-          <div className="space-y-1 max-h-64 overflow-y-auto">
-            {map.nodes.map(node => {
-              const liveCount = eventsByNode.get(node.id)?.length || 0;
-              return (
-                <button
-                  key={node.id}
-                  className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left transition-colors ${
-                    selectedNodeId === node.id ? 'bg-primary/10' : 'hover:bg-muted'
-                  }`}
-                  onClick={() => handleNodeInteraction(node.id)}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: node.color }}
-                  />
-                  <span className="flex-1 truncate">{node.name}</span>
-                  {liveCount > 0 && (
-                    <span className="w-4 h-4 rounded-full bg-data-negative text-white text-xs flex items-center justify-center">
-                      {liveCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+      <aside className="space-y-5">
+        <PlaceSelect id="from" label="You are at" places={places} value={from} onChange={setFrom} />
+        <PlaceSelect id="to" label="You want to go to" places={places} value={to} onChange={setTo} />
+        <div aria-live="polite">
+          {from && to && from !== to && path.length < 2 && <p className="text-body-sm text-notion-ink-secondary">There is no marked way between these two places. Ask someone from the event.</p>}
+          {path.length > 1 && (
+            <>
+              <ol className="space-y-2">
+                {path.map((step, i) => (
+                  <li key={step.nodeId} className="flex gap-3 text-body-sm">
+                    <span className="tabular w-4 shrink-0 font-mono text-notion-ink-muted">{i + 1}</span>
+                    <span className={cn((i === 0 || i === path.length - 1) && 'font-medium')}>{step.name}</span>
+                  </li>
+                ))}
+              </ol>
+              <Button size="sm" variant="ghost" className="-ml-3 mt-3" onClick={() => { setFrom(null); setTo(null); }}>Clear</Button>
+            </>
+          )}
         </div>
-      </div>
+        {to && path.length < 2 ? null : !from && (
+          <ul className="space-y-2 border-t border-border pt-5">
+            {places.filter((p) => p.description).map((p) => (
+              <li key={p.id} className="text-caption"><span className="font-medium text-notion-ink">{p.name}</span> <span className="text-notion-ink-muted">{p.description || NODE_CATEGORY_CONFIG[p.category]?.label}</span></li>
+            ))}
+          </ul>
+        )}
+      </aside>
     </div>
   );
 }

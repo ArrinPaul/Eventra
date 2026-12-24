@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import postgres from 'postgres';
-import twilio from 'twilio';
 
 function parseArgs(argv) {
   const args = {
@@ -56,17 +55,11 @@ const requiredSchema = z.object({
 const stagingRequiredSchema = requiredSchema.extend({
   BLOB_READ_WRITE_TOKEN: z.string().min(1),
   RESEND_API_KEY: z.string().min(1),
-  TWILIO_ACCOUNT_SID: z.string().min(1),
-  TWILIO_AUTH_TOKEN: z.string().min(1),
-  TWILIO_FROM_NUMBER: z.string().min(1),
 });
 
 const optionalSchema = z.object({
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
-  TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
-  TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
-  TWILIO_FROM_NUMBER: z.string().min(1).optional(),
   GOOGLE_API_KEY: z.string().min(1).optional(),
 });
 
@@ -92,9 +85,6 @@ if (!optional.success) {
 const optionalMissing = [
   'BLOB_READ_WRITE_TOKEN',
   'RESEND_API_KEY',
-  'TWILIO_ACCOUNT_SID',
-  'TWILIO_AUTH_TOKEN',
-  'TWILIO_FROM_NUMBER',
   'GOOGLE_API_KEY',
 ].filter((name) => !process.env[name]);
 
@@ -143,20 +133,8 @@ async function checkResend() {
   console.log('Connectivity check: resend OK');
 }
 
-async function checkTwilio() {
-  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
-    console.warn('Connectivity check: twilio SKIPPED (TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN not set)');
-    return;
-  }
-
-  const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
-  await client.api.v2010.accounts(process.env.TWILIO_ACCOUNT_SID).fetch();
-  console.log('Connectivity check: twilio OK');
-}
-
 if (args.checkConnectivity) {
   await checkDatabase();
   await checkResend();
-  await checkTwilio();
   console.log('All requested connectivity checks completed.');
 }

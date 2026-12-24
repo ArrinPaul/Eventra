@@ -1,166 +1,72 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { LoadError } from '@/components/shared/load-error';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-// // 
-import { useToast } from '@/hooks/use-toast';
-import { Check, X, ShieldAlert, Loader2, Clock } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { listModerationEvents, moderateEventStatus } from '@/app/actions/admin';
+import { ConfirmButton } from '@/components/shared/confirm-button';
+import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
-export default function EventModeration() {
+const PAGE = 20;
+const STATUS: Record<string, string> = { published: 'Published', active: 'Happening now', draft: 'Draft', completed: 'Over', cancelled: 'Cancelled', suspended: 'Taken down' };
+type Row = Awaited<ReturnType<typeof listModerationEvents>>[number];
+
+export function EventModeration() {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState('pending');
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
-  
-  const [events, setEvents] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [status, setStatus] = useState('published');
+  const [events, setEvents] = useState<Row[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const loadEvents = async (pageNum: number, isNewTab: boolean = false) => {
-    setLoading(true);
-    setLoadError(false);
+  const load = useCallback(async (page: number) => {
+    setFailed(false);
     try {
-      const rows = await listModerationEvents({
-        status: activeTab === 'pending' ? 'draft' : 'all',
-        page: pageNum,
-        pageSize
-      });
-      
-      if (isNewTab) {
-        setEvents(rows);
-      } else {
-        setEvents(prev => [...prev, ...rows]);
-      }
-      
-      setHasMore(rows.length === pageSize);
-    } catch (e) {
-      setLoadError(true);
-      console.error(e);
-    } finally {
-      setLoading(false);
+      const rows = await listModerationEvents({ status, page, pageSize: PAGE });
+      setEvents((old) => (page === 1 ? rows : [...(old ?? []), ...rows]));
+      setMore(rows.length === PAGE);
+    } catch {
+      setFailed(true);
     }
-  };
+  }, [status]);
+  useEffect(() => { setEvents(null); load(1); }, [load]);
 
-  useEffect(() => {
-    setPage(1);
-    loadEvents(1, true);
-  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const loadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    loadEvents(nextPage);
-  };
-
-  const handleModerate = async (eventId: string, action: 'approve' | 'reject' | 'suspend') => {
-    try {
-      const result = await moderateEventStatus(eventId, action);
-      if (!result.success) throw new Error('Moderation failed');
-      setEvents((prev) =>
-        prev.map((event) =>
-          event.id === eventId
-            ? { ...event, status: action === 'approve' ? 'published' : action === 'reject' ? 'cancelled' : 'suspended' }
-            : event
-        )
-      );
-      toast({ title: `Event ${action}ed` });
-    } catch (e) {
-      toast({ title: 'Moderation failed', variant: 'destructive' });
-    }
+  const change = async (event: Row, action: 'approve' | 'suspend') => {
+    const result = await moderateEventStatus(event.id, action).catch(() => null);
+    if (!result?.success) return toast({ title: 'That did not work', variant: 'destructive' });
+    setEvents((all) => all!.map((e) => (e.id === event.id ? { ...e, status: action === 'approve' ? 'published' : 'suspended' } : e)));
+    toast({ title: action === 'approve' ? 'The event is back' : 'The event is taken down' });
   };
 
   return (
-    <div className="space-y-6 text-foreground pb-10">
-      <div>
-        <h2 className="text-h1 font-semibold">Events</h2>
-        <p className="text-muted-foreground">Approve, reject or suspend events</p>
-      </div>
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-card border-border text-foreground p-1">
-          <TabsTrigger value="pending" className="gap-2"><Clock size={16} /> Needs review</TabsTrigger>
-          <TabsTrigger value="all" className="gap-2"><ShieldAlert size={16} /> All events</TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value={activeTab}>
-          {loadError && events.length === 0 && !loading ? (
-            <LoadError what="events" onRetry={() => loadEvents(1, true)} />
-          ) : events.length === 0 && !loading ? (
-            <div className="py-20 text-center text-muted-foreground border border-dashed border-border rounded-2xl bg-card">
-              <Check size={48} className="mx-auto mb-4 opacity-20" />
-              <p>No events here.</p>
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {events.map((e: any) => (
-                <Card key={e.id} className="bg-card border-border text-foreground overflow-hidden hover:border-primary/30 transition-colors">
-                  <CardContent className="p-6">
-                    <div className="flex flex-col md:flex-row justify-between gap-6">
-                      <div className="space-y-2 flex-1">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="text-xs font-semibold text-primary border-primary/30">{e.category}</Badge>
-                          <Badge variant="outline" className="text-xs font-semibold text-muted-foreground border-border">{e.status}</Badge>
-                        </div>
-                        <h3 className="text-xl font-semibold">{e.title}</h3>
-                        <p className="text-sm text-muted-foreground line-clamp-2">{e.description}</p>
-                        <div className="flex gap-4 text-xs text-muted-foreground pt-2 font-mono">
-                          <span>By: {e.organizerId}</span>
-                          <span>Capacity: {e.capacity}</span>
-                        </div>
-                      </div>
-                      <div className="flex md:flex-col gap-2 justify-end min-w-[120px]">
-                        <Button 
-                          size="sm" 
-                          className="bg-data-positive hover:bg-data-positive" 
-                          onClick={() => handleModerate(e.id, 'approve')}
-                          disabled={e.status === 'published'}
-                        >
-                          <Check className="w-4 h-4 mr-2" /> Approve
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="border-data-negative/30 text-destructive hover:bg-destructive/10"
-                          onClick={() => handleModerate(e.id, 'reject')}
-                        >
-                          <X className="w-4 h-4 mr-2" /> Reject
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          className="text-muted-foreground hover:text-foreground"
-                          onClick={() => handleModerate(e.id, 'suspend')}
-                        >
-                          <ShieldAlert className="w-4 h-4 mr-2" /> Suspend
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-
-              {hasMore && !loading && (
-                <div className="flex justify-center pt-2">
-                  <Button variant="outline" className="border-border" onClick={loadMore}>
-                    Load more
-                  </Button>
+    <>
+      <Select value={status} onValueChange={setStatus}>
+        <SelectTrigger aria-label="Which events" className="mb-4 w-48"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="all">All events</SelectItem>{Object.entries(STATUS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+      </Select>
+      {failed ? <LoadError what="the events" onRetry={() => load(1)} /> : !events ? <Skeleton className="h-64 rounded-xl" /> : events.length === 0 ? <EmptyState title="No events here" /> : (
+        <>
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {events.map((event) => (
+              <li key={event.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/events/${event.id}`} className="text-body-sm font-medium text-notion-ink hover:underline hover:underline-offset-4">{event.title}</Link>
+                  <p className="line-clamp-1 text-caption text-notion-ink-muted">{STATUS[event.status] ?? event.status}, {event.category}. {event.description}</p>
                 </div>
-              )}
-
-              {loading && (
-                <div className="py-4 text-center"><Loader2 className="animate-spin h-6 w-6 mx-auto text-primary" /></div>
-              )}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
+                {event.status === 'suspended'
+                  ? <Button size="sm" variant="outline" onClick={() => change(event, 'approve')}>Put back</Button>
+                  : ['published', 'active'].includes(event.status) && (
+                    <ConfirmButton size="sm" variant="outline" title={`Take down ${event.title}?`} description="Nobody but the organizer's team can see it until you put it back." action="Take down" onConfirm={() => change(event, 'suspend')}>Take down</ConfirmButton>
+                  )}
+              </li>
+            ))}
+          </ul>
+          {more && <Button variant="outline" size="sm" className="mt-4" onClick={() => load(Math.floor(events.length / PAGE) + 1)}>Show more</Button>}
+        </>
+      )}
+    </>
   );
 }
-

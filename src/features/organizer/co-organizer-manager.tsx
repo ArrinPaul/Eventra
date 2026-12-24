@@ -1,227 +1,80 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { getUserByEmail, getUsersByIds, type AdminUserRow } from '@/app/actions/admin';
+import { getEventById, updateEvent } from '@/app/actions/events';
+import { ConfirmButton } from '@/components/shared/confirm-button';
 import { LoadError } from '@/components/shared/load-error';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Person } from '@/components/shared/person';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UserMinus, UserPlus, Mail, ShieldCheck } from 'lucide-react';
-import type { Id } from '@/types';
-import { updateEvent } from '@/app/actions/events';
-import { getUserByEmail, getUsersByIds, type AdminUserRow } from '@/app/actions/admin';
 
-interface CoOrganizerManagerProps {
-  eventId: string;
-  organizerId: string;
-  coOrganizerIds?: string[];
-  organizerEmail?: string;
-  organizerName?: string;
-  organizerImage?: string;
-}
-
-export function CoOrganizerManager({
-  eventId,
-  organizerId,
-  coOrganizerIds = [],
-  organizerEmail,
-  organizerName,
-  organizerImage
-}: CoOrganizerManagerProps) {
+export function CoOrganizerManager({ eventId }: { eventId: string }) {
   const { toast } = useToast();
-  
+  const [people, setPeople] = useState<AdminUserRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [email, setEmail] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [coOrganizers, setCoOrganizers] = useState<AdminUserRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  // Hoisted out of the effect so the error state can offer a retry.
-  const fetchCoOrganizers = useCallback(async () => {
-    if (!coOrganizerIds.length) {
-      setCoOrganizers([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadError(false);
+  const load = useCallback(async () => {
+    setFailed(false);
     try {
-      const users = await getUsersByIds(coOrganizerIds);
-      setCoOrganizers(users);
-    } catch (error) {
-      setLoadError(true);
-      console.error("Failed to fetch co-organizers:", error);
-    } finally {
-      setLoading(false);
+      setPeople(await getUsersByIds((await getEventById(eventId))?.coOrganizerIds ?? []));
+    } catch {
+      setFailed(true);
     }
-  }, [coOrganizerIds]);
+  }, [eventId]);
+  useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
-    fetchCoOrganizers();
-  }, [fetchCoOrganizers]);
-
-  const handleAddByEmail = async () => {
-    if (!email.trim()) return;
-    setIsSearching(true);
+  /** Starts from the saved list each time, so two changes in a row do not undo each other. */
+  const change = async (edit: (ids: string[]) => string[], done: string) => {
+    setBusy(true);
     try {
-      const targetUser = await getUserByEmail(email.trim());
-      
-      if (!targetUser) {
-        toast({ title: "User not found", description: "No user found with this email address.", variant: "destructive" });
-        return;
-      }
-
-      if (targetUser.id === organizerId) {
-        toast({ title: "Invalid action", description: "You are already the main organizer." });
-        return;
-      }
-
-      if (coOrganizerIds.includes(targetUser.id)) {
-        toast({ title: "Already added", description: "This user is already a co-organizer." });
-        return;
-      }
-
-      setIsUpdating(true);
-      const result = await updateEvent(eventId, {
-        coOrganizerIds: [...coOrganizerIds, targetUser.id]
-      });
-
-      if (result.success) {
-        toast({ title: "Co-organizer added", description: `${targetUser.name} can now manage this event.` });
-        setEmail('');
-        // Refresh local list
-        const updatedUsers = await getUsersByIds([...coOrganizerIds, targetUser.id]);
-        setCoOrganizers(updatedUsers);
-      } else {
-        toast({ title: 'That did not work', description: "Failed to update event.", variant: "destructive" });
-      }
-    } catch (error) {
-      console.error(error);
-      toast({ title: 'That did not work', description: "Failed to add co-organizer.", variant: "destructive" });
-    } finally {
-      setIsSearching(false);
-      setIsUpdating(false);
+      const event = await getEventById(eventId);
+      if (!event) throw new Error('Event not found');
+      const result = await updateEvent(eventId, { coOrganizerIds: edit(event.coOrganizerIds ?? []) });
+      if (!result.success) throw new Error(result.error);
+      toast({ title: done });
+      await load();
+    } catch (error: any) {
+      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
     }
+    setBusy(false);
   };
-
-  const handleRemove = async (userId: string) => {
-    setIsUpdating(true);
-    try {
-      const result = await updateEvent(eventId, {
-        coOrganizerIds: coOrganizerIds.filter(id => id !== userId)
-      });
-      if (result.success) {
-        toast({ title: "Co-organizer removed" });
-        setCoOrganizers(prev => prev.filter(u => u.id !== userId));
-      } else {
-        toast({ title: 'That did not work', description: "Failed to update event.", variant: "destructive" });
-      }
-    } catch (error) {
-      toast({ title: 'That did not work', description: "Failed to remove co-organizer.", variant: "destructive" });
-    } finally {
-      setIsUpdating(false);
-    }
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const user = await getUserByEmail(email.trim()).catch(() => null);
+    if (!user) return toast({ title: 'No account with this email', description: 'They need to sign up to Eventra first.', variant: 'destructive' });
+    if (people?.some((p) => p.id === user.id)) return toast({ title: 'Already a co-organizer' });
+    await change((ids) => [...new Set([...ids, user.id])], `${user.name ?? 'They'} can now run this event`);
+    setEmail('');
   };
 
   return (
-    <Card className="bg-card border-border/50 text-foreground rounded-xl overflow-hidden">
-      <CardHeader className="bg-primary/[0.02] border-b border-border/50 p-6">
-        <CardTitle className="text-2xl font-semibold font-headline flex items-center gap-3">
-          <ShieldCheck className="text-primary h-7 w-7" />
-          Co-organizers
-        </CardTitle>
-        <CardDescription className="text-muted-foreground font-medium">
-          They can edit the event and see everyone registered.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-6 space-y-8">
-        {/* Main Organizer */}
-        <div className="space-y-4">
-          <p className="text-xs font-semibold text-muted-foreground">Main organizer</p>
-          <div className="flex items-center gap-4 p-4 bg-muted/30 rounded-2xl border border-border/50">
-            <Avatar className="h-12 w-12 border-2 border-primary/20">
-              <AvatarImage src={organizerImage} />
-              <AvatarFallback className="bg-primary/10 text-primary font-semibold">{organizerName?.charAt(0)}</AvatarFallback>
-            </Avatar>
-            <div>
-              <p className="font-semibold text-foreground">{organizerName || 'Owner'}</p>
-              <p className="text-xs font-medium text-muted-foreground">{organizerEmail}</p>
-            </div>
-            <Badge className="ml-auto bg-primary/10 text-primary border-primary/20 font-semibold px-3 py-1 text-xs">Owner</Badge>
-          </div>
-        </div>
-
-        {/* Team Members */}
-        <div className="space-y-4">
-          <p className="text-xs font-semibold text-muted-foreground">Co-organizers</p>
-          <div className="space-y-3">
-            {loading ? (
-              <div className="text-center py-10">
-                <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-              </div>
-            ) : loadError ? (
-              <LoadError what="co-organizers" onRetry={fetchCoOrganizers} />
-            ) : coOrganizers.length === 0 ? (
-              <div className="text-center py-10 border-2 border-dashed border-border rounded-2xl bg-muted/10">
-                <p className="text-sm text-muted-foreground font-medium">
-                  No co-organizers added yet.
-                </p>
-              </div>
-            ) : (
-              coOrganizers.map((coOp) => (
-                <div key={coOp.id} className="flex items-center gap-4 p-4 bg-card rounded-2xl border border-border/50 group hover:border-primary/30 transition-colors">
-                  <Avatar className="h-12 w-12 border-2 border-border">
-                    <AvatarImage src={coOp.image || undefined} />
-                    <AvatarFallback className="bg-muted text-muted-foreground font-semibold">{coOp.name?.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-semibold text-foreground">{coOp.name}</p>
-                    <p className="text-xs font-medium text-muted-foreground">{coOp.email}</p>
-                  </div>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="ml-auto text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl"
-                    onClick={() => handleRemove(coOp.id)}
-                    disabled={isUpdating}
-                  >
-                    <UserMinus className="h-5 w-5" />
-                  </Button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Add New */}
-        <div className="pt-8 border-t border-border/50 space-y-4">
-          <Label className="text-xs font-semibold text-muted-foreground">Invite by email</Label>
-          <div className="flex gap-3">
-            <div className="relative flex-1">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input 
-                placeholder="colleague@example.com" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="pl-12 h-14 bg-muted/20 border-border rounded-2xl focus-visible:ring-primary font-medium"
-              />
-            </div>
-            <Button 
-              onClick={handleAddByEmail} 
-              disabled={isSearching || isUpdating || !email}
-              size="lg"
-              className="h-14 px-8 rounded-2xl font-semibold"
-            >
-              {isUpdating ? <Loader2 className="h-5 w-5 animate-spin" /> : <UserPlus className="h-5 w-5 mr-2" />}
-              Invite
-            </Button>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <section>
+      <h2 className="text-h3 text-notion-ink">Co-organizers</h2>
+      <p className="mt-1 text-body-sm text-notion-ink-secondary">They can change everything about this event, like you.</p>
+      <form onSubmit={add} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="flex-1 space-y-1.5"><Label htmlFor="co-email">Email</Label><Input id="co-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <Button type="submit" disabled={busy}>Add</Button>
+      </form>
+      <div className="mt-5">
+        {failed ? <LoadError what="the co-organizers" onRetry={load} /> : !people ? <Skeleton className="h-16 rounded-xl" /> : people.length === 0 ? (
+          <p className="rounded-xl border border-border bg-card p-5 text-body-sm text-notion-ink-muted">No co-organizers yet.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {people.map((person) => (
+              <li key={person.id} className="flex items-center gap-3 p-4">
+                <div className="min-w-0 flex-1"><Person name={person.name} image={person.image} detail={person.email} /></div>
+                <ConfirmButton size="sm" variant="ghost" disabled={busy} title={`Remove ${person.name ?? person.email}?`} description="They can no longer change this event." action="Remove" onConfirm={() => change((ids) => ids.filter((id) => id !== person.id), 'Removed')}>Remove</ConfirmButton>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }

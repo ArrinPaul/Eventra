@@ -185,3 +185,11 @@
 ::-webkit-scrollbar-thumb {
   @apply rounded-full border-2 border-solid border-transparent bg-input bg-clip-padding;
 }
+
+/* The ticket on the front page: a half circle punched out of both edges where the stub tears off. */
+.landing-ticket { --hole: 18px; border-radius: 12px; -webkit-mask: radial-gradient(circle var(--hole) at calc(100% - 250px) 0, #0000 98%, #000) , radial-gradient(circle var(--hole) at calc(100% - 250px) 100%, #0000 98%, #000); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.landing-stub { border-left: 3px dashed #16120E66; }
+@media (max-width: 767px) {
+  .landing-ticket { -webkit-mask: none; mask: none; }
+  .landing-stub { border-left: 0; border-top: 3px dashed #16120E66; }
+}

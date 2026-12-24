@@ -7,7 +7,7 @@ import { useTheme } from 'next-themes';
 import { UserButton } from '@clerk/nextjs';
 import {
   Award, BarChart3, Bell, Building2, CalendarDays, CalendarRange, Contact, Download, House, LayoutDashboard,
-  LogOut, Map, Menu, MessageCircle, MessageSquareText, Moon, Newspaper, QrCode, Search, Settings, ShieldCheck, Sparkles,
+  LogOut, Menu, MessageCircle, MessageSquareText, Moon, Newspaper, QrCode, Search, Settings, ShieldCheck, Sparkles,
   Star, Sun, Ticket, Trophy, UserPlus, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
@@ -26,7 +26,23 @@ const GROUPS: NavGroup[] = [
       { href: '/home', label: 'Home', icon: House },
       { href: '/explore', label: 'Explore events', icon: CalendarDays },
       { href: '/search', label: 'Search', icon: Search },
-      { href: '/map', label: 'Campus map', icon: Map },
+    ],
+  },
+  {
+    label: 'Organize',
+    signedIn: true,
+    roles: ['organizer', 'admin'],
+    items: [
+      { href: '/organizer', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/check-in-scanner', label: 'Check-in', icon: QrCode },
+      { href: '/organizer/agenda', label: 'Sessions', icon: CalendarRange },
+      { href: '/organizer/badges', label: 'Name badges', icon: Contact },
+      { href: '/organizer/certificates', label: 'Send certificates', icon: Award },
+      { href: '/organizer/feedback', label: 'Feedback', icon: MessageSquareText },
+      { href: '/organizer/sponsors', label: 'Sponsors', icon: Building2 },
+      { href: '/organizer/analytics', label: 'Analytics', icon: BarChart3 },
+      { href: '/ai-tools', label: 'Writing help', icon: Sparkles },
+      { href: '/export', label: 'Export data', icon: Download },
     ],
   },
   {
@@ -49,23 +65,6 @@ const GROUPS: NavGroup[] = [
       { href: '/chat', label: 'Messages', icon: MessageCircle, feature: 'chatEnabled' },
       { href: '/networking', label: 'Networking', icon: UserPlus },
       { href: '/gamification', label: 'Points and badges', icon: Trophy, feature: 'gamificationEnabled' },
-    ],
-  },
-  {
-    label: 'Organize',
-    signedIn: true,
-    roles: ['organizer', 'admin'],
-    items: [
-      { href: '/organizer', label: 'Dashboard', icon: LayoutDashboard },
-      { href: '/check-in-scanner', label: 'Check-in', icon: QrCode },
-      { href: '/organizer/agenda', label: 'Sessions', icon: CalendarRange },
-      { href: '/organizer/badges', label: 'Name badges', icon: Contact },
-      { href: '/organizer/certificates', label: 'Send certificates', icon: Award },
-      { href: '/organizer/feedback', label: 'Feedback', icon: MessageSquareText },
-      { href: '/organizer/sponsors', label: 'Sponsors', icon: Building2 },
-      { href: '/organizer/analytics', label: 'Analytics', icon: BarChart3 },
-      { href: '/ai-tools', label: 'Writing help', icon: Sparkles },
-      { href: '/export', label: 'Export data', icon: Download },
     ],
   },
   {
@@ -169,7 +168,7 @@ export function Sidebar({ features }: { features?: Partial<Record<Feature, boole
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden">
+      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden print:hidden">
         <Link href="/" aria-label="Eventra home"><Logo showText /></Link>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
@@ -181,7 +180,7 @@ export function Sidebar({ features }: { features?: Partial<Record<Feature, boole
           </SheetContent>
         </Sheet>
       </div>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-card md:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-card md:flex print:hidden">
         <SidebarContent features={features} />
       </aside>
     </>

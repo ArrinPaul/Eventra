@@ -1,11 +1,6 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import ComprehensiveAnalyticsDashboard from '@/features/analytics/comprehensive-analytics-dashboard';
-
+/** Numbers for the whole platform are on the admin page. */
 export default function AnalyticsPage() {
-  return (
-    <div className="container mx-auto px-4 py-8">
-      <ComprehensiveAnalyticsDashboard />
-    </div>
-  );
+  redirect('/admin');
 }

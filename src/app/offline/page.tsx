@@ -1,26 +1,14 @@
-import { WifiOff } from 'lucide-react';
+import type { Metadata } from 'next';
+import { MessagePage } from '@/components/layout/message-page';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 
+export const metadata: Metadata = { title: 'No internet' };
+
+/* eslint-disable @next/next/no-html-link-for-pages -- a plain link loads the page again; Link would ask the app, which needs a connection */
 export default function OfflinePage() {
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6 text-center">
-      <div className="bg-primary/10 p-6 rounded-full mb-6">
-        <WifiOff className="h-12 w-12 text-primary" />
-      </div>
-      <h1 className="text-h1 font-semibold mb-4">You are offline</h1>
-      <p className="text-muted-foreground max-w-md mb-8">
-        Pages you opened before may still work. We will reconnect when your internet is back.
-      </p>
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Button asChild className="bg-primary hover:bg-primary/90">
-          <Link href="/">Try again</Link>
-        </Button>
-        <Button asChild variant="outline" className="border-border">
-          <Link href="/my-events">My events</Link>
-        </Button>
-      </div>
-    </div>
+    <MessagePage title="No internet" actions={<><Button asChild><a href="/">Try again</a></Button><Button asChild variant="outline"><a href="/tickets">Your tickets</a></Button></>}>
+      <p>Pages you opened before may still work.</p>
+    </MessagePage>
   );
 }
-

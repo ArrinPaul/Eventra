@@ -1,27 +1,34 @@
-'use client';
-import { useEffect } from 'react';
-import { useAuth } from '@/hooks/use-auth';
-import { useRouter } from 'next/navigation';
-import AdminDashboardClient from '@/features/admin/admin-dashboard';
+import type { Metadata } from 'next';
+import { PageHeader } from '@/components/layout/page-header';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AdminNumbers } from '@/features/admin/admin-numbers';
+import { EventModeration } from '@/features/admin/event-moderation';
+import { EventScraperTool } from '@/features/admin/event-scraper-tool';
+import { SystemSettings } from '@/features/admin/system-settings';
+import { UserManagement } from '@/features/admin/user-management';
+import { requireRoleOrRedirect } from '@/lib/auth-utils';
 
-export default function AdminPage() {
-    const { user, loading } = useAuth();
-    const router = useRouter();
+export const metadata: Metadata = { title: 'Admin' };
 
-    useEffect(() => {
-        if (!loading && user?.role !== 'admin') {
-            router.push('/');
-        }
-    }, [user, loading, router]);
-
-    if (loading || user?.role !== 'admin') {
-        return (
-            <div className="flex items-center justify-center h-screen text-foreground">
-                <p>You cannot open this page.</p>
-            </div>
-        );
-    }
-
-    return <AdminDashboardClient />;
+export default async function AdminPage() {
+  await requireRoleOrRedirect(['admin']);
+  return (
+    <>
+      <PageHeader title="Admin" description="People, events and settings for all of Eventra" />
+      <Tabs defaultValue="numbers">
+        <TabsList>
+          <TabsTrigger value="numbers">Numbers</TabsTrigger>
+          <TabsTrigger value="people">People</TabsTrigger>
+          <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="import">Import</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
+        </TabsList>
+        <TabsContent value="numbers"><AdminNumbers /></TabsContent>
+        <TabsContent value="people"><UserManagement /></TabsContent>
+        <TabsContent value="events"><EventModeration /></TabsContent>
+        <TabsContent value="import"><EventScraperTool /></TabsContent>
+        <TabsContent value="settings"><SystemSettings /></TabsContent>
+      </Tabs>
+    </>
+  );
 }
-

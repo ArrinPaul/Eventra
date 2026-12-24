@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { getCertificateTemplates, getCheckedInAttendees } from '@/app/actions/certificates';
-import { getEvents } from '@/app/actions/events';
+import { getManagedEvents } from '@/app/actions/events';
 import { PageHeader } from '@/components/layout/page-header';
 import { EventList } from '@/components/shared/event-list';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,9 @@ export const metadata: Metadata = { title: 'Certificates' };
 const back = { href: '/organizer/certificates', label: 'Certificates' };
 
 export default async function OrganizerCertificatesPage({ searchParams }: { searchParams: Promise<{ design?: string; send?: string }> }) {
-  const user = await validateRole(['organizer', 'admin']);
+  await validateRole(['organizer', 'admin']);
   const { design, send } = await searchParams;
-  const events = await getEvents({ organizerId: user.id, limit: 200 });
+  const events = await getManagedEvents();
   const event = events.find((e) => e.id === (design ?? send));
 
   if (event) {

@@ -1,13 +1,14 @@
-import { Suspense } from 'react';
+import type { Metadata } from 'next';
+import { EventToolPage } from '@/components/layout/event-tool-page';
 import { ReportGenerator } from '@/features/organizer/report-generator';
 
-export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
+export const metadata: Metadata = { title: 'Report' };
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
-    <Suspense>
-      <div className="container max-w-4xl py-8">
-        <ReportGenerator eventId={id} />
-      </div>
-    </Suspense>
+    <EventToolPage eventId={id} title="Report" description="A written summary of how the event went">
+      <ReportGenerator eventId={id} />
+    </EventToolPage>
   );
 }

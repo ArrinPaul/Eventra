@@ -26,7 +26,7 @@ export async function createStakeholder(data: {
     });
 
     if (existing) {
-      return { success: false, error: 'Stakeholder already exists for this event' };
+      return { success: false, error: 'This person is already on the list' };
     }
 
     const targetUser = await db.query.users.findFirst({
@@ -79,7 +79,7 @@ export async function getEventStakeholders(eventId: string, filters?: {
     return result;
   } catch (error) {
     logger.error('Failed to fetch stakeholders', error);
-    return [];
+    throw new Error('Could not load the list');
   }
 }
 

@@ -1,318 +1,168 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { MoreHorizontal, Plus } from 'lucide-react';
+import { generateEventTasks } from '@/app/actions/ai-tasks';
+import { getEventTasks, saveEventTasks } from '@/app/actions/kanban-tasks';
 import { LoadError } from '@/components/shared/load-error';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  Loader2,
-  Plus,
-  Trash2,
-  GripVertical,
-  Clock,
-  Sparkles,
-  CheckCircle2,
-  Circle,
-  MoreHorizontal,
-} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { getEventTasks, saveEventTasks } from '@/app/actions/kanban-tasks';
-import { generateEventTasks } from '@/app/actions/ai-tasks';
+import { cn } from '@/core/utils/utils';
 
 const COLUMNS = [
-  { id: 'planning', label: 'Planning', color: 'bg-muted border-border', headerColor: 'bg-muted' },
-  { id: 'developing', label: 'In progress', color: 'bg-data-warning-soft border-data-warning/30', headerColor: 'bg-data-warning-soft' },
-  { id: 'reviewing', label: 'Review', color: 'bg-muted border-border', headerColor: 'bg-muted' },
-  { id: 'finished', label: 'Completed', color: 'bg-data-positive-soft border-data-positive/30', headerColor: 'bg-data-positive-soft' },
+  { id: 'planning', label: 'To do' },
+  { id: 'developing', label: 'Doing' },
+  { id: 'reviewing', label: 'To check' },
+  { id: 'finished', label: 'Done' },
 ];
+const PRIORITIES: Record<string, string> = { high: 'Urgent', medium: 'Normal', low: 'Can wait' };
+const EMPTY = { content: '', column: 'planning', priority: 'medium', estimatedDuration: '' };
 
-const PRIORITIES = [
-  { value: 'high', label: 'High', color: 'bg-data-negative-soft text-data-negative' },
-  { value: 'medium', label: 'Medium', color: 'bg-data-warning-soft text-data-warning' },
-  { value: 'low', label: 'Low', color: 'bg-data-positive-soft text-data-positive' },
-];
+interface Subtask { id?: string; content: string; completed?: boolean }
+interface Task { id: string; taskId?: string | null; content: string; column: string; priority: string; estimatedDuration?: string | null; subtasks?: Subtask[] | null }
+const idOf = (task: Task) => task.taskId || task.id;
 
-interface KanbanBoardProps {
-  eventId: string;
-}
-
-export function KanbanBoard({ eventId }: KanbanBoardProps) {
+export function KanbanBoard({ eventId }: { eventId: string }) {
   const { toast } = useToast();
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [showAddDialog, setShowAddDialog] = useState(false);
-  const [editingTask, setEditingTask] = useState<any>(null);
-  const [draggedTask, setDraggedTask] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
-    content: '',
-    column: 'planning',
-    priority: 'medium',
-    estimatedDuration: '',
-  });
-
-  useEffect(() => {
-    loadTasks();
-  }, [eventId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const loadTasks = async () => {
-    setLoading(true);
-    setLoadError(false);
+  const load = useCallback(async () => {
+    setFailed(false);
     try {
-      const data = await getEventTasks(eventId);
-      setTasks(data);
-    } catch (e) {
-      setLoadError(true);
-      console.error(e);
-    } finally {
-      setLoading(false);
+      setTasks((await getEventTasks(eventId)) as Task[]);
+    } catch {
+      setFailed(true);
     }
-  };
+  }, [eventId]);
+  useEffect(() => { load(); }, [load]);
 
   /** Shows the change at once, and goes back to the saved board when saving fails. */
-  const save = async (updated: any[]) => {
+  const save = async (updated: Task[]) => {
     setTasks(updated);
     const result = await saveEventTasks(eventId, updated).catch(() => ({ success: false }));
     if (!result.success) {
       toast({ title: 'The board was not saved', variant: 'destructive' });
-      await loadTasks();
+      await load();
     }
     return result.success;
   };
+  const change = (id: string, edit: (task: Task) => Task) => save(tasks!.map((t) => (idOf(t) === id ? edit(t) : t)));
+  const move = (id: string, column: string) => change(id, (t) => ({ ...t, column }));
 
-  const handleGenerateTasks = async () => {
-    setGenerating(true);
-    try {
-      const result = await generateEventTasks(eventId);
-      if (result.success && result.tasks) {
-        const generated = result.tasks.map((task: any, i: number) => ({ ...task, id: `task-${Date.now()}-${i}` }));
-        if (await save([...tasks, ...generated])) toast({ title: 'Tasks added' });
-      } else {
-        toast({ title: result.error || 'That did not work', variant: 'destructive' });
-      }
-    } catch (e) {
-      toast({ title: 'No tasks were added', variant: 'destructive' });
-    } finally {
-      setGenerating(false);
-    }
+  const suggest = async () => {
+    setWriting(true);
+    const result = await generateEventTasks(eventId).catch(() => null);
+    if (result?.success && result.tasks) {
+      const drafts = result.tasks.map((task: any, i: number) => ({ ...task, id: `task-${Date.now()}-${i}` }));
+      if (await save([...tasks!, ...drafts])) toast({ title: `${drafts.length} tasks added` });
+    } else toast({ title: 'No tasks were added', description: result?.error, variant: 'destructive' });
+    setWriting(false);
+  };
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    save([...tasks!, { ...form, id: `task-${Date.now()}`, content: form.content.trim(), estimatedDuration: form.estimatedDuration || 'TBD', subtasks: [] }]);
+    setAdding(false);
+    setForm(EMPTY);
   };
 
-  const handleAddTask = () => {
-    if (!form.content) {
-      toast({ title: 'Enter task content', variant: 'destructive' });
-      return;
-    }
-    const newTask = {
-      id: `task-${Date.now()}`,
-      content: form.content,
-      column: form.column,
-      priority: form.priority,
-      estimatedDuration: form.estimatedDuration || 'TBD',
-      completed: false,
-      subtasks: [],
-    };
-    const updated = [...tasks, newTask];
-    save(updated);
-    setShowAddDialog(false);
-    setForm({ content: '', column: 'planning', priority: 'medium', estimatedDuration: '' });
-  };
-
-  const handleDeleteTask = (taskId: string) => {
-    const updated = tasks.filter(t => t.taskId !== taskId && t.id !== taskId);
-    save(updated);
-  };
-
-  const handleMoveTask = (taskId: string, newColumn: string) => {
-    const updated = tasks.map(t => {
-      if ((t.taskId || t.id) === taskId) {
-        return { ...t, column: newColumn };
-      }
-      return t;
-    });
-    save(updated);
-  };
-
-  const handleToggleSubtask = (taskId: string, subtaskIndex: number) => {
-    const updated = tasks.map(t => {
-      if ((t.taskId || t.id) === taskId) {
-        const subtasks = [...(t.subtasks || [])];
-        if (subtasks[subtaskIndex]) {
-          subtasks[subtaskIndex] = { ...subtasks[subtaskIndex], completed: !subtasks[subtaskIndex].completed };
-        }
-        return { ...t, subtasks };
-      }
-      return t;
-    });
-    save(updated);
-  };
-
-  const getTasksByColumn = (columnId: string) =>
-    tasks.filter(t => t.column === columnId);
-
-  const getPriorityConfig = (priority: string) => PRIORITIES.find(p => p.value === priority) || PRIORITIES[1];
-
-  if (loading) {
-    return (
-      <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-    );
-  }
-
-  if (loadError) {
-    return <LoadError what="tasks" onRetry={loadTasks} />;
-  }
+  if (failed) return <LoadError what="the tasks" onRetry={load} />;
+  if (!tasks) return <div className="grid gap-4 md:grid-cols-4">{COLUMNS.map((c) => <Skeleton key={c.id} className="h-64 rounded-xl" />)}</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold">Task board</h2>
-          <p className="text-muted-foreground text-sm">What has to be done before the event</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleGenerateTasks} disabled={generating}>
-            {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
-            Draft tasks
-          </Button>
-          <Button onClick={() => setShowAddDialog(true)}>
-            <Plus className="h-4 w-4 mr-2" /> Add task
-          </Button>
-        </div>
+    <>
+      <div className="mb-5 flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => setAdding(true)}><Plus />Add a task</Button>
+        <Button size="sm" variant="outline" onClick={suggest} disabled={writing}>{writing ? 'Writing' : 'Suggest tasks with AI'}</Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {COLUMNS.map((col) => {
-          const colTasks = getTasksByColumn(col.id);
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {COLUMNS.map((column) => {
+          const inColumn = tasks.filter((t) => t.column === column.id);
           return (
-            <div
-              key={col.id}
-              className={`rounded-xl border ${col.color} p-3 min-h-[200px]`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (draggedTask) {
-                  handleMoveTask(draggedTask, col.id);
-                  setDraggedTask(null);
-                }
-              }}
+            <section
+              key={column.id}
+              aria-label={column.label}
+              className={cn('min-h-40 rounded-xl border p-3', over === column.id ? 'border-notion-ink bg-accent' : 'border-border bg-notion-sunken')}
+              onDragOver={(e) => { e.preventDefault(); setOver(column.id); }}
+              onDragLeave={() => setOver(null)}
+              onDrop={(e) => { e.preventDefault(); setOver(null); if (dragged) move(dragged, column.id); setDragged(null); }}
             >
-              <div className={`flex items-center justify-between mb-3 px-1 ${col.headerColor} rounded-lg p-2`}>
-                <h3 className="font-semibold text-sm">{col.label}</h3>
-                <Badge variant="secondary" className="text-xs">{colTasks.length}</Badge>
-              </div>
-              <div className="space-y-2">
-                {colTasks.map((task) => {
-                  const taskId = task.taskId || task.id;
-                  const priorityConfig = getPriorityConfig(task.priority);
-                  const completedSubtasks = (task.subtasks || []).filter((s: any) => s.completed).length;
-                  const totalSubtasks = (task.subtasks || []).length;
+              <h2 className="flex justify-between px-1 pb-3 text-body-sm font-medium text-notion-ink">{column.label}<span className="tabular font-mono font-normal text-notion-ink-muted">{inColumn.length}</span></h2>
+              <ul className="space-y-2">
+                {inColumn.map((task) => {
+                  const id = idOf(task);
+                  const subtasks = task.subtasks ?? [];
                   return (
-                    <Card
-                      key={taskId}
-                      className="cursor-grab active:cursor-grabbing transition-shadow bg-card"
-                      draggable
-                      onDragStart={() => setDraggedTask(taskId)}
-                    >
-                      <CardContent className="p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium flex-1">{task.content}</p>
-                          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleDeleteTask(taskId)}>
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                        <div className="flex items-center gap-2 mt-2 flex-wrap">
-                          <Badge className={priorityConfig.color} variant="secondary">{priorityConfig.label}</Badge>
-                          {task.estimatedDuration && (
-                            <span className="text-xs text-muted-foreground flex items-center gap-1">
-                              <Clock className="h-3 w-3" /> {task.estimatedDuration}
-                            </span>
-                          )}
-                        </div>
-                        {totalSubtasks > 0 && (
-                          <div className="mt-2 space-y-1">
-                            {(task.subtasks || []).map((sub: any, idx: number) => (
-                              <div
-                                key={sub.id || idx}
-                                className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer hover:text-foreground"
-                                onClick={() => handleToggleSubtask(taskId, idx)}
-                              >
-                                {sub.completed ? <CheckCircle2 className="h-3 w-3 text-data-positive" /> : <Circle className="h-3 w-3" />}
-                                <span className={sub.completed ? 'line-through' : ''}>{sub.content}</span>
-                              </div>
-                            ))}
-                            <p className="text-xs text-muted-foreground">{completedSubtasks}/{totalSubtasks} done</p>
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
+                    <li key={id} draggable onDragStart={() => setDragged(id)} onDragEnd={() => { setDragged(null); setOver(null); }} className="cursor-grab rounded-lg border border-border bg-card p-3 active:cursor-grabbing">
+                      <div className="flex items-start gap-2">
+                        <p className="min-w-0 flex-1 break-words text-body-sm text-notion-ink">{task.content}</p>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger aria-label="Move or delete" className="rounded-sm p-0.5 text-notion-ink-muted hover:bg-muted hover:text-notion-ink"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {COLUMNS.filter((c) => c.id !== column.id).map((c) => <DropdownMenuItem key={c.id} onSelect={() => move(id, c.id)}>Move to {c.label}</DropdownMenuItem>)}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive" onSelect={() => save(tasks.filter((t) => idOf(t) !== id))}>Delete</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                      <p className="mt-1.5 text-caption text-notion-ink-muted">
+                        <span className={cn(task.priority === 'high' && 'font-medium text-brand')}>{PRIORITIES[task.priority] ?? 'Normal'}</span>
+                        {task.estimatedDuration && task.estimatedDuration !== 'TBD' && `, ${task.estimatedDuration}`}
+                      </p>
+                      {subtasks.length > 0 && (
+                        <ul className="mt-3 space-y-1.5 border-t border-border pt-3">
+                          {subtasks.map((sub, i) => (
+                            <li key={sub.id ?? i}>
+                              <label className="flex items-start gap-2 text-caption text-notion-ink-secondary">
+                                <Checkbox className="mt-0.5" checked={!!sub.completed} onCheckedChange={() => change(id, (t) => ({ ...t, subtasks: subtasks.map((s, j) => (i === j ? { ...s, completed: !s.completed } : s)) }))} />
+                                <span className={cn(sub.completed && 'line-through')}>{sub.content}</span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
                   );
                 })}
-              </div>
-            </div>
+              </ul>
+            </section>
           );
         })}
       </div>
 
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+      <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add task</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Task</Label>
-              <Textarea placeholder="What has to be done?" rows={2} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
-            </div>
+          <form onSubmit={add} className="space-y-5">
+            <DialogHeader><DialogTitle>Add a task</DialogTitle></DialogHeader>
+            <div className="space-y-1.5"><Label htmlFor="task">What has to be done?</Label><Textarea id="task" required maxLength={1000} rows={3} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Column</Label>
-                <Select value={form.column} onValueChange={(v) => setForm({ ...form, column: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {COLUMNS.map(c => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
-                  </SelectContent>
+              <div className="space-y-1.5">
+                <Label htmlFor="priority">How urgent?</Label>
+                <Select value={form.priority} onValueChange={(priority) => setForm({ ...form, priority })}>
+                  <SelectTrigger id="priority"><SelectValue /></SelectTrigger>
+                  <SelectContent>{Object.entries(PRIORITIES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>Priority</Label>
-                <Select value={form.priority} onValueChange={(v) => setForm({ ...form, priority: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {PRIORITIES.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+              <div className="space-y-1.5"><Label htmlFor="duration">How long?</Label><Input id="duration" placeholder="2 days" value={form.estimatedDuration} onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })} /></div>
             </div>
-            <div>
-              <Label>Estimated duration</Label>
-              <Input placeholder="e.g. 2-3 days" value={form.estimatedDuration} onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)}>Cancel</Button>
-            <Button onClick={handleAddTask}>Add task</Button>
-          </DialogFooter>
+            <DialogFooter><Button type="submit" disabled={!form.content.trim()}>Add</Button></DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

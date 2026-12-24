@@ -222,7 +222,7 @@ export async function listModerationEvents(filters?: {
       .offset(offset);
   } catch (error) {
     console.error('listModerationEvents Error:', error);
-    return [];
+    throw new Error('Could not load the events');
   }
 }
 

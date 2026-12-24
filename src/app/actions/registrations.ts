@@ -156,8 +156,8 @@ export async function registerForEvent(eventId: string) {
         if (milestones.includes(percentage)) {
           await notify({
             userId: updatedEvent.organizerId,
-            title: 'Event Milestone Reached!',
-            message: `Congratulations! ${updatedEvent.title} is now ${percentage}% full.`,
+            title: 'Your event is filling up',
+            message: `${updatedEvent.title} is ${percentage}% full.`,
             type: 'achievement',
             link: `/organizer/pulse/${eventId}`
           }, tx);
@@ -165,7 +165,7 @@ export async function registerForEvent(eventId: string) {
           await logActivity({
             userId: updatedEvent.organizerId,
             type: 'badge_awarded',
-            content: `${updatedEvent.title} reached ${percentage}% capacity milestone!`,
+            content: `${updatedEvent.title} is ${percentage}% full`,
             targetId: eventId
           });
         }

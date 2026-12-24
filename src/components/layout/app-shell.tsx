@@ -27,12 +27,12 @@ export function AppShell({ children, features }: { children: React.ReactNode; fe
   }
 
   return (
-    <div className="min-h-screen bg-background flex overflow-x-hidden w-full">
+    <div className="min-h-screen bg-background flex overflow-x-hidden w-full print:block print:bg-white">
       <ErrorBoundary>
         <Sidebar features={features} />
       </ErrorBoundary>
-      <main className="min-w-0 flex-1 pt-14 md:ml-60 md:pt-0">
-        <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-8">
+      <main className="min-w-0 flex-1 pt-14 md:ml-60 md:pt-0 print:m-0 print:p-0">
+        <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-8 print:m-0 print:p-0">
           <ErrorBoundary>{children}</ErrorBoundary>
         </div>
       </main>

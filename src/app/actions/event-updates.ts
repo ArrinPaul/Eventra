@@ -82,7 +82,7 @@ export async function getEventUpdates(eventId: string) {
     return result;
   } catch (error) {
     logger.error('Failed to fetch event updates', error);
-    return [];
+    throw new Error('Could not load the updates');
   }
 }
 

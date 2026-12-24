@@ -1,197 +1,59 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { LoadError } from '@/components/shared/load-error';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { 
-  Users, 
-  ArrowUpCircle, 
-  Clock, 
-  CheckCircle2, 
-  Loader2,
-  Search,
-  Mail,
-  UserCheck
-} from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { useCallback, useEffect, useState } from 'react';
 import { getWaitlistForEvent, manualPromoteAttendee } from '@/app/actions/waitlist';
-import Image from 'next/image';
+import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
+import { Person } from '@/components/shared/person';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
-interface WaitlistEntry {
-  id: string;
-  position: number;
-  status: string;
-  createdAt: Date;
-  user: {
-    id: string;
-    name: string | null;
-    email: string;
-    image: string | null;
-  };
-}
+type Entry = Awaited<ReturnType<typeof getWaitlistForEvent>>[number];
 
-interface WaitlistManagerProps {
-  eventId: string;
-  eventTitle: string;
-  capacity: number;
-  registeredCount: number;
-}
-
-export function WaitlistManagerClient({ eventId, eventTitle, capacity, registeredCount }: WaitlistManagerProps) {
+export function WaitlistManagerClient({ eventId, freeSeats }: { eventId: string; freeSeats: number }) {
   const { toast } = useToast();
-  const [entries, setEntries] = useState<WaitlistEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [isPromoting, setIsPromoting] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const loadWaitlist = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
-    try {
-      // We'll create this action next
-      const data = await getWaitlistForEvent(eventId);
-      setEntries(data as any);
-    } catch (e) {
-      setLoadError(true);
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(() => {
+    setFailed(false);
+    getWaitlistForEvent(eventId).then(setEntries).catch(() => setFailed(true));
   }, [eventId]);
+  useEffect(load, [load]);
 
-  useEffect(() => {
-    loadWaitlist();
-  }, [loadWaitlist]);
-
-  const handlePromote = async (userId: string) => {
-    setIsPromoting(userId);
+  const offer = async (userId: string) => {
+    setBusy(userId);
     try {
       await manualPromoteAttendee(eventId, userId);
-      toast({ title: 'Seat given', description: '' });
-      loadWaitlist();
+      toast({ title: 'Seat offered', description: 'They have 24 hours to take it.' });
+      load();
     } catch (error: any) {
-      toast({ title: 'The seat was not given', description: error.message, variant: "destructive" });
-    } finally {
-      setIsPromoting(null);
+      toast({ title: 'The seat was not offered', description: error.message, variant: 'destructive' });
     }
+    setBusy(null);
   };
 
-  const filteredEntries = entries.filter(e => 
-    e.user.email.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (e.user.name?.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
-
-  const availableSpots = Math.max(0, capacity - registeredCount);
+  if (failed) return <LoadError what="the waitlist" onRetry={load} />;
+  if (!entries) return <Skeleton className="h-48 rounded-xl" />;
+  if (entries.length === 0) return <EmptyState title="Nobody is waiting" description="When the event is full, people can join a waitlist. Free seats go to the first in line by themselves." />;
 
   return (
-    <div className="space-y-8 text-foreground">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-data-warning-soft rounded-full"><Clock className="text-data-warning" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-semibold">Waiting</p>
-              <p className="text-2xl font-semibold">{entries.filter(e => e.status === 'waiting').length}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-data-positive-soft rounded-full"><UserCheck className="text-data-positive" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-semibold">Free seats</p>
-              <p className="text-2xl font-semibold">{availableSpots}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border text-foreground">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-full"><CheckCircle2 className="text-primary" /></div>
-            <div>
-              <p className="text-xs text-muted-foreground font-semibold">Got a seat</p>
-              <p className="text-2xl font-semibold">{entries.filter(e => e.status === 'promoted').length}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="bg-card border-border text-foreground overflow-hidden">
-        <CardHeader className="border-b border-border/50 pb-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle>Waitlist</CardTitle>
-              <CardDescription>People waiting for a seat at {eventTitle}</CardDescription>
-            </div>
-            <div className="relative w-full md:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <input 
-                type="text"
-                placeholder="Search queue" 
-                className="w-full pl-9 bg-card border border-border rounded-md h-10 text-sm outline-none focus:ring-1 focus:ring-border"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="py-20 text-center"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>
-          ) : loadError ? (
-            <LoadError what="the waitlist" onRetry={loadWaitlist} />
-          ) : (
-            <div className="divide-y divide-white/5">
-              {filteredEntries.map((entry) => (
-                <div key={entry.id} className="flex items-center justify-between p-4 hover:bg-card transition-colors">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center justify-center w-8 h-8 rounded bg-card text-xs font-semibold text-muted-foreground">
-                      #{entry.position}
-                    </div>
-                    <div className="relative h-10 w-10 rounded-full bg-muted overflow-hidden">
-                      {entry.user.image ? (
-                        <Image src={entry.user.image} fill className="object-cover" alt="" />
-                      ) : (
-                        <div className="h-full w-full flex items-center justify-center font-semibold text-primary">
-                          {(entry.user.name || entry.user.email)[0].toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm">{entry.user.name || 'Attendee'}</p>
-                      <p className="text-xs text-muted-foreground">{entry.user.email}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    {entry.status === 'promoted' ? (
-                      <Badge className="bg-data-positive-soft text-data-positive border-data-positive/30">Got a seat</Badge>
-                    ) : (
-                      <Button 
-                        size="sm"
-                        variant="outline" 
-                        className="border-primary/30 text-primary hover:bg-primary/10"
-                        onClick={() => handlePromote(entry.user.id)}
-                        disabled={isPromoting === entry.user.id}
-                      >
-                        {isPromoting === entry.user.id ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowUpCircle size={16} className="mr-2" />}
-                        Give a seat
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {filteredEntries.length === 0 && (
-                <div className="py-20 text-center text-muted-foreground">
-                  <Users className="h-12 w-12 mx-auto mb-4 opacity-10" />
-                  <p>Waitlist is empty.</p>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <p className="mb-3 text-body-sm text-notion-ink-secondary">{entries.filter((e) => e.status === 'waiting').length} waiting, {freeSeats} free {freeSeats === 1 ? 'seat' : 'seats'}. Free seats go to the first in line by themselves.</p>
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+        {entries.map((entry) => (
+          <li key={entry.id} className="flex items-center gap-3 p-4">
+            <span className="tabular w-6 shrink-0 font-mono text-caption text-notion-ink-muted">{entry.position}</span>
+            <div className="min-w-0 flex-1"><Person name={entry.user.name} image={entry.user.image} detail={entry.user.email} /></div>
+            {entry.status === 'waiting'
+              ? <Button size="sm" variant="outline" onClick={() => offer(entry.user.id)} disabled={busy !== null}>Offer a seat</Button>
+              : <Badge variant="secondary">{entry.status === 'promoted' ? 'Seat offered' : entry.status}</Badge>}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

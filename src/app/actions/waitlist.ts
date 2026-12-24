@@ -34,7 +34,7 @@ export async function getWaitlistForEvent(eventId: string) {
     return result;
   } catch (error) {
     console.error('getWaitlistForEvent Error:', error);
-    return [];
+    throw new Error('Could not load the list');
   }
 }
 

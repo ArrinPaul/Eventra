@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { events, tickets, users, waitlist } from '@/lib/db/schema';
-import { eq, desc, and, or, ilike, inArray, sql, getTableColumns, asc, gte } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, inArray, sql, getTableColumns, asc, gte, arrayContains } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { auth } from '@/lib/auth';
@@ -444,3 +444,15 @@ async function updateEventEmbedding(eventId: string) {
   }
 }
 
+
+/** Every event the signed-in organizer runs, alone or with others, in any state. Newest first. */
+export async function getManagedEvents() {
+  const user = await validateRole(['organizer', 'admin']);
+  return db
+    .select(eventColumns)
+    .from(events)
+    .where(or(eq(events.organizerId, user.id), arrayContains(events.coOrganizerIds, [user.id])))
+    .orderBy(desc(events.startDate))
+    // shortcut: no paging, add it when an organizer passes 500 events.
+    .limit(500);
+}

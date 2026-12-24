@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { sendCertificateEmail } from '@/app/actions/certificates';
+import { bulkIssueCertificates, getCheckedInAttendees, sendCertificateEmail } from '@/app/actions/certificates';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,26 @@ export function BulkDistributionClient({ eventId, eventTitle, eventDate, initial
     toast({ title: failed ? `${failed} emails were not sent` : 'All emails sent', description: `${unsent.length - failed} of ${unsent.length} sent.`, variant: failed ? 'destructive' : 'default' });
   };
 
+  /** Writes the certificates that are missing, 50 at a time, then shows them. */
+  const prepare = async () => {
+    const total = attendees.length - ready.length;
+    try {
+      let remaining = total;
+      while (remaining > 0) {
+        setWork({ label: 'Preparing', done: total - remaining, total });
+        const result = await bulkIssueCertificates(eventId);
+        if (result.count === 0) break;
+        remaining = result.remaining;
+      }
+      const fresh = (await getCheckedInAttendees(eventId)) as CertificateAttendee[];
+      setAttendees((old) => fresh.map((a) => ({ ...a, status: old.find((o) => o.id === a.id)?.status ?? a.status })));
+      if (remaining > 0) toast({ title: `${remaining} certificates were not prepared`, description: 'Try again in a moment.', variant: 'destructive' });
+    } catch {
+      toast({ title: 'The certificates were not prepared', variant: 'destructive' });
+    }
+    setWork(null);
+  };
+
   const downloadAll = async () => {
     const zip = new (await import('jszip')).default();
     let failed = 0;
@@ -76,9 +96,10 @@ export function BulkDistributionClient({ eventId, eventTitle, eventDate, initial
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-body-sm text-notion-ink-muted" role="status">
-          {work ? `${work.label}: ${work.done} of ${work.total}` : `${attendees.length} checked in, ${ready.length - unsent.length} sent${attendees.length > ready.length ? `, ${attendees.length - ready.length} still being prepared` : ''}`}
+          {work ? `${work.label}: ${work.done} of ${work.total}` : `${attendees.length} checked in, ${ready.length - unsent.length} sent${attendees.length > ready.length ? `, ${attendees.length - ready.length} not prepared yet` : ''}`}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {ready.length < attendees.length && <Button variant="outline" onClick={prepare} disabled={!!work}>Prepare {attendees.length - ready.length}</Button>}
           <Button variant="outline" onClick={downloadAll} disabled={!!work || ready.length === 0}>Download all (ZIP)</Button>
           <Button onClick={sendAll} disabled={!!work || unsent.length === 0}>Email {unsent.length} {unsent.length === 1 ? 'person' : 'people'}</Button>
         </div>
@@ -93,7 +114,7 @@ export function BulkDistributionClient({ eventId, eventTitle, eventDate, initial
               {a.personalizedMessage && <p className="mt-1 line-clamp-2 text-caption text-notion-ink-secondary">{a.personalizedMessage}</p>}
             </div>
             <Badge variant={a.status === 'sent' ? 'success' : a.status === 'failed' ? 'destructive' : 'secondary'}>
-              {a.status === 'sent' ? 'Sent' : a.status === 'failed' ? 'Not sent' : a.personalizedMessage ? 'Ready' : 'Preparing'}
+              {a.status === 'sent' ? 'Sent' : a.status === 'failed' ? 'Not sent' : a.personalizedMessage ? 'Ready' : 'Not prepared'}
             </Badge>
             <Button size="sm" variant="ghost" onClick={() => send(a)} disabled={!!work || !a.personalizedMessage}>{a.status === 'sent' ? 'Send again' : 'Send'}</Button>
           </li>

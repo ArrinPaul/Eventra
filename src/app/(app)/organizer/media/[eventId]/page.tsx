@@ -1,18 +1,14 @@
-import { getEventById } from '@/app/actions/events';
+import type { Metadata } from 'next';
+import { EventToolPage } from '@/components/layout/event-tool-page';
 import { MediaModerationClient } from '@/features/organizer/media-moderation-client';
-import { notFound } from 'next/navigation';
 
-export default async function EventMediaModerationPage({ params }: { params: Promise<{ eventId: string }> }) {
+export const metadata: Metadata = { title: 'Photos' };
+
+export default async function Page({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const event = await getEventById(eventId);
-  if (!event) notFound();
-
   return (
-    <div className="container py-8">
-      <MediaModerationClient 
-        eventId={eventId} 
-        eventTitle={event.title} 
-      />
-    </div>
+    <EventToolPage eventId={eventId} title="Photos" description="Guests only see a photo after you approve it">
+      <MediaModerationClient eventId={eventId} />
+    </EventToolPage>
   );
 }

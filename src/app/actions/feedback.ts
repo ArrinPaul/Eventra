@@ -7,6 +7,7 @@ import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { sendBulkEmail, constructFeedbackEmail } from '@/core/services/email';
+import { calculateNps } from '@/core/utils/nps-analytics';
 import { logger } from '@/lib/logger';
 
 /**
@@ -203,15 +204,11 @@ export async function getEventFeedbackAnalytics(eventId: string) {
       .from(eventFeedback)
       .where(eq(eventFeedback.eventId, eventId));
 
-    // Calculate NPS (Net Promoter Score)
-    // NPS = % Promoters (9-10) - % Detractors (0-6)
-    // Since our rating is likely 1-5, let's map: 5=Promoter, 4=Passive, 1-3=Detractor
     const total = feedbackList.length;
-    if (total === 0) return { averageRating: 0, nps: 0, total: 0, feedbackList: [] };
+    if (total === 0) return { averageRating: '0', nps: null, total: 0, feedbackList: [] };
 
-    const promoters = feedbackList.filter(f => f.rating === 5).length;
-    const detractors = feedbackList.filter(f => f.rating <= 3).length;
-    const nps = Math.round(((promoters - detractors) / total) * 100);
+    const scored = calculateNps(feedbackList);
+    const nps = scored.totalResponses > 0 ? scored.nps : null;
 
     return {
       averageRating: Number(averageRating[0]?.value || 0).toFixed(1),

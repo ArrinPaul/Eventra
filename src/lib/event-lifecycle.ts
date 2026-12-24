@@ -54,7 +54,7 @@ const steps = {
       await tellAttendees(
         id,
         'email',
-        { title: `Feedback: ${title}`, message: `We hope you enjoyed ${title}! Share your thoughts with the organizers.`, link },
+        { title: `How was ${title}?`, message: 'The organizer would like to know what you thought.', link },
         ({ name }) => constructFeedbackEmail(name || 'Attendee', title, url)
       );
     }
