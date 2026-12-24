@@ -214,10 +214,13 @@
   .landing-stub { border-left: 3px dashed #16120E66; }
 }
 @media (max-width: 767px) { .landing-stub { border-top: 3px dashed #16120E66; } }
+/* On a phone the title is printed on a small ticket. */
 @media (max-width: 1023px) {
-  .auth-ticket {
-    -webkit-mask: radial-gradient(circle at calc(100% - 96px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 96px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
-    mask: radial-gradient(circle at calc(100% - 96px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 96px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
+  .auth-title {
+    padding: 20px; border-radius: 12px; color: #fff;
+    background: linear-gradient(90deg, #0000 calc(100% - 65px), #16120E66 0 calc(100% - 63px), #0000 0) hsl(var(--ticket));
+    -webkit-mask: radial-gradient(circle at calc(100% - 64px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 64px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
+    mask: radial-gradient(circle at calc(100% - 64px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 64px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
   }
 }
 @media (min-width: 1024px) {
@@ -228,12 +231,14 @@
   }
 }
 
-/* A row in the event list: the date stub tears off at 88px. */
+/* A row in the event list: the date stub tears off after --stub. */
 .event-stub { border-right: 2px dashed #16120E59; }
 .event-ticket {
-  -webkit-mask: radial-gradient(circle at 87px 0, #0000 8.5px, #000 9px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 87px 100%, #0000 8.5px, #000 9px) 0 100% / 100% 51% no-repeat;
-  mask: radial-gradient(circle at 87px 0, #0000 8.5px, #000 9px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 87px 100%, #0000 8.5px, #000 9px) 0 100% / 100% 51% no-repeat;
+  --stub: 71px;
+  -webkit-mask: radial-gradient(circle at var(--stub) 0, #0000 8.5px, #000 9px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at var(--stub) 100%, #0000 8.5px, #000 9px) 0 100% / 100% 51% no-repeat;
+  mask: radial-gradient(circle at var(--stub) 0, #0000 8.5px, #000 9px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at var(--stub) 100%, #0000 8.5px, #000 9px) 0 100% / 100% 51% no-repeat;
 }
+@media (min-width: 640px) { .event-ticket { --stub: 87px; } }
 @media (min-width: 768px) {
   .lead-stub { border-left: 3px dashed #16120E66; }
   .lead-ticket {

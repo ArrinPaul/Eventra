@@ -22,13 +22,17 @@ export function PublicHeader() {
 /** The same links under every page for visitors. Children go on the right. */
 export function PublicFooter({ children }: { children?: React.ReactNode }) {
   return (
-    <footer className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-10 text-[15px] text-notion-ink md:flex-row md:items-start md:justify-between md:px-10 print:hidden">
+    <footer className="mx-auto w-full max-w-[1360px] px-4 pb-10 text-[15px] text-notion-ink md:px-10 print:hidden">
+      <div className="flex flex-col gap-6 border-t-2 border-notion-ink pt-6 md:flex-row md:items-start md:justify-between">
+      <Link href="/" className="font-poster text-[24px] uppercase leading-none">Eventra</Link>
       <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
         <Link href="/explore" className="underline-offset-4 hover:underline">Events</Link>
         <Link href="/certificates/verify" className="underline-offset-4 hover:underline">Check a certificate</Link>
+        <Link href="/#organizers" className="underline-offset-4 hover:underline">For organizers</Link>
         <Link href="/login" className="underline-offset-4 hover:underline">Log in</Link>
       </nav>
       {children}
+      </div>
     </footer>
   );
 }

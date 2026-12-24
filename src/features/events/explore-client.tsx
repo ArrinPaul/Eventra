@@ -16,12 +16,12 @@ import { EventCard, LeadEvent, type EventCardEvent } from './event-card';
 
 const PAGE_SIZE = 12;
 const ANY = 'any';
+const DAYS = [[undefined, 'Any day'], ['today', 'Next 24 hours'], ['this-week', 'Next 7 days'], ['this-month', 'Next month']] as const;
 const FILTERS = [
-  { key: 'dateRange', label: 'When', any: 'Any day', options: [['today', 'Next 24 hours'], ['this-week', 'Next 7 days'], ['this-month', 'Next month']] },
   { key: 'type', label: 'Where', any: 'Anywhere', options: [['physical', 'In person'], ['virtual', 'Online'], ['hybrid', 'In person and online']] },
-  { key: 'category', label: 'What', any: 'Every kind', options: EVENT_CATEGORIES.map((name) => [name, name]) },
+  { key: 'category', label: 'What', any: 'All types', options: EVENT_CATEGORIES.map((name) => [name, name]) },
 ] as const;
-type Filters = Partial<Record<(typeof FILTERS)[number]['key'], string>>;
+type Filters = Partial<Record<'dateRange' | (typeof FILTERS)[number]['key'], string>>;
 
 export default function ExploreClient() {
   const { isAuthenticated } = useAuth();
@@ -63,8 +63,14 @@ export default function ExploreClient() {
         <h1 className="font-poster text-[clamp(52px,6vw,88px)] uppercase leading-[1.04] text-notion-ink">What&rsquo;s on</h1>
         {isAuthenticated && <Link href="/calendar" className="pb-2 text-body-md font-medium text-notion-ink underline decoration-input underline-offset-4 hover:decoration-notion-ink">See it as a calendar</Link>}
       </div>
-      <div className="mb-8 grid grid-cols-3 gap-2 border-t-2 border-notion-ink pt-4 md:grid-cols-[minmax(0,1fr)_180px_180px_180px]">
-        <Input type="search" aria-label="Search events" placeholder="Name or topic" value={search} onChange={(e) => setSearch(e.target.value)} className="col-span-3 h-10 md:col-span-1" />
+      <div role="group" aria-label="When" className="mb-3 flex flex-wrap gap-x-5 border-t-2 border-notion-ink pt-2 md:gap-x-7">
+          {DAYS.map(([value, text]) => (
+            <button key={text} type="button" aria-pressed={filters.dateRange === value} onClick={() => setFilters((old) => ({ ...old, dateRange: value }))}
+              className="h-10 border-b-[3px] border-transparent text-body-md font-medium text-notion-ink-secondary hover:text-notion-ink aria-pressed:border-brand aria-pressed:text-notion-ink">{text}</button>
+          ))}
+      </div>
+      <div className="mb-8 grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_200px_200px]">
+        <Input type="search" aria-label="Search events" placeholder="Name or topic" value={search} onChange={(e) => setSearch(e.target.value)} className="col-span-2 h-10 md:col-span-1" />
         {FILTERS.map(({ key, label, any, options }) => (
           <Select key={key} value={filters[key] ?? ANY} onValueChange={(value) => setFilters((old) => ({ ...old, [key]: value === ANY ? undefined : value }))}>
             <SelectTrigger aria-label={label} className="h-10"><SelectValue /></SelectTrigger>
@@ -91,7 +97,7 @@ export default function ExploreClient() {
         <>
           {!filtered && <LeadEvent event={events[0]} />}
           <div className="grid gap-4 lg:grid-cols-2">
-            {(filtered ? events : events.slice(1)).map((event) => <EventCard key={event.id} event={event} />)}
+            {(filtered ? events : events.slice(1)).map((event) => <EventCard key={event.id} event={event} className="lg:last:odd:col-span-2" />)}
           </div>
           {hasMore && (
             <div className="mt-6 flex justify-center">
