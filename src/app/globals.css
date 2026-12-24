@@ -222,6 +222,7 @@
     -webkit-mask: radial-gradient(circle at calc(100% - 64px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 64px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
     mask: radial-gradient(circle at calc(100% - 64px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 64px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
   }
+  .auth-title-yellow { background-color: #EBB23C; color: #16120E; }
 }
 @media (min-width: 1024px) {
   .auth-stub { border-top: 3px dashed #16120E66; }

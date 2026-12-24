@@ -9,8 +9,8 @@ export function PublicHeader() {
         <Logo iconClassName="h-8 w-8" />
         <span className="font-poster text-[24px] uppercase leading-none">Eventra</span>
       </Link>
-      <nav aria-label="Main" className="flex items-center gap-5 text-[15px] font-medium md:gap-8">
-        <Link href="/explore" className="hidden underline-offset-4 hover:underline sm:inline">Events</Link>
+      <nav aria-label="Main" className="flex items-center gap-4 text-[15px] font-medium md:gap-8">
+        <Link href="/explore" className="underline-offset-4 hover:underline">Events</Link>
         <Link href="/#organizers" className="hidden underline-offset-4 hover:underline sm:inline">For organizers</Link>
         <Link href="/login" className="underline-offset-4 hover:underline">Log in</Link>
         <Link href="/register" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-primary-foreground hover:bg-primary/85">Sign up</Link>
@@ -25,7 +25,7 @@ export function PublicFooter({ children }: { children?: React.ReactNode }) {
     <footer className="mx-auto w-full max-w-[1360px] px-4 pb-10 text-[15px] text-notion-ink md:px-10 print:hidden">
       <div className="flex flex-col gap-6 border-t-2 border-notion-ink pt-6 md:flex-row md:items-start md:justify-between">
       <Link href="/" className="font-poster text-[24px] uppercase leading-none">Eventra</Link>
-      <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
+      <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-3 font-medium sm:flex">
         <Link href="/explore" className="underline-offset-4 hover:underline">Events</Link>
         <Link href="/certificates/verify" className="underline-offset-4 hover:underline">Check a certificate</Link>
         <Link href="/#organizers" className="underline-offset-4 hover:underline">For organizers</Link>
