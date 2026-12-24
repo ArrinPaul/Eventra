@@ -39,6 +39,7 @@ export async function getScannerEvents() {
         organizerId: events.organizerId,
         startDate: events.startDate,
         endDate: events.endDate,
+        status: events.status,
         checkInCount: sql<number>`count(${tickets.id})::int`,
       })
       .from(events)
@@ -52,7 +53,7 @@ export async function getScannerEvents() {
       .orderBy(desc(events.startDate));
   } catch (error) {
     logger.error('getScannerEvents Error', error);
-    return [];
+    throw new Error('Could not load your events');
   }
 }
 

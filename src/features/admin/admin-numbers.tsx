@@ -21,14 +21,13 @@ export function AdminNumbers() {
   if (failed) return <LoadError what="the numbers" onRetry={load} />;
   if (!data) return <Skeleton className="h-96 rounded-xl" />;
   const { stats, detailed } = data;
-  const trend = Math.round(stats.userTrend);
 
   return (
     <div className="space-y-6">
       <StatRow>
-        <Stat label="People" value={stats.totalUsers.toLocaleString()} note={`${trend >= 0 ? '+' : ''}${trend}% new against the month before`} />
+        <Stat label="People" value={stats.totalUsers.toLocaleString()} note={`${detailed.growthData.reduce((sum, d) => sum + d.value, 0)} new in the last 30 days`} />
         <Stat label="Registrations" value={stats.totalRegistrations.toLocaleString()} />
-        <Stat label="Events coming up" value={stats.upcomingEvents.toLocaleString()} note={`${stats.completedEvents} are over`} />
+        <Stat label="Events coming up" value={stats.upcomingEvents.toLocaleString()} note={`${stats.completedEvents} already over`} />
         <Stat label="Average rating" value={stats.averageRating || 'None'} note={stats.averageRating ? 'out of 5' : undefined} />
       </StatRow>
       <Panel title="New accounts per day" note="Last 30 days"><DayChart name="New accounts" data={detailed.growthData.map((d) => ({ date: d.name, count: d.value }))} /></Panel>

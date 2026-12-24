@@ -35,7 +35,7 @@ export default async function FeedbackResultsPage({ params }: { params: Promise<
           <StatRow>
             <Stat label="Average rating" value={outOf5(averages.overallRating)} note="out of 5" />
             <Stat label="Answers" value={total} />
-            <Stat label="Would recommend it" value={nps === null ? 'None' : nps > 0 ? `+${nps}` : nps} note="from -100 to +100, above 0 is good" />
+            <Stat label="Would recommend it" value={nps === null ? 'Not asked yet' : nps > 0 ? `+${nps}` : nps} note="from -100 to +100, above 0 is good" />
           </StatRow>
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <Panel title="Ratings"><BarList rows={[5, 4, 3, 2, 1].map((stars) => ({ label: stars === 1 ? '1 star' : `${stars} stars`, value: averages.ratingDistribution[stars] }))} /></Panel>

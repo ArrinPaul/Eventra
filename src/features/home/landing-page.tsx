@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { QRCodeSVG } from 'qrcode.react';
 import type { getEvents } from '@/app/actions/events';
-import { Logo } from '@/components/brand/logo';
+import { PublicFooter, PublicHeader } from '@/components/layout/public-header';
 import { EventCover } from '@/components/shared/event-cover';
 import { venueOf } from '@/core/utils/event-place';
 import { cn } from '@/core/utils/utils';
@@ -11,7 +11,8 @@ import { cn } from '@/core/utils/utils';
 type PublicEvent = Awaited<ReturnType<typeof getEvents>>[number];
 
 const wrap = 'mx-auto w-full max-w-[1360px] px-4 md:px-10';
-const display = 'font-poster uppercase leading-[1.06] text-balance';
+/** The size comes first: a size after the line height would switch the line height off. */
+const display = (rest: string) => cn('font-poster uppercase text-balance', rest, 'leading-[1.05]');
 const solid = 'inline-flex h-12 items-center rounded-md px-6 text-[16px] font-medium transition-colors';
 
 const DAY = [
@@ -25,10 +26,8 @@ const DAY = [
 const TOOLS = [
   ['Guest list', 'Add a list from a spreadsheet. A free seat goes to the next person who is waiting'],
   ['Sessions', 'Several rooms at once, each with its speakers. Guests add them to their calendar'],
-  ['Name badges', 'Six on a sheet of paper, with the same code that opens the door'],
   ['Team', 'Give helpers the scanner and nothing else'],
   ['Live stage', 'Speak to people who could not come, with chat and raised hands'],
-  ['Certificates', 'Design one, then send it to everyone who was really there'],
   ['Feedback', 'Ask your own questions and see the answers next to each other'],
 ];
 
@@ -38,19 +37,8 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
   const [first, ...others] = events;
 
   return (
-    <div className="bg-[#F0E6D2] font-sans text-[#16120E] [color-scheme:light]">
-      <header className={cn(wrap, 'flex h-16 items-center gap-6 md:h-20')}>
-        <Link href="/" aria-label="Eventra home" className="mr-auto flex items-center gap-2">
-          <Logo iconClassName="h-8 w-8 text-[#C8351C]" />
-          <span className="font-poster text-[24px] uppercase leading-none">Eventra</span>
-        </Link>
-        <nav aria-label="Main" className="flex items-center gap-5 text-[15px] font-medium md:gap-8">
-          <Link href="/explore" className="hidden underline-offset-4 hover:underline sm:inline">Events</Link>
-          <a href="#organizers" className="hidden underline-offset-4 hover:underline sm:inline">For organizers</a>
-          <Link href="/login" className="underline-offset-4 hover:underline">Log in</Link>
-          <Link href="/register" className="inline-flex h-10 items-center rounded-md bg-[#16120E] px-4 text-[#F8F2E4] hover:bg-[#3A332B]">Sign up</Link>
-        </nav>
-      </header>
+    <div className="paper bg-background font-sans text-[#16120E]">
+      <PublicHeader />
 
       <main>
         {/* The hero is a ticket: the room on the left, the part you tear off on the right. */}
@@ -58,9 +46,9 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
           <div className="landing-ticket relative flex min-h-[calc(100svh-7rem)] flex-col overflow-hidden bg-[#0B1020] text-[#F8F2E4] md:min-h-[min(720px,calc(100svh-7.5rem))] md:flex-row">
             <div className="relative flex flex-1 flex-col justify-end p-6 pt-40 md:p-12 md:pt-24">
               <Image src="/landing/auditorium.jpg" alt="A full auditorium in blue light, everyone looking at the stage" fill priority sizes="(min-width: 768px) 78vw, 100vw" className="object-cover object-[60%_30%]" />
-              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#070B17] via-[#070B17]/70 to-transparent" />
+              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#070B17] via-[#070B17]/45 to-transparent" />
               <div className="relative">
-                <h1 className={cn(display, 'max-w-[11ch] text-[clamp(56px,8.6vw,136px)]')}>One ticket, the whole event</h1>
+                <h1 className={display('max-w-[11ch] text-[clamp(56px,8.6vw,136px)]')}>One ticket, the whole event</h1>
                 <p className="mt-5 max-w-[46ch] text-[18px] leading-[1.5] md:text-[20px]">Find something to go to, register for free and walk in with the code on your phone. Or run your own event, from the guest list to the certificates.</p>
                 <div className="mt-7 flex flex-wrap gap-3">
                   <Link href="/explore" className={cn(solid, 'bg-[#F8F2E4] text-[#16120E] hover:bg-white')}>Find an event</Link>
@@ -69,9 +57,12 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
               </div>
             </div>
             <div className="landing-stub relative flex shrink-0 items-center justify-between gap-6 bg-[#C8351C] p-6 text-white md:w-[250px] md:flex-col md:items-start md:justify-between md:p-8">
-              <p className={cn(display, 'text-[36px] md:text-[56px]')}>Admit<br />one</p>
-              <div className="flex items-center gap-4 md:flex-col md:items-start">
-                <div className="rounded-sm bg-white p-2.5"><QRCodeSVG value={`${site}/explore`} size={148} className="h-24 w-24 md:h-[148px] md:w-[148px]" title="Code that opens the list of events" /></div>
+              <p className={display('text-[36px] md:text-[56px]')}>Admit<br />one</p>
+              <Link href={first ? `/events/${first.id}` : '/explore'} className="text-right text-[16px] leading-snug underline-offset-4 hover:underline md:hidden">
+                {first ? <>Next up, {format(new Date(first.startDate), 'd MMMM')}<span className="block font-medium underline">{first.title}</span></> : <span className="font-medium underline">See the events</span>}
+              </Link>
+              <div className="hidden flex-col items-start gap-4 md:flex">
+                <div className="rounded-sm bg-white p-2.5"><QRCodeSVG value={`${site}/explore`} size={148} title="Code that opens the list of events" /></div>
                 <p className="max-w-[16ch] text-[15px] leading-snug">Scan it. It opens the list of events.</p>
               </div>
             </div>
@@ -81,17 +72,17 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
         {first && (
           <section className={cn(wrap, 'pb-20 md:pb-28')}>
             <div className="flex items-end justify-between gap-6 border-b-2 border-[#16120E] pb-4">
-              <h2 className={cn(display, 'text-[clamp(40px,5vw,72px)]')}>Coming up</h2>
+              <h2 className={display('text-[clamp(40px,5vw,72px)]')}>Coming up</h2>
               <Link href="/explore" className="pb-1 text-[16px] font-medium underline underline-offset-4 hover:text-[#C8351C]">All events</Link>
             </div>
             <div className="grid lg:grid-cols-[1.1fr_1fr] lg:gap-14">
               <Link href={`/events/${first.id}`} className="group block pt-6">
                 <EventCover event={first} className="aspect-[3/2] rounded-md" />
                 <p className="mt-4 text-[16px]">{format(new Date(first.startDate), 'EEEE d MMMM, HH:mm')}</p>
-                <h3 className={cn(display, 'mt-1 text-[40px] group-hover:text-[#C8351C] md:text-[52px]')}>{first.title}</h3>
+                <h3 className={display('mt-1 text-[40px] group-hover:text-[#C8351C] md:text-[52px]')}>{first.title}</h3>
                 <p className="mt-1 text-[16px] text-[#4A4238]">{venueOf(first.location)}</p>
               </Link>
-              <ul className="divide-y divide-[#16120E]/25">
+              <ul className="mt-8 divide-y divide-[#16120E]/25 border-t border-[#16120E]/25 lg:mt-0 lg:border-t-0">
                 {others.map((event) => (
                   <li key={event.id}>
                     <Link href={`/events/${event.id}`} className="group grid grid-cols-[72px_1fr] items-center gap-5 py-6 md:grid-cols-[96px_1fr]">
@@ -106,15 +97,13 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
         )}
 
         <section className="bg-[#EBB23C]">
-          <div className={cn(wrap, 'grid gap-10 py-20 md:py-28 lg:grid-cols-[0.8fr_1.2fr]')}>
-            <div className="lg:sticky lg:top-16 lg:self-start">
-              <h2 className={cn(display, 'max-w-[9ch] text-[clamp(48px,6.6vw,104px)]')}>You only have to turn up</h2>
-            </div>
-            <ol>
-              {DAY.map(({ when, what }, i) => (
-                <li key={when} className={cn('grid gap-1 py-6 md:grid-cols-[180px_1fr] md:gap-8 md:py-8', i > 0 && 'border-t border-[#16120E]/40')}>
-                  <span className="pt-1 text-[17px] font-medium">{when}</span>
-                  <span className="text-balance text-[24px] leading-[1.25] md:text-[32px]">{what}</span>
+          <div className={cn(wrap, 'py-16 md:py-24')}>
+            <h2 className={display('text-[clamp(48px,7.4vw,118px)]')}>You only have to turn up</h2>
+            <ol className="coupons mt-8 grid bg-[#F8F2E4] md:mt-12 lg:grid-cols-5">
+              {DAY.map(({ when, what }) => (
+                <li key={when} className="flex flex-col justify-between gap-6 p-6 lg:min-h-[290px]">
+                  <span className={display('text-[30px]')}>{when}</span>
+                  <span className="text-[18px] leading-[1.4]">{what}</span>
                 </li>
               ))}
             </ol>
@@ -124,13 +113,31 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
         <section id="organizers" className="scroll-mt-0 bg-[#16120E] text-[#F8F2E4]">
           <div className={cn(wrap, 'grid items-center gap-12 py-20 md:py-28 lg:grid-cols-2 lg:gap-20')}>
             <div>
-              <h2 className={cn(display, 'text-[clamp(48px,6.6vw,104px)]')}>Your phone is the door</h2>
+              <h2 className={display('text-[clamp(48px,6.6vw,104px)]')}>Your phone is the door</h2>
               <p className="mt-6 max-w-[48ch] text-[18px] leading-[1.55] text-[#DDD3C0] md:text-[20px]">Open the scanner on any phone and point it at a ticket. Green means come in. A ticket works once, so a screenshot does not get a second person inside. If the wifi drops, keep scanning: the guest list is on the phone, and it catches up later.</p>
               <Link href="/register" className={cn(solid, 'mt-8 bg-[#F8F2E4] text-[#16120E] hover:bg-white')}>Create your first event</Link>
             </div>
             <ScannerPicture />
           </div>
           <div className={cn(wrap, 'pb-20 md:pb-28')}>
+            <div className="mb-16 grid gap-12 md:mb-20 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+              <figure className="flex flex-col justify-between gap-6">
+                <div className="flex aspect-[95/90] w-full max-w-[360px] flex-col justify-between bg-white p-6 text-[#16120E]">
+                  <p className="flex justify-between text-[14px]"><span className="font-medium">Spring open day</span><span>12 Mar</span></p>
+                  <p className={display('text-[58px]')}>Sam Whitlock</p>
+                  <div className="flex items-end justify-between"><span className="bg-[#C8351C] px-2.5 py-1 text-[15px] font-medium text-white">Speaker</span><QRCodeSVG value={site} size={76} /></div>
+                </div>
+                <figcaption><span className={cn(display('text-[40px]'), 'block')}>Name badges</span><span className="mt-2 block max-w-[40ch] text-[18px] leading-[1.5] text-[#DDD3C0]">Six on a sheet of paper. The code on the badge is the one that opens the door.</span></figcaption>
+              </figure>
+              <figure className="flex flex-col justify-between gap-6">
+                <div className="flex aspect-[1.55] w-full flex-col items-center justify-center border-[10px] border-double border-[#C8351C] bg-[#F8F2E4] p-6 text-center text-[#16120E]">
+                  <p className="text-[clamp(14px,1.3vw,18px)]">Certificate of participation</p>
+                  <p className={display('mt-3 text-[clamp(36px,5vw,76px)]')}>Noor Haddad</p>
+                  <p className="mt-3 text-[clamp(14px,1.3vw,18px)]">took part in Spring open day, 12 March</p>
+                </div>
+                <figcaption><span className={cn(display('text-[40px]'), 'block')}>Certificates</span><span className="mt-2 block max-w-[52ch] text-[18px] leading-[1.5] text-[#DDD3C0]">Design one, then send it to everyone who was really there. Anyone can check that it is real.</span></figcaption>
+              </figure>
+            </div>
             <dl className="border-t border-[#F8F2E4]/30">
               {TOOLS.map(([name, text]) => (
                 <div key={name} className="grid gap-1 border-b border-[#F8F2E4]/30 py-5 md:grid-cols-[1fr_1.4fr] md:items-baseline md:gap-8">
@@ -143,26 +150,21 @@ export function LandingPage({ events }: { events: PublicEvent[] }) {
         </section>
 
         <section className="bg-[#C8351C] text-white">
-          <div className={cn(wrap, 'flex flex-col gap-10 py-20 md:flex-row md:items-end md:justify-between md:py-28')}>
-            <h2 className={cn(display, 'max-w-[8ch] text-[clamp(64px,11vw,176px)]')}>See you at the door</h2>
-            <div className="flex flex-col items-start gap-4 md:pb-4">
-              <Link href="/register" className={cn(solid, 'bg-white text-[#16120E] hover:bg-[#F8F2E4]')}>Make an account</Link>
-              <Link href="/explore" className="text-[17px] font-medium underline underline-offset-4">Look at events first</Link>
+          <div className={cn(wrap, 'py-20 md:py-28')}>
+            <h2 className={display('text-[clamp(64px,12.4vw,204px)]')}>See you at the door</h2>
+            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-5">
+              <Link href="/register" className="inline-flex h-16 items-center rounded-md bg-white px-9 text-[20px] font-medium text-[#16120E] transition-colors hover:bg-[#F8F2E4]">Make an account</Link>
+              <Link href="/explore" className="text-[20px] font-medium underline underline-offset-4">Look at events first</Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className={cn(wrap, 'flex flex-col gap-6 py-10 text-[15px] md:flex-row md:items-start md:justify-between')}>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
-          <Link href="/explore" className="underline-offset-4 hover:underline">Events</Link>
-          <Link href="/certificates/verify" className="underline-offset-4 hover:underline">Check a certificate</Link>
-          <Link href="/login" className="underline-offset-4 hover:underline">Log in</Link>
-        </nav>
+      <PublicFooter>
         <p className="max-w-[60ch] text-[#4A4238] md:text-right">
           Picture: <a className="underline underline-offset-2" href="https://commons.wikimedia.org/w/index.php?curid=196456101">Audience view inside main auditorium, Wikimania 2026</a> by Jorge Jaramillo, <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, cropped and darkened.
         </p>
-      </footer>
+      </PublicFooter>
     </div>
   );
 }
@@ -179,7 +181,7 @@ function ScannerPicture() {
           </div>
           <div className="mx-6 h-1.5 rounded-full bg-[#DEDAD3]"><div className="h-full w-[72%] rounded-full bg-[#16120E]" /></div>
           <div className="mt-6 flex min-h-[330px] flex-col justify-between bg-[#1F6B45] p-6 text-white">
-            <div><p className={cn(display, 'text-[72px]')}>Come in</p><p className="mt-3 text-[24px] font-medium">Sam Whitlock</p><p className="text-[16px]">Checked in just now</p></div>
+            <div><p className={display('text-[72px]')}>Come in</p><p className="mt-3 text-[24px] font-medium">Sam Whitlock</p><p className="text-[16px]">Checked in just now</p></div>
             <span className="flex h-12 items-center justify-center rounded-md bg-white text-[16px] font-medium text-[#16120E]">Scan the next one</span>
           </div>
           <p className="px-6 py-5 text-[15px] text-[#5B544B]">Or type the code on the ticket</p>

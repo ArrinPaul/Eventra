@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { format } from 'date-fns';
 import Papa from 'papaparse';
 import { getAttendeeExport, importAttendees } from '@/app/actions/registrations';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -74,10 +75,15 @@ export function GuestListManagerClient({ eventId, eventTitle }: { eventId: strin
             </div>
             <div className="max-h-[560px] overflow-auto rounded-xl border border-border bg-card">
               <Table>
-                <TableHeader><TableRow>{Object.keys(guests[0]).map((key) => <TableHead key={key}>{key}</TableHead>)}</TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Ticket</TableHead><TableHead>Registered</TableHead><TableHead>Checked in</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {guests.map((guest, i) => (
-                    <TableRow key={i}>{Object.values(guest).map((value, j) => <TableCell key={j} className="whitespace-nowrap">{String(value ?? '')}</TableCell>)}</TableRow>
+                  {guests.map((guest) => (
+                    <TableRow key={guest.ticket}>
+                      <TableCell><span className="block font-medium text-notion-ink">{guest.name || 'No name yet'}</span><span className="text-caption text-notion-ink-muted">{guest.email}</span></TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-caption">{guest.ticket}{guest.status === 'cancelled' && ' (cancelled)'}</TableCell>
+                      <TableCell className="whitespace-nowrap">{format(new Date(guest.registeredAt), 'd MMM')}</TableCell>
+                      <TableCell className="whitespace-nowrap">{guest.checkedInAt ? format(new Date(guest.checkedInAt), 'd MMM, HH:mm') : guest.status === 'checked-in' ? 'Yes' : 'No'}</TableCell>
+                    </TableRow>
                   ))}
                 </TableBody>
               </Table>

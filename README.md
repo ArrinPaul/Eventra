@@ -433,18 +433,22 @@ Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL databa
 3. Run `npm run db:push` against the production database.
 4. Run `npm run build`, deploy, and check that `/api/health` returns `200`.
 5. **Schedule the lifecycle job.** `.github/workflows/scheduled-jobs.yml` calls it twice an hour. Add two repository secrets on GitHub: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as on the host). Without them events never become active or completed, and no reminders or feedback emails are sent.
-6. Register the Clerk webhook URL with your production domain.
+6. **Turn on backups.** `.github/workflows/backup.yml` saves an encrypted copy of the database every Monday and keeps it for 60 days. Add two repository secrets: `DATABASE_URL_UNPOOLED` and `BACKUP_PASSPHRASE` (long and random). Keep the passphrase somewhere outside GitHub as well, because a backup cannot be opened without it. To restore, download the artifact and run:
+
+   ```bash
+   gpg --decrypt eventra.dump.gpg > eventra.dump
+   pg_restore --no-owner --dbname "$EMPTY_DATABASE_URL" eventra.dump
+   ```
+7. Register the Clerk webhook URL with your production domain.
 
 ## Project status
 
-The code type-checks and its 78 unit tests pass, and CI runs lint and a build. These parts are unfinished or unproven:
+Types, lint, the tests and a production build run on every pull request. These parts are unfinished or unproven:
 
-- **Waitlist claims can oversell.** A reserved spot does not hold a seat, and the claim step skips the capacity check that normal registration uses. Details in [METHODOLOGY.md](./METHODOLOGY.md#3-capacity-control-and-the-waitlist).
-- **Recommendation caching is dead code.** The `ai_recommendation_cache` table and its helpers exist, but nothing reads or writes them, so every recommendation call re-runs the vector query and the AI flow.
+- **Outside services** (Clerk, Neon, Vercel Blob, Resend, Gemini and web push) are not covered by the automated tests. Check them by hand with real credentials.
+- **The scheduled job and the backup job** have not run against a live site yet. Run each one once by hand from the GitHub Actions tab after setup, and try restoring a backup.
 - **There is no "archived" state.** Events end at `completed`.
-- **Email, SMS, Gemini and Clerk integrations** are not exercised by automated tests, so they need manual checks with real credentials.
-- **The 6-digit entry code** is a deliberate usability trade-off that the audit deferred.
-- **Housekeeping.** Two generated test artifacts, `.smoke-last-run.json` and `.phase3-manual-verify.md`, are committed to the repo root.
+- **Housekeeping.** Two generated test files, `.smoke-last-run.json` and `.phase3-manual-verify.md`, are still in the repo root.
 
 ## Troubleshooting
 

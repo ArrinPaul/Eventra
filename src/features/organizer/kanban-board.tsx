@@ -96,7 +96,7 @@ export function KanbanBoard({ eventId }: { eventId: string }) {
             <section
               key={column.id}
               aria-label={column.label}
-              className={cn('min-h-40 rounded-xl border p-3', over === column.id ? 'border-notion-ink bg-accent' : 'border-border bg-notion-sunken')}
+              className={cn('min-h-24 rounded-xl md:min-h-40 border p-3', over === column.id ? 'border-notion-ink bg-accent' : 'border-border bg-notion-sunken')}
               onDragOver={(e) => { e.preventDefault(); setOver(column.id); }}
               onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); if (dragged) move(dragged, column.id); setDragged(null); }}

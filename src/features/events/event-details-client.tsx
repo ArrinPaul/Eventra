@@ -43,7 +43,8 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
 
   const [event, setEvent] = useState(initialEvent);
   const [tab, setTab] = useState('about');
-  const [registered, setRegistered] = useState(false);
+  /** Null until we know. */
+  const [registered, setRegistered] = useState<boolean | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState<'register' | 'clone' | 'summary' | null>(null);
@@ -59,7 +60,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     getEventSponsors(eventId).then((result) => result.success && setSponsors(result.sponsors)).catch(() => {});
     if (!user?.id) return;
     isEventSaved(eventId).then(setSaved).catch(() => {});
-    getRegistrationStatus(eventId).then((ticket) => setRegistered(Boolean(ticket))).catch(() => {});
+    getRegistrationStatus(eventId).then((ticket) => setRegistered(Boolean(ticket)), () => setRegistered(false));
   }, [eventId, user?.id]);
 
   const toLogin = () => router.push(`/login?redirect_url=/events/${eventId}`);
@@ -154,7 +155,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
             <TabsContent value="agenda"><MultiTrackAgenda eventId={eventId} eventTitle={event.title} /></TabsContent>
             <TabsContent value="discussion"><EventDiscussionBoard eventId={eventId} canManage={canManage} /></TabsContent>
             <TabsContent value="polls"><EventPolls eventId={eventId} canManage={canManage} /></TabsContent>
-            <TabsContent value="photos"><EventGallery eventId={eventId} isRegistered={registered} isStaff={canManage} /></TabsContent>
+            <TabsContent value="photos"><EventGallery eventId={eventId} isRegistered={!!registered} isStaff={canManage} /></TabsContent>
             <TabsContent value="sponsors" className="space-y-4">
               {canManage && <Button size="sm" variant="outline" asChild><Link href={`/organizer/sponsors?eventId=${eventId}`}>Manage sponsors</Link></Button>}
               <ExpoHallGrid sponsors={sponsors} />
@@ -197,7 +198,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
                 ) : registered ? (
                   <Button asChild size="lg" className="w-full"><Link href={`/tickets?event=${eventId}`}>Show your ticket</Link></Button>
                 ) : (
-                  <Button size="lg" className="w-full" onClick={register} disabled={busy === 'register' || waiting || closed || (full && !event.waitlistEnabled)}>
+                  <Button size="lg" className="w-full" onClick={register} disabled={busy === 'register' || (!!user && registered === null) || waiting || closed || (full && !event.waitlistEnabled)}>
                     {busy === 'register' ? 'Registering' : closed ? 'Registration is closed' : waiting ? 'You are on the waitlist' : full ? (event.waitlistEnabled ? 'Join the waitlist' : 'Full') : 'Register'}
                   </Button>
                 )}

@@ -2,46 +2,35 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
 import { getEvents } from '@/app/actions/events';
-import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
 import { LoadError } from '@/components/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/core/utils/utils';
+import { useAuth } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
 import { EVENT_CATEGORIES } from '@/lib/event-options';
-import { EventCard, type EventCardEvent } from './event-card';
+import { EventCard, LeadEvent, type EventCardEvent } from './event-card';
 
 const PAGE_SIZE = 12;
-const TYPES = [['physical', 'In person'], ['virtual', 'Online'], ['hybrid', 'Both']] as const;
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        'h-8 shrink-0 whitespace-nowrap rounded-md border px-3 text-caption transition-colors',
-        on ? 'border-notion-ink bg-notion-primary text-notion-on-primary' : 'border-border bg-card text-notion-ink-secondary hover:border-input'
-      )}
-    >
-      {children}
-    </button>
-  );
-}
+const ANY = 'any';
+const FILTERS = [
+  { key: 'dateRange', label: 'When', any: 'Any day', options: [['today', 'Next 24 hours'], ['this-week', 'Next 7 days'], ['this-month', 'Next month']] },
+  { key: 'type', label: 'Where', any: 'Anywhere', options: [['physical', 'In person'], ['virtual', 'Online'], ['hybrid', 'In person and online']] },
+  { key: 'category', label: 'What', any: 'Every kind', options: EVENT_CATEGORIES.map((name) => [name, name]) },
+] as const;
+type Filters = Partial<Record<(typeof FILTERS)[number]['key'], string>>;
 
 export default function ExploreClient() {
+  const { isAuthenticated } = useAuth();
   const [events, setEvents] = useState<EventCardEvent[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
-  const [type, setType] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Filters>({});
   const query = useDebounce(search, 400);
   // A slow answer must not replace a newer one.
   const latest = useRef(0);
@@ -51,7 +40,7 @@ export default function ExploreClient() {
     if (offset === 0) setStatus('loading');
     else setLoadingMore(true);
     try {
-      const rows: EventCardEvent[] = await getEvents({ search: query || undefined, category: category ?? undefined, type: type ?? undefined, limit: PAGE_SIZE, offset });
+      const rows: EventCardEvent[] = await getEvents({ search: query || undefined, ...filters, limit: PAGE_SIZE, offset });
       if (id !== latest.current) return;
       setEvents((old) => (offset === 0 ? rows : [...old, ...rows]));
       setHasMore(rows.length === PAGE_SIZE);
@@ -61,40 +50,35 @@ export default function ExploreClient() {
     } finally {
       if (id === latest.current) setLoadingMore(false);
     }
-  }, [query, category, type]);
+  }, [query, filters]);
 
   useEffect(() => { load(0); }, [load]);
 
-  const filtered = Boolean(search || category || type);
-  const reset = () => { setSearch(''); setCategory(null); setType(null); };
+  const filtered = Boolean(search || Object.values(filters).some(Boolean));
+  const reset = () => { setSearch(''); setFilters({}); };
 
   return (
     <>
-      <PageHeader title="Explore events">
-        <Button asChild variant="outline"><Link href="/calendar">Calendar</Link></Button>
-      </PageHeader>
-      <div className="mb-6 space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-notion-ink-faint" strokeWidth={1.5} />
-            <Input type="search" aria-label="Search events" placeholder="Search by name or topic" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-          </div>
-          <div className="flex gap-2" role="group" aria-label="Format">
-            {TYPES.map(([value, label]) => <Chip key={value} on={type === value} onClick={() => setType(type === value ? null : value)}>{label}</Chip>)}
-          </div>
-        </div>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Category">
-          <Chip on={!category} onClick={() => setCategory(null)}>All</Chip>
-          {EVENT_CATEGORIES.map((name) => <Chip key={name} on={category === name} onClick={() => setCategory(category === name ? null : name)}>{name}</Chip>)}
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
+        <h1 className="font-poster text-[clamp(52px,6vw,88px)] uppercase leading-[1.04] text-notion-ink">What&rsquo;s on</h1>
+        {isAuthenticated && <Link href="/calendar" className="pb-2 text-body-md font-medium text-notion-ink underline decoration-input underline-offset-4 hover:decoration-notion-ink">See it as a calendar</Link>}
+      </div>
+      <div className="mb-8 grid grid-cols-3 gap-2 border-t-2 border-notion-ink pt-4 md:grid-cols-[minmax(0,1fr)_180px_180px_180px]">
+        <Input type="search" aria-label="Search events" placeholder="Name or topic" value={search} onChange={(e) => setSearch(e.target.value)} className="col-span-3 h-10 md:col-span-1" />
+        {FILTERS.map(({ key, label, any, options }) => (
+          <Select key={key} value={filters[key] ?? ANY} onValueChange={(value) => setFilters((old) => ({ ...old, [key]: value === ANY ? undefined : value }))}>
+            <SelectTrigger aria-label={label} className="h-10"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value={ANY}>{any}</SelectItem>{options.map(([value, text]) => <SelectItem key={value} value={value}>{text}</SelectItem>)}</SelectContent>
+          </Select>
+        ))}
       </div>
 
       {status === 'failed' ? (
         <LoadError what="events" onRetry={() => load(0)} />
       ) : status === 'loading' ? (
-        <div role="status" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div role="status" className="grid gap-4 lg:grid-cols-2">
           <span className="sr-only">Loading events</span>
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-72 rounded-xl" />)}
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[136px] rounded-xl" />)}
         </div>
       ) : events.length === 0 ? (
         <EmptyState
@@ -105,8 +89,9 @@ export default function ExploreClient() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {events.map((event) => <EventCard key={event.id} event={event} />)}
+          {!filtered && <LeadEvent event={events[0]} />}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {(filtered ? events : events.slice(1)).map((event) => <EventCard key={event.id} event={event} />)}
           </div>
           {hasMore && (
             <div className="mt-6 flex justify-center">
@@ -114,6 +99,16 @@ export default function ExploreClient() {
             </div>
           )}
         </>
+      )}
+
+      {!isAuthenticated && status === 'ready' && (
+        <section className="mt-12 flex flex-wrap items-center justify-between gap-6 rounded-xl bg-[#16120E] p-6 text-[#F8F2E4] md:p-10">
+          <h2 className="max-w-[16ch] font-poster text-[clamp(40px,5vw,72px)] uppercase leading-[1.06]">Yours could be on this list</h2>
+          <div className="max-w-[36ch]">
+            <p className="text-[17px] leading-[1.5]">Tickets, a guest list and a scanner for the door. It is free.</p>
+            <Link href="/register" className="mt-5 inline-flex h-11 items-center rounded-md bg-[#F8F2E4] px-5 text-body-md font-medium text-[#16120E] transition-colors hover:bg-white">Run an event</Link>
+          </div>
+        </section>
       )}
     </>
   );

@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { nextEvent } from '@/core/utils/next-event';
 import { OfflineStorage, verifyTicketOffline, type OfflineScanItem } from '@/core/utils/offline-ticket-verifier';
 import { cn, getErrorMessage } from '@/core/utils/utils';
 import { useAuth } from '@/hooks/use-auth';
@@ -77,7 +78,7 @@ export default function CheckInScannerClient() {
       const data = await getScannerEvents();
       setEvents(data);
       if (data.length > 0 && !selectedEventId) {
-        setSelectedEventId(data[0].id);
+        setSelectedEventId(nextEvent(data)!.id);
       }
     } catch (e) {
       // Otherwise a failed load just leaves an empty event picker.

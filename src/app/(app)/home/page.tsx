@@ -71,7 +71,7 @@ export default async function HomePage() {
         <div className="space-y-10">
           {suggested.length > 0 && (
             <Section title="Coming up on Eventra" href="/explore" link="See all">
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3">
                 {suggested.map((event) => <EventCard key={event.id} event={event} />)}
               </div>
             </Section>

@@ -3,7 +3,9 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  /* .paper is for pages that stay light in dark mode: the front page and sign in. */
+  :root,
+  .paper {
     /* Paper and ink, with one ticket red. Red marks the selected or live thing, never decoration. */
     --notion-primary: 30 22% 7%;
     --notion-primary-active: 30 10% 20%;
@@ -60,6 +62,22 @@
     --input: 38 7% 78%;
     --ring: var(--notion-ink);
     --radius: 8px;
+  }
+
+  .paper {
+    --notion-canvas-soft: 40 50% 88%;
+    --notion-surface: 42 59% 96%;
+    --notion-hairline: 38 25% 74%;
+    --input: 36 18% 58%;
+    color-scheme: light;
+  }
+
+  /* Pages for visitors share the cream of the front page, and follow dark mode like the rest of the app. */
+  html:not(.dark) .visitor {
+    --background: 40 50% 88%;
+    --card: 42 59% 96%;
+    --border: 38 25% 74%;
+    --input: 36 18% 58%;
   }
 
   .dark {
@@ -186,10 +204,46 @@
   @apply rounded-full border-2 border-solid border-transparent bg-input bg-clip-padding;
 }
 
-/* The ticket on the front page: a half circle punched out of both edges where the stub tears off. */
-.landing-ticket { --hole: 18px; border-radius: 12px; -webkit-mask: radial-gradient(circle var(--hole) at calc(100% - 250px) 0, #0000 98%, #000) , radial-gradient(circle var(--hole) at calc(100% - 250px) 100%, #0000 98%, #000); -webkit-mask-composite: source-in; mask-composite: intersect; }
-.landing-stub { border-left: 3px dashed #16120E66; }
-@media (max-width: 767px) {
-  .landing-ticket { -webkit-mask: none; mask: none; }
-  .landing-stub { border-left: 0; border-top: 3px dashed #16120E66; }
+/* The tickets on the front page and beside sign in: a half circle punched out of both edges where the stub tears off. */
+.landing-ticket, .auth-ticket { border-radius: 12px; }
+@media (min-width: 768px) {
+  .landing-ticket {
+    -webkit-mask: radial-gradient(circle at calc(100% - 250px) 0, #0000 17.5px, #000 18px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 250px) 100%, #0000 17.5px, #000 18px) 0 100% / 100% 51% no-repeat;
+    mask: radial-gradient(circle at calc(100% - 250px) 0, #0000 17.5px, #000 18px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 250px) 100%, #0000 17.5px, #000 18px) 0 100% / 100% 51% no-repeat;
+  }
+  .landing-stub { border-left: 3px dashed #16120E66; }
 }
+@media (max-width: 767px) { .landing-stub { border-top: 3px dashed #16120E66; } }
+@media (max-width: 1023px) {
+  .auth-ticket {
+    -webkit-mask: radial-gradient(circle at calc(100% - 96px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 96px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
+    mask: radial-gradient(circle at calc(100% - 96px) 0, #0000 9.5px, #000 10px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at calc(100% - 96px) 100%, #0000 9.5px, #000 10px) 0 100% / 100% 51% no-repeat;
+  }
+}
+@media (min-width: 1024px) {
+  .auth-stub { border-top: 3px dashed #16120E66; }
+  .auth-ticket {
+    -webkit-mask: radial-gradient(circle at 0 54%, #0000 17.5px, #000 18px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 54%, #0000 17.5px, #000 18px) 100% 0 / 51% 100% no-repeat;
+    mask: radial-gradient(circle at 0 54%, #0000 17.5px, #000 18px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 54%, #0000 17.5px, #000 18px) 100% 0 / 51% 100% no-repeat;
+  }
+}
+
+/* A row in the event list: the date stub tears off at 88px. */
+.event-stub { border-right: 2px dashed #16120E59; }
+.event-ticket {
+  -webkit-mask: radial-gradient(circle at 87px 0, #0000 8.5px, #000 9px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 87px 100%, #0000 8.5px, #000 9px) 0 100% / 100% 51% no-repeat;
+  mask: radial-gradient(circle at 87px 0, #0000 8.5px, #000 9px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 87px 100%, #0000 8.5px, #000 9px) 0 100% / 100% 51% no-repeat;
+}
+@media (min-width: 768px) {
+  .lead-stub { border-left: 3px dashed #16120E66; }
+  .lead-ticket {
+    -webkit-mask: radial-gradient(circle at 50% 0, #0000 17.5px, #000 18px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 50% 100%, #0000 17.5px, #000 18px) 0 100% / 100% 51% no-repeat;
+    mask: radial-gradient(circle at 50% 0, #0000 17.5px, #000 18px) 0 0 / 100% 51% no-repeat, radial-gradient(circle at 50% 100%, #0000 17.5px, #000 18px) 0 100% / 100% 51% no-repeat;
+  }
+}
+@media (max-width: 767px) { .lead-stub { border-top: 3px dashed #16120E66; } }
+
+/* Coupons in one strip, with a perforation between them. */
+.coupons { border-radius: 12px; }
+.coupons > li + li { border-top: 3px dashed #EBB23C; }
+@media (min-width: 1024px) { .coupons > li + li { border-top: 0; border-left: 3px dashed #EBB23C; } }

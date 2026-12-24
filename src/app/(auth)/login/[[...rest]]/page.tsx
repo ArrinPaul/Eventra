@@ -5,5 +5,5 @@ import { AUTH_APPEARANCE, AuthPage } from '@/features/auth/auth-page';
 export const metadata: Metadata = { title: 'Log in' };
 
 export default function LoginPage() {
-  return <AuthPage title="Doors are open"><SignIn path="/login" appearance={AUTH_APPEARANCE} /></AuthPage>;
+  return <AuthPage poster="Doors are open" title="Log in" text="Your tickets, sessions and messages are where you left them."><SignIn path="/login" appearance={AUTH_APPEARANCE} /></AuthPage>;
 }

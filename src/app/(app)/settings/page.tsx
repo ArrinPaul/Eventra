@@ -18,7 +18,7 @@ export default async function SettingsPage() {
           <Row title="Profile" text="Name, bio and interests"><Link href="/profile">Open</Link></Row>
           <Row title="Your data" text="Download your tickets and events"><Link href="/export">Open</Link></Row>
         </div>
-        <p className="mt-3 text-caption text-notion-ink-muted">To change your email or password, or to delete your account, click your picture in the bottom left corner.</p>
+        <p className="mt-3 text-caption text-notion-ink-muted">To change your email or password, or to delete your account, click your picture at the bottom of the menu.</p>
       </section>
     </div>
   );

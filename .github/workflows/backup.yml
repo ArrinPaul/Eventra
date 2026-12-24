@@ -1,0 +1,43 @@
+name: Database backup
+
+# Once a week, a copy of the database, kept for 60 days under Actions > Artifacts.
+# This repository is public and so are its artifacts, so the copy is encrypted before it is written anywhere.
+# Needs two repository secrets: DATABASE_URL_UNPOOLED (the direct Neon address) and BACKUP_PASSPHRASE
+# (long and random, also kept somewhere outside GitHub: without it a backup cannot be opened).
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Dump and encrypt
+        id: dump
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::DATABASE_URL_UNPOOLED or BACKUP_PASSPHRASE is not set, so no backup was made."
+            exit 0
+          fi
+          set -euo pipefail
+          docker run --rm -e DATABASE_URL postgres:18 sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL"' \
+            | gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output eventra.dump.gpg 3<<<"$BACKUP_PASSPHRASE"
+          # Open it again, so a backup that cannot be restored fails here and not on the day it is needed.
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt eventra.dump.gpg 3<<<"$BACKUP_PASSPHRASE" \
+            | docker run --rm -i postgres:18 pg_restore --list | grep 'TABLE DATA public users' > /dev/null
+          echo "made=yes" >> "$GITHUB_OUTPUT"
+      - name: Keep it
+        if: steps.dump.outputs.made == 'yes'
+        uses: actions/upload-artifact@v7
+        with:
+          name: eventra-database
+          path: eventra.dump.gpg
+          retention-days: 60
+          if-no-files-found: error

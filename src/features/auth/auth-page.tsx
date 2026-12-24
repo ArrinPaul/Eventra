@@ -1,5 +1,7 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
+import { cn } from '@/core/utils/utils';
 
 /** Styles for the Clerk forms, so they follow our tokens in light and dark. */
 export const AUTH_APPEARANCE = {
@@ -9,8 +11,8 @@ export const AUTH_APPEARANCE = {
     cardBox: 'w-full max-w-none rounded-xl border border-border bg-card shadow-none',
     card: 'bg-card shadow-none',
     footer: 'bg-none bg-card',
-    headerTitle: 'text-h2 font-medium text-foreground',
-    headerSubtitle: 'text-body-sm text-muted-foreground',
+    // The page says it already.
+    header: 'hidden',
     socialButtonsBlockButton: 'h-10 border border-input bg-card text-foreground shadow-none hover:bg-muted',
     socialButtonsBlockButtonText: 'text-body-sm font-medium text-foreground',
     dividerLine: 'bg-border',
@@ -29,22 +31,40 @@ export const AUTH_APPEARANCE = {
   },
 };
 
-/** Sign in and sign up: a poster on the left, the form on the right. */
-export function AuthPage({ title, children }: { title: string; children: React.ReactNode }) {
+const FACTS = [['Price', 'Free'], ['Printer', 'Not needed'], ['App', 'Nothing to install']];
+
+function Home({ className }: { className: string }) {
+  return <Link href="/" className={cn('w-fit items-center gap-2', className)}><Logo iconClassName="h-8 w-8" /><span className="font-poster text-[24px] uppercase leading-none text-notion-ink">Eventra</span></Link>;
+}
+
+/** Sign in and sign up: a big ticket on the left, the form on the right. On a phone the ticket is a slim strip under the logo. */
+export function AuthPage({ poster, title, text, yellow, children }: { poster: string; title: string; text: string; yellow?: boolean; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="hidden flex-col justify-between bg-ticket p-10 text-white lg:flex">
-        <Link href="/" aria-label="Eventra home" className="w-fit"><Logo iconClassName="h-8 w-8 text-white" /></Link>
-        <p className="max-w-[9ch] text-balance font-poster text-[clamp(72px,9vw,136px)] uppercase leading-[1.02]">{title}</p>
-        <p className="max-w-sm text-body-md">Tickets, sessions, people and photos for every event you go to or run, in one place.</p>
-      </div>
-      <main className="flex flex-col justify-center px-4 py-10">
-        <div className="mx-auto w-full max-w-[420px]">
-          <Link href="/" aria-label="Eventra home" className="mb-8 inline-block lg:hidden"><Logo showText /></Link>
-          {children}
-          <Link href="/explore" className="mt-6 inline-block text-body-sm text-notion-ink-secondary underline decoration-input underline-offset-4 hover:text-notion-ink">Look at events first</Link>
+    <div className="paper min-h-dvh bg-background text-foreground">
+      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col gap-5 p-4 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-6 lg:p-6">
+        <Home className="flex lg:hidden" />
+        <div className={cn('auth-ticket flex flex-col overflow-hidden', yellow ? 'bg-[#EBB23C] text-[#16120E]' : 'bg-ticket text-white')}>
+          <div className="relative hidden flex-1 lg:block">
+            <Image src="/landing/auditorium.jpg" alt="" fill priority sizes="55vw" className={cn('object-cover', yellow ? 'object-[95%_30%]' : 'object-[30%_30%]')} />
+          </div>
+          <div className="auth-stub flex items-center justify-between lg:h-[46%] lg:flex-col lg:items-stretch lg:p-10">
+            <p className="px-5 py-4 font-poster text-[28px] uppercase leading-none lg:p-0 lg:text-[clamp(64px,6vw,92px)]">{poster}</p>
+            <p aria-hidden="true" className="flex w-24 shrink-0 items-center justify-center self-stretch border-l-2 border-dashed border-[#16120E]/40 font-poster text-[20px] uppercase leading-none lg:hidden">Free</p>
+            <dl className="hidden grid-cols-3 gap-6 border-t border-current pt-4 lg:grid">
+              {FACTS.map(([name, value]) => <div key={name}><dt className="text-[15px]">{name}</dt><dd className="mt-1 text-[19px] font-medium leading-tight">{value}</dd></div>)}
+            </dl>
+          </div>
         </div>
-      </main>
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col lg:py-4">
+          <Home className="hidden lg:flex" />
+          <div className="w-full py-4 lg:my-auto lg:py-8">
+            <h1 className="font-poster text-[48px] uppercase leading-[1.08] text-notion-ink lg:text-[80px]">{title}</h1>
+            <p className="mb-6 mt-2 text-[17px] leading-[1.5] text-notion-ink-secondary">{text}</p>
+            {children}
+            <p className="mt-6 text-[15px] text-notion-ink-secondary">Only looking? <Link href="/explore" className="font-medium text-notion-ink underline underline-offset-4">See the events</Link></p>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

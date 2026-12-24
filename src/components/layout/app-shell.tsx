@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
+import { PublicFooter, PublicHeader } from '@/components/layout/public-header';
 import { Sidebar } from '@/components/layout/sidebar';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 import type { Feature } from '@/lib/settings';
@@ -22,6 +23,17 @@ export function AppShell({ children, features }: { children: React.ReactNode; fe
       <div className="flex h-screen items-center justify-center bg-background" role="status">
         <div className="h-10 w-10 animate-spin rounded-full border-2 border-border border-t-primary" />
         <span className="sr-only">Loading</span>
+      </div>
+    );
+  }
+
+  // Visitors get the bar of the front page. A side menu with two links would only be in the way.
+  if (!isAuthenticated) {
+    return (
+      <div className="visitor min-h-screen bg-background">
+        <PublicHeader />
+        <main className="mx-auto w-full max-w-[1360px] px-4 pb-10 pt-4 md:px-10 md:pt-8 print:p-0"><ErrorBoundary>{children}</ErrorBoundary></main>
+        <PublicFooter />
       </div>
     );
   }
