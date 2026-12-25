@@ -1,21 +1,19 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { MessagePage } from '@/components/layout/message-page';
 import { Button } from '@/components/ui/button';
 import { getSettings } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Back soon | Eventra' };
+export const metadata = { title: 'Back soon' };
 
 export default async function MaintenancePage() {
   const { maintenanceMode, supportEmail } = await getSettings();
   if (!maintenanceMode) redirect('/');
-
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-4xl font-bold tracking-tight">We will be back soon</h1>
-      <p className="text-muted-foreground">Eventra is being updated. Your events and tickets are safe.</p>
-      {supportEmail && <p className="text-muted-foreground">Need something urgently? Write to <a className="underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
-      <Button asChild className="w-fit"><Link href="/explore">Try again</Link></Button>
-    </main>
+    <MessagePage title="Back soon" actions={<Button asChild><Link href="/explore">Try again</Link></Button>}>
+      <p>We are working on Eventra. Your events and tickets are safe.</p>
+      {supportEmail && <p>Is it urgent? Write to <a className="underline underline-offset-4" href={`mailto:${supportEmail}`}>{supportEmail}</a>.</p>}
+    </MessagePage>
   );
 }

@@ -1,315 +1,126 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, X, CalendarSearch, WifiOff, Activity, Compass, ChevronRight, SlidersHorizontal, Check, RotateCw, Loader2 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Search } from 'lucide-react';
 import { getEvents } from '@/app/actions/events';
-import { useTranslations } from 'next-intl';
-import { EventCard } from './event-card';
-import { EVENT_CATEGORIES } from '@/lib/event-options';
+import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/core/utils/utils';
 import { useDebounce } from '@/hooks/use-debounce';
+import { EVENT_CATEGORIES } from '@/lib/event-options';
+import { EventCard, LeadEvent, type EventCardEvent } from './event-card';
 
-interface EventItem {
-  id: string; title: string; description: string; category: string;
-  type: string; startDate: Date; endDate: Date; location: any;
-  capacity: number; registeredCount: number;
-  imageUrl: string | null; status: string;
-}
-
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 12;
+const ANY = 'any';
+const DAYS = [[undefined, 'Any day'], ['today', 'Next 24 hours'], ['this-week', 'Next 7 days'], ['this-month', 'Next month']] as const;
+const FILTERS = [
+  { key: 'type', label: 'Where', any: 'Anywhere', options: [['physical', 'In person'], ['virtual', 'Online'], ['hybrid', 'In person and online']] },
+  { key: 'category', label: 'What', any: 'All types', options: EVENT_CATEGORIES.map((name) => [name, name]) },
+] as const;
+type Filters = Partial<Record<'dateRange' | (typeof FILTERS)[number]['key'], string>>;
 
 export default function ExploreClient() {
-  const t = useTranslations('Events');
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { isAuthenticated } = useAuth();
+  const [events, setEvents] = useState<EventCardEvent[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  // Guards against a slow request landing after a newer one has been issued.
-  const requestId = React.useRef(0);
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [showFilters, setShowFilters] = useState(false);
-  const [selectedType, setSelectedType] = useState<string | null>(null);
-  
-  const debouncedSearch = useDebounce(search, 500);
+  const [filters, setFilters] = useState<Filters>({});
+  const query = useDebounce(search, 400);
+  // A slow answer must not replace a newer one.
+  const latest = useRef(0);
 
-  const categories = [
-    { value: 'All', label: 'All Categories' },
-    ...EVENT_CATEGORIES.map((value) => ({ value, label: value })),
-  ];
-
-  const types = ['physical', 'virtual', 'hybrid'];
-
-  const fetchEvents = React.useCallback(async () => {
-    const id = ++requestId.current;
-    setLoading(true);
-    setLoadError(false);
+  const load = useCallback(async (offset: number) => {
+    const id = ++latest.current;
+    if (offset === 0) setStatus('loading');
+    else setLoadingMore(true);
     try {
-      const result = await getEvents({
-        search: debouncedSearch || undefined,
-        category: selectedCategory !== 'All' ? selectedCategory : undefined,
-        type: selectedType || undefined,
-        limit: PAGE_SIZE,
-        offset: 0,
-      });
-
-      // A newer request has since been issued — discard this response.
-      if (id !== requestId.current) return;
-
-      const loaded = result as EventItem[];
-      setEvents(loaded);
-      setHasMore(loaded.length === PAGE_SIZE);
-    } catch (error) {
-      if (id !== requestId.current) return;
-      console.error('Failed to fetch events:', error);
-      setEvents([]);
-      setHasMore(false);
-      // Surface the failure instead of rendering it as "no results".
-      setLoadError(true);
+      const rows: EventCardEvent[] = await getEvents({ search: query || undefined, ...filters, limit: PAGE_SIZE, offset });
+      if (id !== latest.current) return;
+      setEvents((old) => (offset === 0 ? rows : [...old, ...rows]));
+      setHasMore(rows.length === PAGE_SIZE);
+      setStatus('ready');
+    } catch {
+      if (id === latest.current && offset === 0) setStatus('failed');
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === latest.current) setLoadingMore(false);
     }
-  }, [debouncedSearch, selectedCategory, selectedType]);
+  }, [query, filters]);
 
-  const handleLoadMore = async () => {
-    if (loadingMore || !hasMore) return;
-    setLoadingMore(true);
-    try {
-      const nextBatch = await getEvents({
-        search: debouncedSearch || undefined,
-        category: selectedCategory !== 'All' ? selectedCategory : undefined,
-        type: selectedType || undefined,
-        limit: PAGE_SIZE,
-        offset: events.length,
-      });
+  useEffect(() => { load(0); }, [load]);
 
-      const loaded = nextBatch as EventItem[];
-      setEvents(prev => [...prev, ...loaded]);
-      setHasMore(loaded.length === PAGE_SIZE);
-    } catch (error) {
-      console.error('Failed to load more events:', error);
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchEvents();
-  }, [fetchEvents]);
+  const filtered = Boolean(search || Object.values(filters).some(Boolean));
+  const rows = filtered ? events : events.slice(1);
+  const reset = () => { setSearch(''); setFilters({}); };
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-12 pb-24 px-6 md:px-10">
-      {/* Page Header */}
-      <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-notion-hairline pb-10">
-        <div className="space-y-3 text-left">
-           <div className="flex items-center gap-2">
-              <Badge variant="outline" className="bg-notion-canvas border-notion-hairline text-notion-ink-faint font-bold px-3 py-0.5 rounded-md shadow-sm uppercase text-[9px] tracking-widest">
-                Network Scan
-              </Badge>
-           </div>
-           <h1 className="font-display text-h1 text-notion-ink">
-             Global <span className="text-notion-primary italic">Explore.</span>
-           </h1>
-           <p className="text-lg text-notion-ink-muted font-medium max-w-2xl leading-relaxed">
-             Real-time synchronization of event nodes, digital experiences, and global community activity.
-           </p>
-        </div>
-      </header>
-
-      {/* Search & Filters */}
-      <div className="space-y-8">
-        <div className="flex flex-col md:flex-row gap-4 items-center">
-           <div className="relative group flex-1 w-full">
-             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-notion-ink-faint group-focus-within:text-notion-ink transition-colors pointer-events-none" />
-             <Input
-               placeholder="Search event title or tags..."
-               value={search}
-               onChange={(e) => setSearch(e.target.value)}
-               className="pl-11 h-12 text-body-sm"
-             />
-             {search && (
-               <button onClick={() => setSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-notion-ink-faint hover:text-notion-ink transition-colors p-1 rounded-md">
-                 <X className="w-4 h-4" />
-               </button>
-             )}
-           </div>
-           <Button 
-             variant={showFilters ? "primary" : "outline"} 
-             onClick={() => setShowFilters(!showFilters)}
-             aria-expanded={showFilters}
-             aria-controls="explore-filters"
-             className="h-12 gap-2 px-6 shrink-0"
-           >
-              <SlidersHorizontal className="w-4 h-4" /> Filters
-           </Button>
-        </div>
-
-        <AnimatePresence>
-           {showFilters && (
-             <motion.div 
-               initial={{ height: 0, opacity: 0 }}
-               animate={{ height: 'auto', opacity: 1 }}
-               exit={{ height: 0, opacity: 0 }}
-               className="overflow-hidden"
-             >
-                <div id="explore-filters" className="p-6 rounded-2xl bg-notion-sunken grid grid-cols-1 md:grid-cols-2 gap-8">
-                   <div className="space-y-4">
-                      <p className="text-eyebrow uppercase text-notion-ink-muted">Event Environment</p>
-                      <div className="flex flex-wrap gap-2">
-                         {types.map(type => (
-                           <button 
-                             key={type}
-                             onClick={() => setSelectedType(selectedType === type ? null : type)}
-                             aria-pressed={selectedType === type}
-                             className={cn(
-                               "px-4 h-9 rounded-full text-body-sm font-medium flex items-center gap-2",
-                               "transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
-                               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                               selectedType === type 
-                                ? "bg-notion-primary text-notion-on-primary" 
-                                : "bg-notion-surface text-notion-ink-muted hover:bg-accent hover:text-notion-ink"
-                             )}
-                           >
-                              {selectedType === type && <Check className="w-3 h-3" />}
-                              {type}
-                           </button>
-                         ))}
-                      </div>
-                   </div>
-                   <div className="space-y-4">
-                      <p className="text-eyebrow uppercase text-notion-ink-muted">Active Filters</p>
-                      <div className="flex flex-wrap gap-2">
-                         {selectedCategory !== 'All' && <Badge variant="secondary">Category: {selectedCategory}</Badge>}
-                         {selectedType && <Badge variant="secondary">Type: {selectedType}</Badge>}
-                         {!selectedType && selectedCategory === 'All' && <p className="text-body-sm text-notion-ink-faint">No active filters</p>}
-                         {(selectedType || selectedCategory !== 'All') && (
-                            <button 
-                              onClick={() => { setSelectedCategory('All'); setSelectedType(null); }}
-                              className="text-body-sm font-medium text-notion-ink-muted hover:text-destructive underline underline-offset-4 ml-2 transition-colors"
-                            >
-                               Clear All
-                            </button>
-                         )}
-                      </div>
-                   </div>
-                </div>
-             </motion.div>
-           )}
-        </AnimatePresence>
-
-        {/* Category Pills */}
-        <div className="flex gap-2.5 overflow-x-auto pb-4 scrollbar-hide">
-          {categories.map((cat) => (
-            <button
-              key={cat.value}
-              onClick={() => setSelectedCategory(cat.value)}
-              aria-pressed={selectedCategory === cat.value}
-              className={cn(
-                "px-5 h-10 rounded-full text-body-sm font-medium whitespace-nowrap shrink-0",
-                "transition-[background-color,color,box-shadow,transform] duration-150",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                "active:scale-[0.97]",
-                selectedCategory === cat.value
-                  ? "bg-notion-primary text-notion-on-primary shadow-notion-soft"
-                  : "bg-notion-sunken text-notion-ink-muted hover:bg-accent hover:text-notion-ink"
-              )}
-            >
-              {cat.label}
-            </button>
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b-2 border-notion-ink">
+        <h1 className="font-poster text-[clamp(52px,6vw,88px)] uppercase leading-[1.04] text-notion-ink md:pb-5">What&rsquo;s on</h1>
+        <div role="group" aria-label="When" className="flex flex-wrap gap-x-4 md:gap-x-7">
+          {DAYS.map(([value, text]) => (
+            <button key={text} type="button" aria-pressed={filters.dateRange === value} onClick={() => setFilters((old) => ({ ...old, dateRange: value }))}
+              className="h-11 border-b-4 border-transparent text-body-md font-medium text-notion-ink-secondary hover:text-notion-ink aria-pressed:border-brand aria-pressed:text-notion-ink md:text-[18px]">{text}</button>
           ))}
+          {isAuthenticated && <Link href="/calendar" className="h-11 pt-2.5 text-body-md font-medium text-notion-ink underline decoration-input underline-offset-4 hover:decoration-notion-ink">Calendar</Link>}
         </div>
       </div>
-
-      {/* Results */}
-      {loading ? (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="rounded-2xl bg-notion-sunken overflow-hidden animate-pulse aspect-[4/5]" />
-          ))}
+      <div className="mb-6 mt-4 grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_200px_200px]">
+        <div className="relative col-span-2 md:col-span-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-notion-ink-muted" />
+          <Input type="search" aria-label="Search events" placeholder="Name or topic" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 pl-9" />
         </div>
-      ) : loadError ? (
-        <div role="alert" className="text-center py-32 bg-notion-sunken rounded-3xl space-y-6">
-          <div className="w-16 h-16 bg-notion-surface rounded-2xl flex items-center justify-center mx-auto shadow-notion-soft">
-            <WifiOff className="w-8 h-8 text-notion-ink-faint" />
-          </div>
-          <div className="space-y-2">
-            <h3 className="font-display text-h3 text-notion-ink">Couldn&apos;t load events</h3>
-            <p className="text-body-sm text-notion-ink-muted max-w-xs mx-auto">
-              Something went wrong reaching the server. Your filters are still applied.
-            </p>
-          </div>
-          <Button variant="secondary" onClick={fetchEvents} className="gap-2">
-             <RotateCw className="w-4 h-4" /> Try again
-          </Button>
+        {FILTERS.map(({ key, label, any, options }) => (
+          <Select key={key} value={filters[key] ?? ANY} onValueChange={(value) => setFilters((old) => ({ ...old, [key]: value === ANY ? undefined : value }))}>
+            <SelectTrigger aria-label={label} className="h-10"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value={ANY}>{any}</SelectItem>{options.map(([value, text]) => <SelectItem key={value} value={value}>{text}</SelectItem>)}</SelectContent>
+          </Select>
+        ))}
+      </div>
+
+      {status === 'failed' ? (
+        <LoadError what="events" onRetry={() => load(0)} />
+      ) : status === 'loading' ? (
+        <div role="status" className="grid gap-4 lg:grid-cols-2">
+          <span className="sr-only">Loading events</span>
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[136px] rounded-xl" />)}
         </div>
       ) : events.length === 0 ? (
-        <div className="text-center py-32 bg-notion-sunken rounded-3xl space-y-6">
-          <div className="w-16 h-16 bg-notion-surface rounded-2xl flex items-center justify-center mx-auto shadow-notion-soft">
-            <CalendarSearch className="w-8 h-8 text-notion-ink-faint" />
-          </div>
-          <div className="space-y-2">
-            <h3 className="font-display text-h3 text-notion-ink">Sector Empty</h3>
-            <p className="text-body-sm text-notion-ink-muted max-w-xs mx-auto">No events detected matching your current scan parameters.</p>
-          </div>
-          <Button variant="secondary" onClick={() => { setSearch(''); setSelectedCategory('All'); setSelectedType(null); }}>
-             Reset Scan
-          </Button>
-        </div>
+        <EmptyState
+          title={filtered ? 'No events match' : 'No events yet'}
+          description={filtered ? 'Try another word, or clear the filters.' : 'New events show up here as soon as organizers publish them.'}
+          actionLabel={filtered ? 'Clear filters' : undefined}
+          actionOnClick={filtered ? reset : undefined}
+        />
       ) : (
-        <div className="space-y-8">
-           <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-3">
-                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                 <h2 className="font-display text-title text-notion-ink">Live Nodes Found</h2>
-              </div>
-              <span className="text-body-sm text-notion-ink-muted">{events.length} results</span>
-           </div>
-           <motion.div
-             className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
-             initial="initial" animate="animate"
-             variants={{ animate: { transition: { staggerChildren: 0.05 } } }}
-           >
-             {events.map((event) => (
-               <motion.div
-                 key={event.id}
-                 variants={{
-                   initial: { opacity: 0, y: 20 },
-                   animate: { opacity: 1, y: 0 },
-                 }}
-                 transition={{ duration: 0.5, ease: "easeOut" }}
-               >
-                 <EventCard event={event as any} />
-               </motion.div>
-             ))}
-           </motion.div>
-           
-            {hasMore && (
-              <div className="pt-10 flex justify-center">
-                 <Button 
-                   variant="outline" 
-                   size="lg" 
-                   onClick={handleLoadMore}
-                   disabled={loadingMore}
-                   className="rounded-xl font-bold border-notion-hairline hover:bg-notion-surface px-10 h-12 gap-2 transition-all active:scale-95"
-                 >
-                    {loadingMore ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin text-notion-primary" />
-                        <span>Loading Nodes...</span>
-                      </>
-                    ) : (
-                      'Load More Nodes'
-                    )}
-                 </Button>
-              </div>
+        <>
+          {!filtered && <LeadEvent event={events[0]} />}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {rows.map((event) => <EventCard key={event.id} event={event} />)}
+            {!isAuthenticated && !hasMore && (
+              <Link href="/register" className={cn('event-ticket flex min-h-[136px] overflow-hidden rounded-xl bg-[#16120E] text-[#F8F2E4]', rows.length % 2 === 0 && 'lg:col-span-2')}>
+                <span className="event-stub flex w-[72px] shrink-0 items-center justify-center bg-ticket font-poster text-[40px] leading-none text-white sm:w-[88px] sm:text-[48px]">?</span>
+                <span className="flex flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4 md:px-5">
+                  <span><span className="block font-poster text-[26px] uppercase leading-[1.1]">Yours could be next</span><span className="mt-1.5 block text-body-md">Tickets, a guest list and a door scanner. Free.</span></span>
+                  <span className="inline-flex h-11 items-center rounded-md bg-[#F8F2E4] px-5 text-body-md font-medium text-[#16120E]">Run an event</span>
+                </span>
+              </Link>
             )}
-        </div>
+          </div>
+          {hasMore && (
+            <div className="mt-6 flex justify-center">
+              <Button variant="outline" onClick={() => load(events.length)} disabled={loadingMore}>{loadingMore ? 'Loading' : 'Show more'}</Button>
+            </div>
+          )}
+        </>
       )}
-    </div>
+    </>
   );
 }

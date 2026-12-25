@@ -11,10 +11,12 @@ import 'server-only';
 
 import { db } from '@/lib/db';
 import { users, notifications, badges, userBadges, tickets, posts } from '@/lib/db/schema';
-import { eq, and, sql, desc, count } from 'drizzle-orm';
+import { eq, and, sql, desc, count, isNotNull, isNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { isEnabled } from '@/lib/settings';
 import { logActivity } from '@/lib/activity-log';
+
+const REFERRAL_POINTS = 250;
 
 /**
  * Award a badge to a user
@@ -121,6 +123,20 @@ export async function checkAndAwardBadges(userId: string) {
   }
 }
 
+/** At someone's first check-in, gives points to them and to the person who invited them. Pays once. */
+export async function rewardReferral(userId: string) {
+  const [row] = await db
+    .update(users)
+    .set({ referralRewardedAt: new Date() })
+    .where(and(eq(users.id, userId), isNotNull(users.referredBy), isNull(users.referralRewardedAt)))
+    .returning({ referredBy: users.referredBy });
+  if (!row?.referredBy) return;
+  await Promise.all([
+    awardXP(userId, REFERRAL_POINTS, 'Coming with an invite'),
+    awardXP(row.referredBy, REFERRAL_POINTS, 'A friend you invited came to their first event'),
+  ]);
+}
+
 /**
  * Award XP to a user and handle level-ups
  */
@@ -148,8 +164,8 @@ export async function awardXP(userId: string, amount: number, reason: string) {
     // Notify user of XP gain
     await db.insert(notifications).values({
       userId,
-      title: `+${amount} XP!`,
-      message: `You earned XP for: ${reason}`,
+      title: `+${amount} points`,
+      message: reason,
       type: 'success',
     });
 

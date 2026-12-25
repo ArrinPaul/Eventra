@@ -3,7 +3,7 @@ import { getSavedEvents } from '@/app/actions/saved-events';
 import MyEventsClient from '@/features/events/my-events-client';
 
 export const metadata = {
-  title: 'My Events | Eventra',
+  title: 'My events',
   description: 'Your upcoming, past and saved events.',
 };
 

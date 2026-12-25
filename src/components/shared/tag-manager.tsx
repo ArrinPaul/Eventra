@@ -4,8 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { X, Plus, Tag, Loader2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getTags, getEventTags, addTagToEvent, removeTagFromEvent } from '@/app/actions/tags';
 import { cn } from '@/core/utils/utils';
@@ -110,9 +109,9 @@ export function TagManager({
       <div className="relative">
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Add a tag..."
+              aria-label="Add a tag"
+              placeholder="Add a tag"
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
@@ -126,22 +125,20 @@ export function TagManager({
                   handleAddTag(input);
                 }
               }}
-              className="pl-9"
             />
           </div>
           <Button
             type="button"
             variant="outline"
-            size="icon"
             onClick={() => handleAddTag(input)}
             disabled={!input.trim()}
           >
-            <Plus className="h-4 w-4" />
+            Add
           </Button>
         </div>
 
         {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg">
+          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg">
             {suggestions.map((tag) => (
               <button
                 key={tag.id}
@@ -153,7 +150,7 @@ export function TagManager({
                 }}
               >
                 <span>{tag.name}</span>
-                <span className="text-xs text-muted-foreground">{tag.eventCount} events</span>
+                <span className="text-xs text-muted-foreground">used {tag.eventCount} times</span>
               </button>
             ))}
           </div>
@@ -172,7 +169,8 @@ export function TagManager({
               <button
                 type="button"
                 onClick={() => handleRemoveTag(tag.id)}
-                className="ml-1 rounded-full p-0.5 hover:bg-muted"
+                aria-label={`Remove ${tag.name}`}
+                className="rounded-sm p-0.5 hover:bg-muted"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -182,9 +180,7 @@ export function TagManager({
       )}
 
       {loading && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading tags...
-        </div>
+        <p className="text-caption text-notion-ink-muted">Loading tags</p>
       )}
     </div>
   );

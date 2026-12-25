@@ -27,7 +27,7 @@ _Plan, sell tickets, check people in, and understand how it went, with AI where 
 
 ## About
 
-Eventra is a full-stack web platform for running events, with a focus on campus and community events. Organizers create events and sell or issue tickets. Attendees register, get QR tickets, find their way around a venue map, join communities and chat with other attendees. After the event, organizers collect feedback, hand out certificates and review analytics.
+Eventra is a full-stack web platform for running events, with a focus on campus and community events. Organizers create events and issue free tickets. Attendees register, get QR tickets, find their way around a venue map, join communities and chat with other attendees. After the event, organizers collect feedback, hand out certificates and review analytics.
 
 AI is built in where it saves effort: Google Gemini (through Genkit) drafts event content, plans tasks, answers attendee questions and writes reports, and vector embeddings in PostgreSQL power event and people recommendations. Every AI feature degrades gracefully when no API key is set.
 
@@ -65,15 +65,15 @@ The project is under active development. See [Project status](#project-status) f
 | **Events** | Creation wizard with AI help, categories and tags, recurring events (RRULE), sub-events, co-organizers, event cloning, public or private visibility, per-event branding, import of event metadata from a URL |
 | **Ticketing** | Free registration, event capacity, waitlist with 24-hour reserved spots, ticket expiry, QR codes plus 6-digit entry codes, calendar export |
 | **Check-in** | QR scanner, manual entry code, offline roster mode that syncs later, attendance scanner for organizers |
-| **Venue maps** | Organizers upload a floor plan or map image, place nodes and draw walkable paths. Attendees get a route with turn-by-turn steps. A built-in campus map is the fallback. |
+| **Venue maps** | Organizers upload a floor plan or map image, place nodes and draw walkable paths. Attendees get a route with turn-by-turn steps. |
 | **Agenda and live** | Agenda sessions and bookmarks, live stage view, event updates and announcements |
 | **Community** | Communities and posts, activity feed, follows, event chat rooms, networking requests and one-to-one meetings |
-| **AI** | Event content and agenda generation, task generation, attendance prediction, event Q&A chatbot, report generation, social post generator, content moderation, personalized recommendations, matchmaking |
+| **AI** | Event content and agenda generation, task generation, attendance prediction, event Q&A chatbot, report generation, social post generator, content moderation, personalized recommendations |
 | **Organizer tools** | Kanban task board, stakeholders, issue tracker, media gallery, sponsors and lead scanning, feedback templates, certificates with PDF export, printable badges, analytics, data export, collaboration view |
 | **Feedback** | Post-event surveys, NPS and rating analytics, testimonials |
 | **Gamification** | XP, levels, badges, challenges and a leaderboard |
 | **Admin** | User and event moderation, platform settings, health endpoint |
-| **Platform** | Role-based access (admin, organizer, attendee, student, professional, speaker, vendor and more), English and Spanish translations, installable PWA with an offline page |
+| **Platform** | Role-based access (admin, organizer, attendee, student, professional, speaker, vendor and more), installable PWA with an offline page |
 
 ## Architecture
 
@@ -86,7 +86,6 @@ flowchart LR
     API --> DB
     SC --> AI[Genkit + Gemini]
     SC --> RS[Resend email]
-    SC --> TW[Twilio SMS]
     CL[Clerk] -.->|user sync webhook| API
     B --> SB[Vercel Blob<br/>uploads]
 ```
@@ -171,21 +170,20 @@ flowchart LR
     EM --> V[(pgvector<br/>users + events)]
     V -->|cosine distance| SH[Shortlist<br/>15 events or 10 people]
     SH --> LLM[Genkit flow<br/>ranks and explains]
-    LLM --> UI[Recommendations<br/>and matchmaking]
+    LLM --> UI[Recommendations]
 ```
 
 Vector search builds the shortlist, and a Gemini flow writes the final ranking and the reasons. Without an API key or embeddings the app falls back to unranked lists. The other AI flows draft event content and agendas, generate organizer tasks and reports, summarize and moderate content, and predict attendance. Formulas and caveats are in [METHODOLOGY.md](./METHODOLOGY.md).
 
 ### Venue maps and location
 
-Each event can have its own map: the organizer uploads an image (a floor plan or campus map), clicks to place named nodes (stage, booth, restroom, entrance, food and so on) and connects them with walkable paths. Attendees pick a start and destination and get a route with step-by-step directions, found by breadth-first search (fewest stops). Without a custom map, a built-in campus map with 11 predefined locations is used, and the app can combine a GPS fix with an AI guess to suggest where the user is.
+Each event can have its own map: the organizer uploads an image (a floor plan or campus map), clicks to place named nodes (stage, booth, restroom, entrance, food and so on) and connects them with walkable paths. Attendees pick a start and destination and get a route with step-by-step directions, found by breadth-first search (fewest stops).
 
 ### Communication
 
 | Channel | How |
 | :--- | :--- |
 | Email (Resend) | 6 HTML templates: registration confirmation, ticket details, announcement, feedback request, thank-you and certificate ready |
-| SMS (Twilio) | Optional text notifications |
 | In-app and push | Notifications with read state, plus Web Push |
 | Chat | Event chat rooms with direct and group messaging, and an AI event assistant |
 
@@ -215,11 +213,10 @@ Helpers in `src/lib/auth-utils.ts` enforce this: `requireAuth`, `validateRole`, 
 | Auth | Clerk, with roles stored in session metadata and the `users` table |
 | Database | PostgreSQL (Neon) with the `pgvector` extension, Drizzle ORM and drizzle-kit |
 | AI | Google Gemini 1.5 Flash through Genkit, `text-embedding-004` embeddings (768 dimensions) |
-| Messaging | Resend (email), Twilio (SMS), Web Push |
+| Messaging | Resend (email), Web Push |
 | UI | Tailwind CSS, Radix UI, shadcn/ui, Framer Motion, Recharts, Leaflet |
 | Data and forms | TanStack Query, React Hook Form, Zod, rrule, date-fns |
 | Documents | jsPDF and html2canvas (certificates), JSZip, PapaParse (exports), qrcode.react and html5-qrcode (tickets) |
-| i18n | next-intl (English, Spanish) |
 | Quality | Vitest, ESLint, TypeScript strict checks, GitHub Actions |
 
 ## Quickstart
@@ -275,7 +272,6 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 | `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | All AI features and embeddings |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push messages. Create the keys with `npx web-push generate-vapid-keys`. |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | SMS |
 | `BLOB_READ_WRITE_TOKEN` | File uploads, from a public Vercel Blob store |
 | `DATABASE_URL_UNPOOLED` | Direct connection for `npm run db:migrate` (falls back to `DATABASE_URL`) |
 | `ALLOWED_ORIGINS` | CORS allow-list for `/api/*`. If unset, CORS headers are omitted. |
@@ -333,7 +329,7 @@ erDiagram
 
 ## Routes and server actions
 
-**Pages** are grouped under `src/app/(app)/` (signed in) and `src/app/(auth)/` (login, register, onboarding). The main areas are events, tickets, check-in, explore, feed, community, chat, networking, matchmaking, agenda, calendar, map, leaderboard, gamification, notifications, profile, settings, `organizer/*` and `admin`.
+**Pages** are grouped under `src/app/(app)/` (signed in) and `src/app/(auth)/` (login, register, onboarding). The main areas are events, tickets, check-in, explore, feed, community, chat, networking, agenda, calendar, leaderboard, gamification, notifications, profile, settings, `organizer/*` and `admin`.
 
 **API route handlers** (`src/app/api/`):
 
@@ -348,7 +344,7 @@ erDiagram
 | `event-updates`, `event-gallery/[eventId]`, `notifications/push/subscribe`, `send-email` | Updates, media, push and email |
 | `health` | Liveness check with database latency |
 
-**Server actions** are in `src/app/actions/`, one module per domain (for example `events`, `registrations`, `check-in`, `waitlist`, `gamification`, `matchmaking`, `ai-recommendations`).
+**Server actions** are in `src/app/actions/`, one module per domain (for example `events`, `registrations`, `check-in`, `waitlist`, `gamification`, `ai-recommendations`).
 
 ## Security
 
@@ -417,10 +413,9 @@ Eventra/
 │   ├── core/             Services (email, SEO, push), utils (crypto, NPS, calendar)
 │   ├── components/       Shared UI, layout and shadcn/ui primitives
 │   ├── lib/              Database and schema, AI (Genkit), rate limiting, env validation, GPS
-│   ├── hooks/, i18n/, types/
+│   ├── hooks/, types/
 │   └── middleware.ts     Clerk route protection
 ├── drizzle/              Generated SQL migrations
-├── messages/             Translations (en, es)
 ├── scripts/              Env checks, seeding, smoke tests, diagnostics
 ├── public/               PWA manifest, service worker, README images
 ├── docs/AUDIT_REMEDIATION.md   Fixes applied after the audit
@@ -438,18 +433,22 @@ Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL databa
 3. Run `npm run db:push` against the production database.
 4. Run `npm run build`, deploy, and check that `/api/health` returns `200`.
 5. **Schedule the lifecycle job.** `.github/workflows/scheduled-jobs.yml` calls it twice an hour. Add two repository secrets on GitHub: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as on the host). Without them events never become active or completed, and no reminders or feedback emails are sent.
-6. Register the Clerk webhook URL with your production domain.
+6. **Turn on backups.** `.github/workflows/backup.yml` saves an encrypted copy of the database every Monday and keeps it for 60 days. Add two repository secrets: `DATABASE_URL_UNPOOLED` and `BACKUP_PASSPHRASE` (long and random). Keep the passphrase somewhere outside GitHub as well, because a backup cannot be opened without it. To restore, download the artifact and run:
+
+   ```bash
+   gpg --decrypt eventra.dump.gpg > eventra.dump
+   pg_restore --no-owner --dbname "$EMPTY_DATABASE_URL" eventra.dump
+   ```
+7. Register the Clerk webhook URL with your production domain.
 
 ## Project status
 
-The code type-checks and its 78 unit tests pass, and CI runs lint and a build. These parts are unfinished or unproven:
+Types, lint, the tests and a production build run on every pull request. These parts are unfinished or unproven:
 
-- **Waitlist claims can oversell.** A reserved spot does not hold a seat, and the claim step skips the capacity check that normal registration uses. Details in [METHODOLOGY.md](./METHODOLOGY.md#3-capacity-control-and-the-waitlist).
-- **Recommendation caching is dead code.** The `ai_recommendation_cache` table and its helpers exist, but nothing reads or writes them, so every recommendation call re-runs the vector query and the AI flow.
+- **Outside services** (Clerk, Neon, Vercel Blob, Resend, Gemini and web push) are not covered by the automated tests. Check them by hand with real credentials.
+- **The scheduled job and the backup job** have not run against a live site yet. Run each one once by hand from the GitHub Actions tab after setup, and try restoring a backup.
 - **There is no "archived" state.** Events end at `completed`.
-- **Email, SMS, Gemini and Clerk integrations** are not exercised by automated tests, so they need manual checks with real credentials.
-- **The 6-digit entry code** is a deliberate usability trade-off that the audit deferred.
-- **Housekeeping.** Two generated test artifacts, `.smoke-last-run.json` and `.phase3-manual-verify.md`, are committed to the repo root.
+- **Housekeeping.** Two generated test files, `.smoke-last-run.json` and `.phase3-manual-verify.md`, are still in the repo root.
 
 ## Troubleshooting
 

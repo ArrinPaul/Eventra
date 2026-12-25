@@ -1,313 +1,118 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { useEffect } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { useCallback, useEffect, useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
+import { listAdminUsers, setUserBan, updateAdminUserRole, type AdminUserRow } from '@/app/actions/admin';
+import { ExportButton } from '@/components/shared/export-button';
+import { LoadError } from '@/components/shared/load-error';
+import { Person } from '@/components/shared/person';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import {
-  Users,
-  Search,
-  MoreHorizontal,
-  Mail,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Ban,
-  CheckCircle2,
-  Edit,
-  Download,
-  RefreshCw,
-  Eye,
-  Calendar,
-  Activity,
-  TrendingUp,
-  Award,
-  MessageSquare,
-  AlertTriangle,
-  UserCheck,
-  Clock,
-  ChevronLeft,
-  ChevronRight,
-  Loader2
-} from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { cn } from '@/core/utils/utils';
-import { listAdminUsers, setUserBan, updateAdminUserRole } from '@/app/actions/admin';
 
-interface UserFilters {
-  search: string;
-  role: string;
-  status: string;
-  sortBy: string;
-  sortOrder: 'asc' | 'desc';
-}
+const PAGE = 20;
+const ROLES = ['attendee', 'student', 'professional', 'speaker', 'vendor', 'organizer', 'admin'];
 
-export default function UserManagement() {
+export function UserManagement() {
   const { toast } = useToast();
-  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
-  const [filters, setFilters] = useState<UserFilters>({
-    search: '',
-    role: 'all',
-    status: 'all',
-    sortBy: 'createdAt',
-    sortOrder: 'desc'
-  });
-  const [selectedUser, setSelectedUser] = useState<any | null>(null);
-  const [showUserDialog, setShowUserDialog] = useState(false);
-  const [showBanDialog, setShowBanDialog] = useState(false);
-  const [banReason, setBanReason] = useState('');
-  
-  const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
-  const [totalCount, setTotalCount] = useState(0);
-  const [bannedCount, setBannedCount] = useState(0);
-  const [usersRaw, setUsersRaw] = useState<any[]>([]);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [isMoreLoading, setIsMoreLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [role, setRole] = useState('all');
+  const [data, setData] = useState<{ users: AdminUserRow[]; total: number; banned: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [banning, setBanning] = useState<AdminUserRow | null>(null);
+  const [reason, setReason] = useState('');
 
+  const load = useCallback(async (page: number) => {
+    setFailed(false);
+    try {
+      const result = await listAdminUsers({ search: search.trim() || undefined, role, page, pageSize: PAGE });
+      setData((old) => ({ users: page === 1 ? result.users : [...(old?.users ?? []), ...result.users], total: result.totalCount, banned: result.bannedCount }));
+    } catch {
+      setFailed(true);
+    }
+  }, [search, role]);
   useEffect(() => {
-    let mounted = true;
+    const timer = setTimeout(() => load(1), 250);
+    return () => clearTimeout(timer);
+  }, [load]);
 
-    async function load() {
-      setIsInitialLoading(true);
-      const result = await listAdminUsers({ 
-        search: filters.search || undefined, 
-        role: filters.role, 
-        page: 1, 
-        pageSize 
-      });
-      if (!mounted) return;
-      setUsersRaw(result.users);
-      setTotalCount(result.totalCount);
-      setBannedCount(result.bannedCount);
-      setPage(1);
-      setIsInitialLoading(false);
-    }
-
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, [filters.search, filters.role, pageSize]);
-
-  const handleLoadMore = async () => {
-    if (isMoreLoading) return;
-    setIsMoreLoading(true);
-    const nextPage = page + 1;
-    try {
-      const result = await listAdminUsers({ 
-        search: filters.search || undefined, 
-        role: filters.role, 
-        page: nextPage, 
-        pageSize 
-      });
-      setUsersRaw(prev => [...prev, ...result.users]);
-      setTotalCount(result.totalCount);
-      setBannedCount(result.bannedCount);
-      setPage(nextPage);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsMoreLoading(false);
-    }
+  const patch = (id: string, changes: Partial<AdminUserRow>) => setData((old) => old && { ...old, users: old.users.map((u) => (u.id === id ? { ...u, ...changes } : u)) });
+  const changeRole = async (user: AdminUserRow, next: string) => {
+    const result = await updateAdminUserRole(user.id, next).catch(() => null);
+    if (!result?.success) return toast({ title: 'The role was not changed', description: result?.error, variant: 'destructive' });
+    patch(user.id, { role: next });
+    toast({ title: next === 'attendee' && user.role === 'organizer' ? 'No longer an organizer. Their events are hidden.' : `${user.name ?? user.email} is now ${next}` });
   };
-
-  const hasMore = usersRaw.length < totalCount;
-
-  // Transform and filter (status filter still client-side for simplicity)
-  const filteredUsers = useMemo(() => {
-    let result = [...usersRaw].map((u: any) => ({
-      ...u,
-      createdAt: new Date(u.createdAt),
-      lastActive: new Date(u.createdAt),
-      eventsAttended: u.eventsAttended || 0,
-      points: u.points || 0,
-      status: u.status || 'active',
-      photoURL: u.image || '',
-    }));
-
-    if (filters.status !== 'all') {
-      result = result.filter(user => user.status === filters.status);
-    }
-
-    return result;
-  }, [usersRaw, filters.status]);
-
-  const stats = useMemo(() => ({
-    total: totalCount,
-    active: totalCount - bannedCount,
-    banned: bannedCount,
-  }), [totalCount, bannedCount]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active': return 'bg-green-100 text-green-800';
-      case 'suspended': return 'bg-yellow-100 text-yellow-800';
-      case 'pending': return 'bg-blue-100 text-blue-800';
-      case 'banned': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const handleChangeRole = async (userId: string, newRole: any) => {
-    try {
-      const result = await updateAdminUserRole(userId, newRole);
-      if (!result.success) {
-        toast({ title: 'Update Failed', description: result.error, variant: 'destructive' });
-        return;
-      }
-      setUsersRaw((prev) => prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)));
-      toast({ title: 'Role Updated' });
-    } catch (e) {
-      toast({ title: 'Update Failed', variant: 'destructive' });
-    }
-  };
-
-  const handleBan = async (userId: string, reason: string | null) => {
-    try {
-      const result = await setUserBan(userId, reason);
-      if (!result.success) throw new Error(result.error);
-      setUsersRaw((prev) => prev.map((u) => (u.id === userId ? { ...u, status: reason === null ? 'active' : 'banned' } : u)));
-      setBannedCount((n) => n + (reason === null ? -1 : 1));
-      toast({ title: reason === null ? 'User can sign in again' : 'User banned' });
-    } catch (e) {
-      toast({ title: 'Update Failed', description: e instanceof Error ? e.message : undefined, variant: 'destructive' });
-    }
-  };
-
-  const handleBanUser = async () => {
-    if (!selectedUser || !banReason) return;
-    await handleBan(selectedUser.id, banReason);
-    setShowBanDialog(false);
-    setBanReason('');
-    setSelectedUser(null);
+  const ban = async (user: AdminUserRow, why: string | null) => {
+    const result = await setUserBan(user.id, why).catch(() => null);
+    if (!result?.success) return toast({ title: 'That did not work', description: result?.error, variant: 'destructive' });
+    patch(user.id, { status: why === null ? 'active' : 'banned' });
+    setBanning(null);
+    setReason('');
+    toast({ title: why === null ? 'They can sign in again' : 'Banned' });
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-        <Card className="p-4 text-foreground">
-            <p className="text-2xl font-bold">{stats.total}</p>
-            <p className="text-xs text-muted-foreground text-foreground">Total Users</p>
-        </Card>
-        <Card className="p-4 bg-green-500/10 text-foreground">
-            <p className="text-2xl font-bold">{stats.active}</p>
-            <p className="text-xs text-muted-foreground text-foreground">Active</p>
-        </Card>
-        <Card className="p-4 bg-destructive/10 text-foreground">
-            <p className="text-2xl font-bold">{stats.banned}</p>
-            <p className="text-xs text-muted-foreground text-foreground">Banned</p>
-        </Card>
+    <>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Input type="search" aria-label="Search people" placeholder="Name or email" value={search} onChange={(e) => setSearch(e.target.value)} className="sm:max-w-xs" />
+        <Select value={role} onValueChange={setRole}>
+          <SelectTrigger aria-label="Role" className="sm:w-40"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All roles</SelectItem>{ROLES.map((r) => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}</SelectContent>
+        </Select>
+        {data && <p className="text-caption text-notion-ink-muted sm:ml-auto">{data.total.toLocaleString()} people{data.banned > 0 && `, ${data.banned} banned`}</p>}
+        {data && data.users.length > 0 && <ExportButton data={data.users.map(({ name, email, role: r, status, points }) => ({ name: name ?? '', email, role: r, status, points }))} filename="people" title="People" />}
       </div>
 
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-col lg:flex-row gap-4 justify-between">
-            <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input placeholder="Search users..." className="pl-10 text-foreground" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
-            </div>
-            <Select value={filters.role} onValueChange={(v) => setFilters({ ...filters, role: v })}>
-                <SelectTrigger className="w-[140px] text-foreground"><SelectValue placeholder="Role" /></SelectTrigger>
-                <SelectContent><SelectItem value="all">All Roles</SelectItem><SelectItem value="admin">Admin</SelectItem><SelectItem value="organizer">Organizer</SelectItem><SelectItem value="attendee">Attendee</SelectItem></SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <Table>
-            <TableHeader><TableRow><TableHead className="text-foreground">User</TableHead><TableHead className="text-foreground">Role</TableHead><TableHead className="text-foreground">Status</TableHead><TableHead className="text-foreground text-right">Points</TableHead><TableHead className="w-12"></TableHead></TableRow></TableHeader>
-            <TableBody>
-                {filteredUsers.map((user) => (
-                <TableRow key={user.id} className="border-border">
+      {failed ? <LoadError what="the people" onRetry={() => load(1)} /> : !data ? <Skeleton className="h-96 rounded-xl" /> : data.users.length === 0 ? <p className="rounded-xl border border-border bg-card p-5 text-body-sm text-notion-ink-muted">Nobody matches.</p> : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+            <Table>
+              <TableHeader><TableRow><TableHead>Person</TableHead><TableHead>Role</TableHead><TableHead className="text-right">Points</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+              <TableBody>
+                {data.users.map((user) => (
+                  <TableRow key={user.id}>
+                    <TableCell><Person name={user.name} image={user.image} detail={user.email} /></TableCell>
+                    <TableCell><span className="capitalize">{user.role}</span>{user.status === 'banned' && <Badge variant="destructive" className="ml-2">Banned</Badge>}</TableCell>
+                    <TableCell className="tabular text-right font-mono">{user.points}</TableCell>
                     <TableCell>
-                        <div className="flex items-center gap-3 text-foreground">
-                            <Avatar className="h-9 w-9"><AvatarImage src={user.photoURL} /><AvatarFallback>{user.name?.charAt(0) || '?'}</AvatarFallback></Avatar>
-                            <div><p className="font-medium">{user.name || 'Unknown'}</p><p className="text-xs text-muted-foreground">{user.email}</p></div>
-                        </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Actions for ${user.name ?? user.email}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {user.role !== 'organizer' && user.role !== 'admin' && <DropdownMenuItem onSelect={() => changeRole(user, 'organizer')}>Make organizer</DropdownMenuItem>}
+                          {user.role !== 'admin' && <DropdownMenuItem onSelect={() => changeRole(user, 'admin')}>Make admin</DropdownMenuItem>}
+                          {(user.role === 'organizer' || user.role === 'admin') && <DropdownMenuItem onSelect={() => changeRole(user, 'attendee')}>Remove as {user.role}</DropdownMenuItem>}
+                          <DropdownMenuSeparator />
+                          {user.status === 'banned' ? <DropdownMenuItem onSelect={() => ban(user, null)}>Lift the ban</DropdownMenuItem> : <DropdownMenuItem className="text-destructive" onSelect={() => setBanning(user)}>Ban</DropdownMenuItem>}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
-                    <TableCell className="text-foreground capitalize">{user.role}</TableCell>
-                    <TableCell><Badge className={cn("capitalize", getStatusColor(user.status))}>{user.status}</Badge></TableCell>
-                    <TableCell className="text-right text-foreground font-mono">{user.points}</TableCell>
-                    <TableCell>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="w-4 h-4 text-foreground" /></Button></DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'admin')}>Set as Admin</DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'organizer')}>Set as Organizer</DropdownMenuItem>
-                                {(user.role === 'organizer' || user.role === 'admin') && (
-                                  <DropdownMenuItem onClick={() => handleChangeRole(user.id, 'attendee')}>Remove {user.role} role</DropdownMenuItem>
-                                )}
-                                {user.status === 'banned' ? (
-                                  <DropdownMenuItem onClick={() => handleBan(user.id, null)}>Lift ban</DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem onClick={() => { setSelectedUser(user); setShowBanDialog(true); }} className="text-red-600">Ban User</DropdownMenuItem>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </TableCell>
-                </TableRow>
+                  </TableRow>
                 ))}
-            </TableBody>
-        </Table>
-      </Card>
+              </TableBody>
+            </Table>
+          </div>
+          {data.users.length < data.total && <Button variant="outline" size="sm" className="mt-4" onClick={() => load(Math.floor(data.users.length / PAGE) + 1)}>Show more</Button>}
+        </>
+      )}
 
-      <div className="flex items-center justify-center text-foreground py-4">
-        {hasMore && !isMoreLoading && (
-          <Button variant="outline" size="sm" onClick={handleLoadMore}>
-            Load More Users
-          </Button>
-        )}
-        {isMoreLoading && (
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
-        )}
-      </div>
-
-      <AlertDialog open={showBanDialog} onOpenChange={setShowBanDialog}>
+      <AlertDialog open={!!banning} onOpenChange={(open) => !open && setBanning(null)}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Ban User</AlertDialogTitle><AlertDialogDescription>Are you sure you want to ban {selectedUser?.name}?</AlertDialogDescription></AlertDialogHeader>
-          <div className="py-4"><Label>Ban Reason</Label><Textarea placeholder="Reason..." value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mt-2" /></div>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleBanUser} disabled={!banReason} className="bg-red-600">Ban User</AlertDialogAction></AlertDialogFooter>
+          <form onSubmit={(e) => { e.preventDefault(); if (banning) ban(banning, reason.trim()); }} className="space-y-4">
+            <AlertDialogHeader><AlertDialogTitle>Ban {banning?.name ?? banning?.email}?</AlertDialogTitle><AlertDialogDescription>They are signed out and cannot come back until you lift the ban.</AlertDialogDescription></AlertDialogHeader>
+            <div className="space-y-1.5"><Label htmlFor="ban-reason">Why?</Label><Textarea id="ban-reason" required maxLength={500} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+            <AlertDialogFooter><AlertDialogCancel type="button">Cancel</AlertDialogCancel><Button type="submit" variant="destructive" disabled={!reason.trim()}>Ban</Button></AlertDialogFooter>
+          </form>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }
-

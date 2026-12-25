@@ -4,6 +4,7 @@ import { aiChatSessions, aiChatMessages } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
+import { requireEventView } from '@/lib/auth-utils';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
 
   const { question, eventContext, eventId } = await req.json();
 
-  if (!question || !eventId) {
+  if (typeof question !== 'string' || !question.trim() || typeof eventContext !== 'string' || !eventId) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
   }
 
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
       limit: 15,
       windowMs: 60_000,
     });
+
+    await requireEventView(eventId);
 
     // 1. Manage AI Chat Session Persistence
     let chatSessionId: string;
@@ -68,8 +71,8 @@ export async function POST(req: Request) {
 
     // 3. Run AI Flow
     const { answer } = await aiChatbotFlow({
-      question,
-      eventContext,
+      question: question.slice(0, 500),
+      eventContext: eventContext.slice(0, 20_000),
       messages: history,
     });
 
@@ -84,6 +87,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ answer });
   } catch (error: any) {
+    if (error?.message?.startsWith('Rate limit')) return NextResponse.json({ error: error.message }, { status: 429 });
+    if (error?.message === 'Event not found') return NextResponse.json({ error: error.message }, { status: 404 });
     console.error('AI Chat Error:', error);
     return NextResponse.json({ error: 'Failed to process AI request' }, { status: 500 });
   }

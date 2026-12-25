@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, bigserial, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, bigserial, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import type { StageMessage } from '@/lib/stage';
 
@@ -39,6 +39,8 @@ export const users = pgTable('users', {
   mobile: text('mobile'),
   status: text('status').default('active').notNull(), // or 'banned'
   banReason: text('ban_reason'),
+  referredBy: text('referred_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
+  referralRewardedAt: timestamp('referral_rewarded_at'),
   notificationPreferences: jsonb('notification_preferences'),
   embedding: vector('embedding'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -921,7 +923,7 @@ export const promoCodesRelations = relations(promoCodes, ({ one }) => ({
 
 export const networkingMeetings = pgTable('networking_meetings', {
   id: uuid('id').primaryKey().defaultRandom(),
-  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }),
   requesterId: text('requester_id').references(() => users.id).notNull(),
   recipientId: text('recipient_id').references(() => users.id).notNull(),
   title: text('title').notNull(),

@@ -1,35 +1,22 @@
-'use client';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { getManagedEvents } from '@/app/actions/events';
+import { PageHeader } from '@/components/layout/page-header';
+import { Button } from '@/components/ui/button';
+import { ManagedEvents } from '@/features/dashboard/managed-events';
+import { requireRoleOrRedirect } from '@/lib/auth-utils';
 
-import { useEffect } from 'react';
-import { useAuth } from '@/hooks/use-auth';
-import { useRouter } from 'next/navigation';
-import OrganizerDashboard from '@/features/dashboard/organizer-dashboard-client';
-import { Loader2 } from 'lucide-react';
+export const metadata: Metadata = { title: 'Dashboard' };
 
-export default function OrganizerPage() {
-    const { user, loading } = useAuth();
-    const router = useRouter();
-
-    useEffect(() => {
-        // Redirect non-organizers after auth is loaded
-        if (!loading && user?.role !== 'organizer' && user?.role !== 'admin') {
-            router.push('/explore');
-        }
-    }, [user, loading, router]);
-
-    // Show loading state while checking auth
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
-    }
-
-    // Don't render if not authorized (redirect in progress)
-    if (user?.role !== 'organizer' && user?.role !== 'admin') {
-        return null;
-    }
-
-    return <OrganizerDashboard />;
+export default async function OrganizerPage() {
+  await requireRoleOrRedirect(['organizer', 'admin']);
+  const events = await getManagedEvents();
+  return (
+    <>
+      <PageHeader title="Your events" description="Everything you run">
+        <Button asChild><Link href="/events/create">Create an event</Link></Button>
+      </PageHeader>
+      <ManagedEvents events={events} />
+    </>
+  );
 }

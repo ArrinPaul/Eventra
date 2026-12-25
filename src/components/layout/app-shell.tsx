@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
+import { PublicFooter, PublicHeader } from '@/components/layout/public-header';
 import { Sidebar } from '@/components/layout/sidebar';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 import type { Feature } from '@/lib/settings';
@@ -26,13 +27,24 @@ export function AppShell({ children, features }: { children: React.ReactNode; fe
     );
   }
 
+  // Visitors get the bar of the front page. A side menu with two links would only be in the way.
+  if (!isAuthenticated) {
+    return (
+      <div className="visitor min-h-screen bg-background">
+        <PublicHeader />
+        <main className="mx-auto w-full max-w-[1360px] px-4 pb-10 pt-4 md:px-10 md:pt-8 print:p-0"><ErrorBoundary>{children}</ErrorBoundary></main>
+        <PublicFooter />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-background flex overflow-x-hidden w-full">
+    <div className="min-h-screen bg-background flex overflow-x-hidden w-full print:block print:bg-white">
       <ErrorBoundary>
         <Sidebar features={features} />
       </ErrorBoundary>
-      <main className="flex-1 md:ml-[260px] transition-[margin] duration-300 min-w-0 pt-14 md:pt-0">
-        <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 md:p-10">
+      <main className="min-w-0 flex-1 pt-14 md:ml-60 md:pt-0 print:m-0 print:p-0">
+        <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-8 print:m-0 print:p-0">
           <ErrorBoundary>{children}</ErrorBoundary>
         </div>
       </main>

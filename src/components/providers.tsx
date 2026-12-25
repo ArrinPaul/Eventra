@@ -25,8 +25,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       if (!networkFailureMessages.some((candidate) => message.includes(candidate))) return;
 
       toast({
-        title: "System Synchronization Error",
-        description: "Neural link to the database failed. Please verify your connection protocols.",
+        title: "No connection",
+        description: "We could not reach Eventra. Check your internet and try again.",
         variant: "destructive",
       });
     };

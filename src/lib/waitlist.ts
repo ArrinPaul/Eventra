@@ -76,7 +76,7 @@ export async function autoPromoteFromWaitlist(eventId: string, tx?: any, targetU
     // 3. Notify the user
     await notify({
       userId: entry.userId,
-      title: 'A spot is available!',
+      title: 'A seat is free for you',
       message: `A spot opened up for your waitlisted event. You have 24 hours to claim it before it goes to the next person.`,
       type: 'achievement',
       link: `/events/${eventId}/claim-spot`

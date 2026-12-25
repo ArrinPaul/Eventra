@@ -1,136 +1,76 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { 
-  Calendar, 
-  MapPin, 
-  Loader2,
-  ArrowRight,
-  Clock,
-  ExternalLink
-} from 'lucide-react';
 import { format } from 'date-fns';
-import { useAuth } from '@/hooks/use-auth';
-import { useToast } from '@/hooks/use-toast';
-import type { EventraEvent } from '@/types';
-import { useTranslations } from 'next-intl';
-import { registerForEvent } from '@/app/actions/registrations';
+import { EventCover } from '@/components/shared/event-cover';
+import { venueOf } from '@/core/utils/event-place';
 import { cn } from '@/core/utils/utils';
 
-export function EventCard({ event }: { event: EventraEvent }) {
-  const router = useRouter();
-  const { user } = useAuth();
-  const { toast } = useToast();
-  const t = useTranslations('Events');
-  const commonT = useTranslations('Common');
-  const [isRegistering, setIsRegistering] = useState(false);
+export interface EventCardEvent {
+  id: string;
+  title: string;
+  startDate: Date | string;
+  location: unknown;
+  category?: string | null;
+  imageUrl?: string | null;
+  externalUrl?: string | null;
+  capacity?: number | null;
+  registeredCount?: number | null;
+}
 
-  const displayDate = new Date(event.startDate || event.date || Date.now());
-  const isExternal = !!event.externalUrl;
+function seatsOf(event: EventCardEvent) {
+  const left = event.capacity ? event.capacity - (event.registeredCount ?? 0) : null;
+  const few = !event.externalUrl && left !== null && left <= 10;
+  const full = !event.externalUrl && left !== null && left <= 0;
+  return { few, full, text: event.externalUrl ? 'On another site' : left === null ? 'Free' : left <= 0 ? 'Full' : few ? `Free, ${left} seats left` : 'Free' };
+}
 
-  const handleQuickAction = async (e: React.MouseEvent) => {
-    e.preventDefault(); 
-    e.stopPropagation();
-    
-    if (isExternal) {
-      window.open(event.externalUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
-    if (!user) {
-      router.push('/login');
-      return;
-    }
-    
-    setIsRegistering(true);
-    try {
-      const result = await registerForEvent(event.id);
-      if (result.success) {
-        toast({ title: 'position' in result ? 'You are on the waitlist' : 'You are registered', description: event.title });
-      } else {
-        toast({ title: commonT('failed'), description: result.error, variant: 'destructive' });
-      }
-    } catch (error) {
-      toast({ title: commonT('failed'), variant: 'destructive' });
-    } finally { setIsRegistering(false); }
-  };
-
+/** One event as a ticket: the date on the stub, then what, where and whether there is room. */
+export function EventCard({ event }: { event: EventCardEvent }) {
+  const start = new Date(event.startDate);
+  const seats = seatsOf(event);
   return (
-    <Link href={`/events/${event.id}`} className="block h-full group">
-      <Card className="h-full flex flex-col border-border bg-card hover:shadow-lg transition-all duration-300 rounded-2xl overflow-hidden">
-        {/* IMAGE AREA */}
-        <div className="relative aspect-[16/10] overflow-hidden bg-muted border-b border-border">
-          {event.imageUrl ? (
-            <Image 
-              src={event.imageUrl} 
-              alt={event.title}
-              fill
-              className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-muted to-muted/50">
-               <Calendar className="w-10 h-10 text-muted-foreground/30" />
-            </div>
-          )}
-          <div className="absolute top-4 left-4 z-10 flex gap-2">
-            <Badge className="bg-background/90 backdrop-blur-md text-foreground border-none text-[10px] font-bold px-3 py-1 shadow-sm">
-               {event.category || "General"}
-            </Badge>
-            {isExternal && (
-              <Badge className="bg-primary text-primary-foreground border-none text-[10px] font-bold px-3 py-1 shadow-sm">
-                 Partner Event
-              </Badge>
-            )}
+    <Link href={`/events/${event.id}`} className="event-ticket group flex h-full min-h-[136px] overflow-hidden rounded-xl bg-card">
+      <span className={cn('event-stub flex w-[72px] shrink-0 flex-col items-center justify-center sm:w-[88px]', seats.full ? 'bg-[#DCCFB4] text-[#54493A]' : 'bg-[#EBB23C] text-[#16120E]')}>
+        <span className="font-poster text-[40px] leading-none sm:text-[48px]">{format(start, 'd')}</span>
+        <span className="mt-1.5 text-body-sm font-medium">{format(start, 'MMM')}</span>
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col p-4 md:px-5">
+        <h3 className="line-clamp-2 text-balance font-poster text-[26px] uppercase leading-[1.1] text-notion-ink group-hover:text-brand">{event.title}</h3>
+        <span className="mt-1.5 text-body-md font-medium text-notion-ink">{format(start, 'EEEE, HH:mm')}</span>
+        <span className="line-clamp-2 text-body-sm text-notion-ink-secondary">{venueOf(event.location)}</span>
+        <span className="mt-auto flex flex-wrap items-center gap-x-3 pt-3 text-body-sm">
+          <Seats seats={seats} />
+          <span className="text-notion-ink-muted">{event.category}</span>
+        </span>
+      </div>
+      {event.imageUrl && <EventCover event={event} className="hidden w-[160px] shrink-0 sm:flex" />}
+    </Link>
+  );
+}
+
+function Seats({ seats }: { seats: ReturnType<typeof seatsOf> }) {
+  if (seats.full) return <span className="rounded bg-notion-ink px-2 font-medium text-background">Full</span>;
+  return <span className={cn('font-medium', seats.few ? 'text-brand' : 'text-notion-ink')}>{seats.text}</span>;
+}
+
+/** The next event, across the whole width: the picture, then a red stub with the date. */
+export function LeadEvent({ event }: { event: EventCardEvent }) {
+  const start = new Date(event.startDate);
+  const seats = seatsOf(event);
+  return (
+    <Link href={`/events/${event.id}`} className="lead-ticket group mb-6 grid overflow-hidden rounded-xl bg-ticket text-white md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <EventCover event={event} priority className="aspect-[16/9] md:aspect-auto md:min-h-[300px]" />
+      <div className="lead-stub flex flex-col justify-between gap-6 p-5 md:px-8 md:py-7">
+          <div className="flex items-end gap-3">
+            <p className="font-poster text-[88px] leading-[0.9]">{format(start, 'd')}</p>
+            <p><span className="block font-poster text-[32px] uppercase leading-none">{format(start, 'MMM')}</span><span className="mt-1.5 block text-body-md font-medium">Next up, {format(start, 'EEEE HH:mm')}</span></p>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        <div>
+          <h2 className="text-balance font-poster text-[40px] uppercase leading-[1.06] lg:text-[52px]">{event.title}</h2>
+          <p className="mt-2 text-body-md font-medium">{venueOf(event.location)}</p>
+          <p className="text-body-md">{seats.text}, {event.category}</p>
+          <span className="mt-5 inline-flex h-11 items-center rounded-md bg-white px-5 text-body-md font-medium text-[#16120E] transition-colors group-hover:bg-[#F8F2E4]">{seats.full ? 'Join the waitlist' : event.externalUrl ? 'See the event' : 'Get a ticket'}</span>
         </div>
-
-        {/* CONTENT AREA */}
-        <CardContent className="p-5 flex-1 flex flex-col justify-between space-y-5">
-          <div className="space-y-4">
-            <h3 className="text-xl font-bold text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors capitalize break-words">
-              {event.title.replace(/-/g, ' ')}
-            </h3>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Calendar className="w-4 h-4 shrink-0 text-foreground" />
-                <span>{format(displayDate, 'EEEE, MMM do')}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <MapPin className="w-4 h-4 shrink-0 text-foreground" />
-                <span className="truncate">{typeof event.location === 'string' ? event.location : (event.location as any)?.venue || "Virtual Event"}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-4 border-t border-border">
-            <div className="space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Access</p>
-              <p className="text-sm font-bold text-foreground">Free</p>
-            </div>
-            <Button 
-              size="sm" 
-              onClick={handleQuickAction} 
-              disabled={isRegistering} 
-              className="rounded-lg font-bold px-4 shadow-sm"
-              variant={isExternal ? "secondary" : "default"}
-            >
-              {isRegistering ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-                 <span className="flex items-center gap-2">
-                   {isExternal ? "Get Tickets" : "Register"} 
-                   {isExternal ? <ExternalLink className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
-                 </span>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      </div>
     </Link>
   );
 }

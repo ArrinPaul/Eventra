@@ -1,6 +1,5 @@
-import { getPreferences } from '@/app/actions/users';
-import UserPreferencesPanel from '@/features/preferences/user-preferences-panel';
+import { redirect } from 'next/navigation';
 
-export default async function PreferencesPage() {
-  return <UserPreferencesPanel initial={await getPreferences()} />;
+export default function PreferencesPage() {
+  redirect('/settings');
 }

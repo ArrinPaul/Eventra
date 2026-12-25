@@ -1,73 +1,53 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { getRecommendations } from '@/app/actions/ai-recommendations';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { PeopleToMeet } from '@/features/dashboard/people-to-meet';
 
-export const metadata = { title: 'For You | Eventra', description: 'Events, communities and people that match your interests.' };
+export const metadata: Metadata = { title: 'For you', description: 'Events, communities and people that match your interests.' };
 
 export default async function ForYouPage() {
   const { events, communities, people } = await getRecommendations();
-
   return (
-    <div className="space-y-12">
-      <div className="space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">For you</h1>
-        <p className="text-muted-foreground">Picked from your interests. Add more in your profile for better matches.</p>
+    <>
+      <PageHeader title="For you" description="Picked from the interests in your profile">
+        <Button asChild variant="outline"><Link href="/profile">Change interests</Link></Button>
+      </PageHeader>
+      <div className="space-y-10">
+        <Section title="Events" empty={events.length === 0 && 'There are no new events right now.'}>
+          {events.map((event) => <Row key={event.id} href={`/events/${event.id}`} title={event.title} meta={`${format(event.startDate, 'EEE d MMM, HH:mm')} · ${event.category}`} reason={event.reason} />)}
+        </Section>
+        <Section title="Communities" empty={communities.length === 0 && 'You have joined every open community.'}>
+          {communities.map((community) => <Row key={community.id} href={`/community/${community.id}`} title={community.name} meta={community.category} reason={community.reason} />)}
+        </Section>
+        <section>
+          <h2 className="mb-3 text-h3 text-notion-ink">People</h2>
+          {people.length > 0 ? <PeopleToMeet people={people} /> : <p className="text-body-sm text-notion-ink-muted">There is nobody new to suggest.</p>}
+        </section>
       </div>
-
-      <Section title="Events" empty="There are no new events right now." isEmpty={events.length === 0}>
-        {events.map((event) => (
-          <Item key={event.id} href={`/events/${event.id}`} title={event.title} badge={event.category} detail={format(event.startDate, 'EEE d MMM, HH:mm')} reason={event.reason} />
-        ))}
-      </Section>
-
-      <Section title="Communities" empty="You have joined every open community." isEmpty={communities.length === 0}>
-        {communities.map((community) => (
-          <Item key={community.id} href={`/community/${community.id}`} title={community.name} badge={community.category} reason={community.reason} />
-        ))}
-      </Section>
-
-      <Section title="People" empty="There is nobody new to suggest." isEmpty={people.length === 0}>
-        {people.map((person) => (
-          <Card key={person.userId}>
-            <CardContent className="flex items-center gap-4 p-6">
-              <Avatar><AvatarImage src={person.image ?? undefined} alt="" /><AvatarFallback>{person.name[0]}</AvatarFallback></Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{person.name}</p>
-                <p className="text-sm text-muted-foreground">{person.conversationStarter}</p>
-              </div>
-              <Button asChild variant="outline" size="sm"><Link href={`/profile/${person.userId}`}>View</Link></Button>
-            </CardContent>
-          </Card>
-        ))}
-      </Section>
-    </div>
+    </>
   );
 }
 
-function Section({ title, empty, isEmpty, children }: { title: string; empty: string; isEmpty: boolean; children: React.ReactNode }) {
+function Section({ title, empty, children }: { title: string; empty: string | false; children: React.ReactNode }) {
   return (
-    <section className="space-y-4">
-      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
-      {isEmpty ? <p className="text-muted-foreground">{empty}</p> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{children}</div>}
+    <section>
+      <h2 className="mb-3 text-h3 text-notion-ink">{title}</h2>
+      {empty ? <p className="text-body-sm text-notion-ink-muted">{empty}</p> : <ul className="grid gap-3 md:grid-cols-2">{children}</ul>}
     </section>
   );
 }
 
-function Item({ href, title, badge, detail, reason }: { href: string; title: string; badge: string; detail?: string; reason: string }) {
+function Row({ href, title, meta, reason }: { href: string; title: string; meta: string; reason: string }) {
   return (
-    <Link href={href}>
-      <Card className="h-full transition-colors hover:border-primary">
-        <CardContent className="space-y-3 p-6">
-          <Badge variant="secondary">{badge}</Badge>
-          <p className="text-lg font-semibold leading-snug">{title}</p>
-          {detail && <p className="text-sm">{detail}</p>}
-          <p className="text-sm text-muted-foreground">{reason}</p>
-        </CardContent>
-      </Card>
-    </Link>
+    <li>
+      <Link href={href} className="flex h-full flex-col rounded-xl border border-border bg-card p-4 hover:border-input">
+        <span className="font-mono text-xs text-notion-ink-muted">{meta}</span>
+        <span className="mt-1 text-title text-notion-ink">{title}</span>
+        <span className="mt-2 text-caption text-notion-ink-secondary">{reason}</span>
+      </Link>
+    </li>
   );
 }

@@ -33,7 +33,7 @@ export function LoadError({ what = 'this', onRetry, compact, className }: LoadEr
       >
         <WifiOff className="w-4 h-4 text-notion-ink-faint shrink-0" />
         <p className="text-body-sm text-notion-ink-secondary flex-1">
-          Couldn&apos;t load {what}. Something went wrong reaching the server.
+          Couldn&apos;t load {what}. Check your internet and try again.
         </p>
         {onRetry && (
           <Button variant="ghost" size="sm" onClick={onRetry} className="gap-1.5 shrink-0">
@@ -55,7 +55,7 @@ export function LoadError({ what = 'this', onRetry, compact, className }: LoadEr
       <div className="space-y-1.5">
         <h3 className="font-display text-title text-notion-ink">Couldn&apos;t load {what}</h3>
         <p className="text-body-sm text-notion-ink-muted max-w-xs">
-          Something went wrong reaching the server.
+          Check your internet and try again.
         </p>
       </div>
       {onRetry && (

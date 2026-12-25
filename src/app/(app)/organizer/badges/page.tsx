@@ -1,36 +1,28 @@
-import { db } from '@/lib/db';
-import { events } from '@/lib/db/schema';
-import { desc } from 'drizzle-orm';
+import type { Metadata } from 'next';
+import { getManagedEvents } from '@/app/actions/events';
+import { PageHeader } from '@/components/layout/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
+import { EventPicker } from '@/components/shared/event-picker';
+import { BadgePrintManager } from '@/features/badges/badge-print-manager';
+import { nextEvent } from '@/core/utils/next-event';
 import { requireRoleOrRedirect } from '@/lib/auth-utils';
-import BadgePrintManager from '@/features/badges/badge-print-manager';
 
-export const metadata = {
-  title: 'Printable Name Badges | Eventra',
-  description: 'Generate and bulk print attendee badges and name tags with HMAC verification.',
-};
+export const metadata: Metadata = { title: 'Name badges' };
 
-export default async function OrganizerBadgesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ eventId?: string }>;
-}) {
-  const user = await requireRoleOrRedirect(['organizer', 'admin']);
+export default async function Page({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
+  await requireRoleOrRedirect(['organizer', 'admin']);
   const { eventId } = await searchParams;
-
-  // Fetch organizer events
-  const organizerEvents = await db.query.events.findMany({
-    where: (e, { eq, or }) => or(eq(e.organizerId, user.id)),
-    orderBy: [desc(events.startDate)],
-    columns: {
-      id: true,
-      title: true,
-    },
-  });
+  const events = await getManagedEvents();
+  const event = events.find((e) => e.id === eventId) ?? nextEvent(events);
 
   return (
-    <BadgePrintManager
-      initialEvents={organizerEvents}
-      defaultEventId={eventId || organizerEvents[0]?.id}
-    />
+    <>
+      <div className="print:hidden">
+        <PageHeader title="Name badges" description="Six on a sheet of A4. The code on a badge works at check-in.">
+          {event && <EventPicker events={events.map(({ id, title }) => ({ id, title }))} value={event.id} />}
+        </PageHeader>
+      </div>
+      {event ? <BadgePrintManager key={event.id} eventId={event.id} /> : <EmptyState title="You have no events yet" actionLabel="Create an event" actionHref="/events/create" />}
+    </>
   );
 }

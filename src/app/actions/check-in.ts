@@ -6,7 +6,7 @@ import { eq, and, arrayContains, desc, inArray, sql, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth, validateStaffPermission } from '@/lib/auth-utils';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { awardXP } from '@/lib/gamification/awards';
+import { awardXP, rewardReferral } from '@/lib/gamification/awards';
 import { logActivity } from '@/lib/activity-log';
 import { parseQrPayload } from '@/core/utils/crypto';
 import { logger } from '@/lib/logger';
@@ -39,6 +39,7 @@ export async function getScannerEvents() {
         organizerId: events.organizerId,
         startDate: events.startDate,
         endDate: events.endDate,
+        status: events.status,
         checkInCount: sql<number>`count(${tickets.id})::int`,
       })
       .from(events)
@@ -52,7 +53,7 @@ export async function getScannerEvents() {
       .orderBy(desc(events.startDate));
   } catch (error) {
     logger.error('getScannerEvents Error', error);
-    return [];
+    throw new Error('Could not load your events');
   }
 }
 
@@ -118,6 +119,7 @@ export async function checkInTicket(payload: string, eventId: string, options: {
     sendWebhooks(eventId, 'checkin.completed', { ticketNumber: ticket.ticketNumber, userId: ticket.userId, name: ticket.user.name, checkedInAt: scannedAt });
     await Promise.allSettled([
       awardXP(ticket.userId, 50, `Attending ${event.title}`),
+      rewardReferral(ticket.userId),
       logActivity({
         userId: ticket.userId,
         type: 'event_checkin',

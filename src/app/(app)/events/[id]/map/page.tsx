@@ -1,88 +1,40 @@
-import { getEventMap } from '@/app/actions/event-maps';
-import { EventMapViewer } from '@/features/map/event-map-viewer';
-import InteractiveCampusMap from '@/features/map/interactive-campus-map';
-import { CAMPUS_ZONES, SAMPLE_EVENTS } from '@/features/map/map-data';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getEventMap } from '@/app/actions/event-maps';
+import { getEventById } from '@/app/actions/events';
+import { PageHeader } from '@/components/layout/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { Button } from '@/components/ui/button';
-import { Pencil } from 'lucide-react';
+import { EventMapViewer } from '@/features/map/event-map-viewer';
+import { auth } from '@/lib/auth';
+
+export const metadata: Metadata = { title: 'Venue map' };
 
 export default async function EventMapPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const map = await getEventMap(id);
-
-  if (!map) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Event Map</h1>
-            <p className="text-muted-foreground">
-              No custom map configured for this event
-            </p>
-          </div>
-          <Link href={`/events/${id}/map/edit`}>
-            <Button>
-              <Pencil className="h-4 w-4 mr-2" />
-              Create Map
-            </Button>
-          </Link>
-        </div>
-
-        {/* Fallback to hardcoded campus map */}
-        <div className="rounded-xl border overflow-hidden">
-          <InteractiveCampusMap
-            zones={CAMPUS_ZONES}
-            events={SAMPLE_EVENTS}
-            selectedZone={null}
-            selectedEvent={null}
-            currentPath={[]}
-            userLocation={null}
-            zoom={1}
-            onZoneClick={() => {}}
-            onEventClick={() => {}}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  const typedNodes = map.nodes.map(n => ({
-    id: n.id,
-    name: n.name,
-    description: n.description || null,
-    category: n.category || 'location',
-    x: typeof n.x === 'string' ? parseFloat(n.x) : n.x,
-    y: typeof n.y === 'string' ? parseFloat(n.y) : n.y,
-    icon: n.icon || 'L',
-    color: n.color || '#6366f1',
-  }));
+  const [event, map, { userId }] = await Promise.all([getEventById(id), getEventMap(id), auth()]);
+  if (!event) notFound();
+  const canEdit = event.organizerId === userId || event.coOrganizerIds?.includes(userId ?? '');
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Event Map</h1>
-          <p className="text-muted-foreground">
-            Click a node to start, then click another to navigate
-          </p>
-        </div>
-        <Link href={`/events/${id}/map/edit`}>
-          <Button variant="outline">
-            <Pencil className="h-4 w-4 mr-2" />
-            Edit Map
-          </Button>
-        </Link>
-      </div>
-
-      <EventMapViewer
-        map={{
-          imageUrl: map.imageUrl,
-          imageWidth: map.imageWidth,
-          imageHeight: map.imageHeight,
-          edges: Array.isArray(map.edges) ? (map.edges as Array<{ from: string; to: string }>) : [],
-          nodes: typedNodes,
-        }}
-      />
-    </div>
+    <>
+      <PageHeader title="Venue map" description={map ? 'Choose where you are and where you want to go' : undefined} back={{ href: `/events/${id}`, label: event.title }}>
+        {canEdit && <Button asChild variant="outline"><Link href={`/events/${id}/map/edit`}>{map ? 'Edit the map' : 'Add a map'}</Link></Button>}
+      </PageHeader>
+      {map ? (
+        <EventMapViewer
+          map={{
+            imageUrl: map.imageUrl,
+            imageWidth: map.imageWidth,
+            imageHeight: map.imageHeight,
+            edges: Array.isArray(map.edges) ? (map.edges as { from: string; to: string }[]) : [],
+            nodes: map.nodes.map((n) => ({ id: n.id, name: n.name, description: n.description || null, category: n.category || 'location', x: Number(n.x), y: Number(n.y) })),
+          }}
+        />
+      ) : (
+        <EmptyState title="No map yet" description={canEdit ? 'Upload a floor plan and mark the rooms, so people can find their way.' : 'The organizer has not added one. The address is on the event page.'} />
+      )}
+    </>
   );
 }

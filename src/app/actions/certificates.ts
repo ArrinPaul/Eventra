@@ -144,7 +144,7 @@ export async function getCheckedInAttendees(eventId: string) {
     }));
   } catch (error) {
     console.error('getCheckedInAttendees Error:', error);
-    return [];
+    throw new Error('Could not load the guests');
   }
 }
 
@@ -187,8 +187,8 @@ async function writeCertificate(ticketId: string, user: { id: string; name: stri
   await db.update(tickets).set({ personalizedMessage: message, updatedAt: new Date() }).where(eq(tickets.id, ticketId));
   await notify({
     userId: user.id,
-    title: 'Your Certificate is Ready!',
-    message: `Congratulations! Your certificate for ${eventTitle} is now available for download.`,
+    title: 'Your certificate is ready',
+    message: `You can download your certificate for ${eventTitle}.`,
     type: 'achievement',
     link: `/certificates`
   });
@@ -288,6 +288,8 @@ export async function getUserCertificates() {
         certificateNumber: tickets.ticketNumber,
         personalizedMessage: tickets.personalizedMessage,
         issueDate: tickets.updatedAt,
+        // The design the organizer saved last for this event.
+        templateHtml: sql<string | null>`(select html from certificate_templates where event_id = ${events.id} order by updated_at desc limit 1)`,
         event: {
           title: events.title,
           startDate: events.startDate,

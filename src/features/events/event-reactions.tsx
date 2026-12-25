@@ -1,85 +1,34 @@
 'use client';
+
 import { useEffect, useState } from 'react';
-import { cn } from '@/core/utils/utils';
-import { motion, AnimatePresence } from 'framer-motion';
-import type { Id } from '@/types';
 import { addEventReaction, getEventReactions } from '@/app/actions/event-engagement';
+import { cn } from '@/core/utils/utils';
 
-interface EventReactionsProps {
-  eventId: Id<"events">;
-}
+const REACTIONS = [['❤️', 'Love'], ['🔥', 'Hot'], ['🎉', 'Celebrate'], ['😮', 'Wow'], ['👍', 'Like']] as const;
 
-const REACTION_LABELS = ["Love", "Hot", "Celebrate", "Wow", "Like"];
-const EMOJIS = ['❤️', '🔥', '🎉', '😮', '👍'];
-
-export function EventReactions({ eventId }: EventReactionsProps) {
-  const [reactions, setReactions] = useState<Record<string, { count: number; me: boolean }>>({});
+export function EventReactions({ eventId }: { eventId: string }) {
+  const [counts, setCounts] = useState<Record<string, { count: number; me: boolean }>>({});
 
   useEffect(() => {
-    let mounted = true;
-
-    async function load() {
-      const rows = await getEventReactions(eventId as any);
-      if (!mounted) return;
-
-      const map: Record<string, { count: number; me: boolean }> = {};
-      for (const row of rows) {
-        map[row.emoji] = { count: row.count, me: row.me };
-      }
-      setReactions(map);
-    }
-
-    load();
-    return () => {
-      mounted = false;
-    };
+    getEventReactions(eventId).then((rows) => setCounts(Object.fromEntries(rows.map((r) => [r.emoji, { count: r.count, me: r.me }]))), () => {});
   }, [eventId]);
 
-  async function handleReact(emoji: string) {
-    const result = await addEventReaction({ eventId: eventId as any, emoji });
-    if (!result.success) return;
-
-    setReactions((prev) => {
-      const current = prev[emoji] || { count: 0, me: false };
-      const next = {
-        ...prev,
-        [emoji]: {
-          me: result.reacted,
-          count: result.reacted ? current.count + 1 : Math.max(0, current.count - 1),
-        },
-      };
-      return next;
-    });
-  }
+  const react = async (emoji: string) => {
+    const result = await addEventReaction({ eventId, emoji }).catch(() => null);
+    if (!result?.success) return;
+    setCounts((old) => ({ ...old, [emoji]: { me: result.reacted, count: Math.max(0, (old[emoji]?.count ?? 0) + (result.reacted ? 1 : -1)) } }));
+  };
 
   return (
-    <div className="flex flex-wrap gap-2 py-4">
-      {EMOJIS.map((emoji: string) => {
-        const stats = reactions[emoji] || { count: 0, me: false };
+    <div className="flex flex-wrap gap-2">
+      {REACTIONS.map(([emoji, label]) => {
+        const { count, me } = counts[emoji] ?? { count: 0, me: false };
         return (
-          <motion.button
-            key={emoji}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => handleReact(emoji)}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all text-sm",
-              stats.me 
-                ? "bg-primary/20 border-primary/50 text-foreground" 
-                : "bg-card border-border text-muted-foreground hover:bg-muted hover:border-border"
-            )}
-          >
-            <span>{emoji}</span>
-            {stats.count > 0 && (
-              <span className={cn("font-bold", stats.me ? "text-primary" : "text-muted-foreground")}>
-                {stats.count}
-              </span>
-            )}
-          </motion.button>
+          <button key={emoji} type="button" aria-label={`${label}, ${count}`} aria-pressed={me} onClick={() => react(emoji)} className={cn('flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-body-sm transition-colors', me ? 'border-notion-ink bg-accent' : 'border-border bg-card hover:border-input')}>
+            {emoji}{count > 0 && <span className="tabular font-mono text-caption">{count}</span>}
+          </button>
         );
       })}
     </div>
   );
 }
-
-

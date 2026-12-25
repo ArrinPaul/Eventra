@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Search, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { searchUsers } from '@/app/actions/users';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Input } from '@/components/ui/input';
 import { useDebounce } from '@/hooks/use-debounce';
 
 interface UserPickerProps {
@@ -14,72 +13,30 @@ interface UserPickerProps {
 
 export function UserPicker({ onSelect, excludeIds = [] }: UserPickerProps) {
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [users, setUsers] = useState<any[]>([]);
-  const debouncedQuery = useDebounce(query, 300);
+  const [state, setState] = useState<{ query: string; users: Awaited<ReturnType<typeof searchUsers>> } | 'failed' | null>(null);
+  const search = useDebounce(query.trim(), 300);
 
   useEffect(() => {
-    async function performSearch() {
-      if (!debouncedQuery) {
-        setUsers([]);
-        return;
-      }
+    if (search.length < 2) return setState(null);
+    let latest = true;
+    searchUsers(search).then((users) => latest && setState({ query: search, users }), () => latest && setState('failed'));
+    return () => { latest = false; };
+  }, [search]);
 
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const results = await searchUsers(debouncedQuery);
-        setUsers(results.filter((u: any) => !excludeIds.includes(u.id)));
-      } catch (error) {
-        setLoadError(true);
-        console.error('Search failed:', error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    performSearch();
-  }, [debouncedQuery, excludeIds]);
+  const users = state && state !== 'failed' ? state.users.filter((u) => !excludeIds.includes(u.id)) : [];
+  const note = state === 'failed' ? 'The search did not work. Try again.' : !state ? 'Type at least two letters of a name.' : users.length === 0 ? 'Nobody found.' : null;
 
   return (
-    <div className="space-y-4">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input 
-          placeholder="Search people by name..." 
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="pl-9 bg-card border-border text-foreground"
-        />
-        {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
-      </div>
-      
-      <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
-        {debouncedQuery && !loading && loadError ? (
-          <p className="text-center py-10 text-notion-ink-muted text-body-sm">Couldn&apos;t search right now. Please try again.</p>
-        ) : debouncedQuery && !loading && users.length === 0 ? (
-          <p className="text-center py-10 text-muted-foreground text-sm">No users found.</p>
-        ) : !debouncedQuery ? (
-           <p className="text-center py-10 text-muted-foreground text-sm">Type a name to search...</p>
-        ) : (
-          users.map((u: any) => (
-            <button
-              key={u.id}
-              onClick={() => onSelect(u.id, u.name || 'User')}
-              className="w-full flex items-center gap-3 p-2 hover:bg-card rounded-lg transition-colors text-left"
-            >
-              <Avatar className="h-10 w-10">
-                <AvatarImage src={u.image} />
-                <AvatarFallback className="bg-primary/10 text-primary">{u.name?.charAt(0)}</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-sm font-medium text-foreground">{u.name}</p>
-                <p className="text-xs text-muted-foreground">{u.role}</p>
-              </div>
-            </button>
-          ))
-        )}
+    <div>
+      <Input type="search" aria-label="Search people" placeholder="Search people" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="mt-2 max-h-64 overflow-y-auto" aria-live="polite">
+        {note && <p className="py-3 text-body-sm text-notion-ink-muted">{note}</p>}
+        {users.map((user) => (
+          <button key={user.id} type="button" onClick={() => onSelect(user.id, user.name || 'Member')} className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-notion-sunken">
+            <Avatar className="h-8 w-8"><AvatarImage src={user.image ?? undefined} alt="" /><AvatarFallback>{user.name?.charAt(0)}</AvatarFallback></Avatar>
+            <span className="min-w-0"><span className="block truncate text-body-sm font-medium">{user.name}</span><span className="block text-xs capitalize text-notion-ink-muted">{user.role}</span></span>
+          </button>
+        ))}
       </div>
     </div>
   );

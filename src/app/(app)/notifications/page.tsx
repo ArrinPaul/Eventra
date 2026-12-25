@@ -1,16 +1,9 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import { getNotifications } from '@/app/actions/notifications';
 import { NotificationCenter } from '@/features/notifications/notification-center';
 
-export const metadata: Metadata = {
-  title: 'Notifications | Eventra',
-  description: 'View and manage your notifications'
-};
+export const metadata: Metadata = { title: 'Notifications' };
 
-export default function NotificationsPage() {
-  return (
-    <div className="container mx-auto px-4 py-8">
-      <NotificationCenter />
-    </div>
-  );
+export default async function NotificationsPage() {
+  return <NotificationCenter initial={await getNotifications(50)} />;
 }
-

@@ -1,136 +1,89 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { useRouter } from 'next/navigation';
+import { format, isSameDay } from 'date-fns';
+import { Heart } from 'lucide-react';
+import { generateEventSummary } from '@/app/actions/event-insights';
+import { cloneEvent } from '@/app/actions/events';
+import { getRegistrationStatus, registerForEvent } from '@/app/actions/registrations';
+import { isEventSaved, toggleSavedEvent } from '@/app/actions/saved-events';
+import { getEventSponsors } from '@/app/actions/sponsors';
+import { PageHeader } from '@/components/layout/page-header';
+import { AddToCalendarButton } from '@/components/shared/add-to-calendar-button';
+import { EventCover } from '@/components/shared/event-cover';
+import { SocialShareButton } from '@/components/shared/social-share-button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  ArrowLeft,
-  Calendar,
-  Clock,
-  MapPin,
-  Users,
-  Heart,
-  Share2,
-  Ticket,
-  CheckCircle,
-  Loader2,
-  Edit,
-  Copy,
-  Sparkles,
-  Terminal,
-  Info,
-  ExternalLink,
-  Navigation,
-  FileText,
-  Building2
-} from 'lucide-react';
+import { venueOf } from '@/core/utils/event-place';
 import { cn } from '@/core/utils/utils';
+import { MultiTrackAgenda } from '@/features/agenda/multi-track-agenda';
+import { ChatbotTrigger, EventChatbot } from '@/features/ai/event-chatbot';
+import { PostEventBanner } from '@/features/feedback/post-event-banner';
+import { ExpoHallGrid } from '@/features/sponsors/expo-hall-grid';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { ChatbotTrigger, EventChatbot } from '@/features/ai/event-chatbot';
-import { Progress } from '@/components/ui/progress';
-import { EventDiscussionBoard } from './event-discussion-board';
-import { EventReactions } from './event-reactions';
-import { EventGallery } from './event-gallery';
 import { AnnouncementBanner } from './announcement-banner';
-import { generateEventSummary } from '@/app/actions/event-insights';
-import { registerForEvent, getRegistrationStatus } from '@/app/actions/registrations';
-import { isEventSaved, toggleSavedEvent } from '@/app/actions/saved-events';
-import { cloneEvent } from '@/app/actions/events';
-import { ExpoHallGrid } from '@/features/sponsors/expo-hall-grid';
-import { MultiTrackAgenda } from '@/features/agenda/multi-track-agenda';
-import { PostEventBanner } from '@/features/feedback/post-event-banner';
-import { getEventSponsors } from '@/app/actions/sponsors';
-import { format } from 'date-fns';
-import { AddToCalendarButton } from '@/components/shared/add-to-calendar-button';
-import { SocialShareButton } from '@/components/shared/social-share-button';
+import { EventDiscussionBoard } from './event-discussion-board';
+import { EventGallery } from './event-gallery';
+import { EventNews } from './event-news';
+import { EventPolls } from './event-polls';
+import { EventReactions } from './event-reactions';
 
-export default function EventDetailsClient({ eventId, initialEvent }: { eventId: string, initialEvent: any }) {
+const TABS = [['about', 'About'], ['agenda', 'Agenda'], ['discussion', 'Questions'], ['polls', 'Polls'], ['photos', 'Photos'], ['sponsors', 'Sponsors']] as const;
+const FORMATS: Record<string, string> = { physical: 'In person', virtual: 'Online', hybrid: 'In person and online' };
+
+export default function EventDetailsClient({ eventId, initialEvent }: { eventId: string; initialEvent: any }) {
   const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
 
   const [event, setEvent] = useState(initialEvent);
-  const [activeTab, setActiveTab] = useState('about');
-  const [registering, setRegistering] = useState(false);
-  const [registration, setRegistration] = useState<any>(null);
-  const [cloning, setCloning] = useState(false);
+  const [tab, setTab] = useState('about');
+  /** Null until we know. */
+  const [registered, setRegistered] = useState<boolean | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState<'register' | 'clone' | 'summary' | null>(null);
   const [showChatbot, setShowChatbot] = useState(false);
-  const [generatingSummary, setGeneratingSummary] = useState(false);
   const [sponsors, setSponsors] = useState<any[]>([]);
 
   useEffect(() => {
-    async function checkStatus() {
-      if (user?.id) {
-        isEventSaved(eventId).then(setSaved).catch(() => {});
-        const res = await getRegistrationStatus(eventId);
-        if (res) {
-          setRegistration(res);
-        }
-      }
-      try {
-        const sp = await getEventSponsors(eventId);
-        if (sp.success) {
-          setSponsors(sp.sponsors);
-        }
-      } catch (e) {
-        console.warn('Failed to load event sponsors', e);
-      }
-    }
-    checkStatus();
+    const wanted = window.location.hash.slice(1);
+    if (TABS.some(([id]) => id === wanted)) setTab(wanted);
+  }, []);
+
+  useEffect(() => {
+    getEventSponsors(eventId).then((result) => result.success && setSponsors(result.sponsors)).catch(() => {});
+    if (!user?.id) return;
+    isEventSaved(eventId).then(setSaved).catch(() => {});
+    getRegistrationStatus(eventId).then((ticket) => setRegistered(Boolean(ticket)), () => setRegistered(false));
   }, [eventId, user?.id]);
 
-  const handleRegister = async () => {
-    if (!user) {
-      toast({
-        title: 'Sign In Required',
-        description: 'Please log in to register for events.',
-        variant: 'destructive'
-      });
-      router.push('/login');
-      return;
-    }
+  const toLogin = () => router.push(`/login?redirect_url=/events/${eventId}`);
 
-    setRegistering(true);
-    try {
-      const result = await registerForEvent(eventId);
-      if (result.success) {
-        if ('position' in result) {
-          toast({ title: 'You are on the waitlist', description: 'We will notify you when a seat opens up.' });
-          return;
-        }
-        toast({ title: 'You are registered', description: `Ticket ${result.ticketNumber}` });
-        setRegistration(await getRegistrationStatus(eventId));
-        setEvent((prev: any) => ({ ...prev, registeredCount: prev.registeredCount + 1 }));
-      } else {
-        toast({
-          title: 'Registration Failed',
-          description: result.error || 'Something went wrong',
-          variant: 'destructive'
-        });
-      }
-    } catch (e: any) {
-      toast({
-        title: 'Error',
-        description: 'Failed to process registration.',
-        variant: 'destructive'
-      });
-    } finally {
-      setRegistering(false);
+  const register = async () => {
+    if (!user) return toLogin();
+    setBusy('register');
+    const result = await registerForEvent(eventId).catch(() => null);
+    setBusy(null);
+    if (!result?.success) {
+      toast({ title: 'You were not registered', description: result?.error ?? 'Try again in a moment.', variant: 'destructive' });
+    } else if ('position' in result) {
+      setWaiting(true);
+      toast({ title: 'You are on the waitlist', description: 'We will tell you when a seat opens up.' });
+    } else {
+      setRegistered(true);
+      setEvent((old: any) => ({ ...old, registeredCount: old.registeredCount + 1 }));
+      toast({ title: 'You are registered', description: 'Your ticket is under Tickets.' });
     }
   };
 
-  const handleSave = async () => {
-    if (!user) {
-      router.push('/login');
-      return;
-    }
+  const save = async () => {
+    if (!user) return toLogin();
     try {
       setSaved((await toggleSavedEvent(eventId)).saved);
     } catch {
@@ -138,407 +91,141 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     }
   };
 
-  const handleClone = async () => {
-    setCloning(true);
-    try {
-      const result = await cloneEvent(eventId);
-      if (result.success && result.id) {
-        toast({ title: 'Event Cloned', description: 'Redirecting to new event.' });
-        router.push(`/events/${result.id}/edit`);
-      }
-    } catch (e) {
-      toast({ title: 'Clone Failed', variant: 'destructive' });
-    } finally {
-      setCloning(false);
-    }
+  const clone = async () => {
+    setBusy('clone');
+    const result = await cloneEvent(eventId).catch(() => null);
+    setBusy(null);
+    if (result?.success && result.id) router.push(`/events/${result.id}/edit`);
+    else toast({ title: 'The event was not copied', variant: 'destructive' });
   };
 
-  const handleGenerateSummary = async () => {
-    setGeneratingSummary(true);
-    try {
-      const result = await generateEventSummary(eventId);
-      if (result.success) {
-        setEvent({ ...event, summary: result.summary });
-        toast({ title: 'AI Summary Ready' });
-      }
-    } catch (e) {
-      toast({ title: 'Analysis Failed', variant: 'destructive' });
-    } finally {
-      setGeneratingSummary(false);
-    }
+  const summarize = async () => {
+    setBusy('summary');
+    const result = await generateEventSummary(eventId).catch(() => null);
+    setBusy(null);
+    if (result?.success) setEvent((old: any) => ({ ...old, summary: result.summary }));
+    else toast({ title: 'No summary was written', description: 'Try again in a moment.', variant: 'destructive' });
   };
 
-  if (!event) return null;
-
-  const isRegistered = !!registration;
-  const isOrganizer = user && (user.id === event.organizerId || user.role === 'admin');
-  const capacityPercent = event.capacity > 0 ? Math.min(100, Math.round((event.registeredCount / event.capacity) * 100)) : 0;
-  const isUnlimited = event.capacity === -1;
-  const isFull = !isUnlimited && event.registeredCount >= event.capacity;
-  const isClosed = !['published', 'active'].includes(event.status) || new Date(event.endDate) < new Date();
-  const isExternal = !!event.externalUrl;
-
-  const locationDisplay = typeof event.location === 'string' 
-    ? event.location 
-    : event.location?.venue || 'Virtual Event';
+  const start = new Date(event.startDate);
+  const end = new Date(event.endDate);
+  const venue = venueOf(event.location);
+  const canManage = Boolean(user && (user.id === event.organizerId || event.coOrganizerIds?.includes(user.id) || user.role === 'admin'));
+  const limited = !event.externalUrl && event.capacity > 0;
+  const left = Math.max(0, event.capacity - event.registeredCount);
+  const full = limited && left === 0;
+  const closed = !['published', 'active'].includes(event.status) || end < new Date();
+  const online = event.type !== 'physical';
+  const url = typeof window === 'undefined' ? `/events/${eventId}` : window.location.href.split('#')[0];
 
   return (
-    <div className="min-h-screen bg-background pb-32 font-sans text-foreground">
-      
-      {/* TOP NAVIGATION BAR */}
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Button variant="ghost" onClick={() => router.back()} className="gap-2 text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" /> Back to Explore
-          </Button>
+    <>
+      <PageHeader title={event.title} back={{ href: '/explore', label: 'Explore events' }}>
+        {canManage && (
+          <>
+            <Button size="sm" variant="ghost" onClick={clone} disabled={busy === 'clone'}>Copy</Button>
+            <Button size="sm" variant="outline" asChild><Link href={`/organizer/collab/${eventId}`}>Guests</Link></Button>
+            <Button size="sm" asChild><Link href={`/events/${eventId}/edit`}>Edit event</Link></Button>
+          </>
+        )}
+      </PageHeader>
 
-          {isOrganizer && (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild className="hidden md:flex gap-1.5">
-                <Link href={`/events/${eventId}/map/edit`}><Navigation className="w-3.5 h-3.5" /> Venue Map</Link>
-              </Button>
-              <Button variant="outline" size="sm" asChild className="hidden md:flex gap-1.5">
-                <Link href={`/events/${eventId}/report`}><FileText className="w-3.5 h-3.5" /> Report</Link>
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleClone} disabled={cloning} className="hidden sm:flex">
-                {cloning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Copy className="mr-2 h-4 w-4" />} Duplicate
-              </Button>
-              <Button size="sm" asChild>
-                <Link href={`/events/${eventId}/edit`}><Edit className="mr-2 h-4 w-4" /> Edit Event</Link>
-              </Button>
-            </div>
-          )}
+      <AnnouncementBanner eventId={eventId} />
+      <PostEventBanner eventId={eventId} />
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+          <EventCover event={event} priority className="aspect-[2/1] rounded-xl md:aspect-[5/2]" />
+
+          <Tabs value={tab} onValueChange={setTab} className="mt-6">
+            <TabsList>
+              {TABS.filter(([id]) => id !== 'sponsors' || sponsors.length > 0 || canManage).map(([id, label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}
+            </TabsList>
+
+            <TabsContent value="about" className="space-y-6">
+              {event.summary && <p className="border-l-2 border-brand pl-4 text-body-md text-notion-ink">{event.summary}</p>}
+              <p className="max-w-[68ch] whitespace-pre-wrap break-words text-body-md text-notion-ink-secondary">{event.description}</p>
+              {canManage && !event.summary && (
+                <Button size="sm" variant="outline" onClick={summarize} disabled={busy === 'summary'}>{busy === 'summary' ? 'Writing' : 'Add a short summary'}</Button>
+              )}
+              <EventNews eventId={eventId} />
+              <EventReactions eventId={eventId} />
+              {user && !canManage && <p className="text-caption text-notion-ink-muted">Something wrong? <Link href={`/events/${eventId}/issues`} className="underline underline-offset-4 hover:text-notion-ink">Tell the organizer</Link></p>}
+            </TabsContent>
+            <TabsContent value="agenda"><MultiTrackAgenda eventId={eventId} eventTitle={event.title} /></TabsContent>
+            <TabsContent value="discussion"><EventDiscussionBoard eventId={eventId} canManage={canManage} /></TabsContent>
+            <TabsContent value="polls"><EventPolls eventId={eventId} canManage={canManage} /></TabsContent>
+            <TabsContent value="photos"><EventGallery eventId={eventId} isRegistered={!!registered} isStaff={canManage} /></TabsContent>
+            <TabsContent value="sponsors" className="space-y-4">
+              {canManage && <Button size="sm" variant="outline" asChild><Link href={`/organizer/sponsors?eventId=${eventId}`}>Manage sponsors</Link></Button>}
+              <ExpoHallGrid sponsors={sponsors} />
+            </TabsContent>
+          </Tabs>
         </div>
-      </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
-        
-        {/* HERO BANNER */}
-        <div className="w-full aspect-video sm:aspect-[21/9] bg-muted rounded-3xl overflow-hidden relative border border-border">
-          {event.imageUrl ? (
-            <Image src={event.imageUrl} alt={event.title} fill className="object-cover" priority />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-100 dark:bg-zinc-900 text-muted-foreground">
-              <Calendar className="w-16 h-16 mb-4 opacity-20" />
-              <p className="text-sm font-medium">No cover image provided</p>
-            </div>
-          )}
-        </div>
-
-        <AnnouncementBanner eventId={event.id} />
-
-        {/* MAIN TWO-COLUMN LAYOUT */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 pt-4">
-          
-          {/* LEFT COLUMN: CONTENT */}
-          <div className="lg:col-span-2 space-y-10">
-            
-            {/* POST-EVENT FEEDBACK PROMPT BANNER */}
-            <PostEventBanner
-              eventId={eventId}
-              eventTitle={event.title}
-              isRegistered={isRegistered}
-              isCompleted={event.status === 'completed'}
-            />
-
-            {/* TITLE & META */}
-            <div className="space-y-6">
-              <div className="flex flex-wrap gap-2">
-                <Badge className="bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 transition-colors">
-                  {event.category}
-                </Badge>
-                <Badge variant="secondary" className="capitalize text-muted-foreground">
-                  {event.type}
-                </Badge>
+        <aside className="row-start-1 lg:row-start-auto">
+          <div className="rounded-xl border border-border bg-card lg:sticky lg:top-6">
+            <dl className="space-y-4 p-5 text-body-sm">
+              <div>
+                <dt className="text-xs text-notion-ink-muted">When</dt>
+                <dd className="mt-0.5 font-medium text-notion-ink">{format(start, 'EEEE d MMMM yyyy')}</dd>
+                <dd className="font-mono text-caption text-notion-ink-secondary">{format(start, 'HH:mm')} to {format(end, isSameDay(start, end) ? 'HH:mm' : 'EEE d MMM, HH:mm')}</dd>
               </div>
-              
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground capitalize break-words">
-                {event.title.replace(/-/g, ' ')}
-              </h1>
-              
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-muted-foreground">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-muted rounded-lg"><Calendar className="w-5 h-5 text-foreground" /></div>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">{format(new Date(event.startDate), 'EEEE, MMMM do, yyyy')}</p>
-                      <p className="text-xs">{format(new Date(event.startDate), 'h:mm a')} - {format(new Date(event.endDate), 'h:mm a')}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-muted rounded-lg"><MapPin className="w-5 h-5 text-foreground" /></div>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">{locationDisplay}</p>
-                      <p className="text-xs capitalize">{event.type} Event</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 text-xs rounded-xl">
-                    <Link href={`/events/${eventId}/map`}>
-                      <Navigation className="w-3.5 h-3.5 text-primary" /> Venue Map
-                    </Link>
+              <div>
+                <dt className="text-xs text-notion-ink-muted">Where</dt>
+                <dd className="mt-0.5 font-medium text-notion-ink">{venue}</dd>
+                <dd className="text-caption text-notion-ink-secondary">{FORMATS[event.type] ?? event.type}</dd>
+                <dd className="mt-1 flex flex-wrap gap-x-4 text-caption">
+                  {event.type !== 'virtual' && <Link href={`/events/${eventId}/map`} className="underline decoration-input underline-offset-4 hover:decoration-notion-ink">Venue map</Link>}
+                  {online && <Link href={`/events/${eventId}/stage`} className="underline decoration-input underline-offset-4 hover:decoration-notion-ink">Live stage</Link>}
+                </dd>
+              </div>
+              <div className="flex gap-2">
+                <Badge variant="secondary">{event.category}</Badge>
+                {event.status === 'cancelled' && <Badge variant="destructive">Cancelled</Badge>}
+                {event.status === 'draft' && <Badge variant="warning">Draft</Badge>}
+              </div>
+            </dl>
+            <div className="border-t border-dashed border-input p-5">
+              <div className="flex items-baseline justify-between">
+                <p className="text-h2 text-notion-ink">Free</p>
+                {limited && <p className={cn('text-caption', left <= 10 && !closed ? 'font-medium text-brand' : 'text-notion-ink-muted')}>{full ? 'Full' : `${left} of ${event.capacity} seats left`}</p>}
+              </div>
+              {limited && <Progress value={Math.min(100, (event.registeredCount / event.capacity) * 100)} className="mt-3 h-1" aria-label="Seats taken" />}
+              <div className="mt-4">
+                {event.externalUrl ? (
+                  <Button asChild size="lg" className="w-full"><a href={event.externalUrl} target="_blank" rel="noopener noreferrer">Register on their site</a></Button>
+                ) : registered ? (
+                  <Button asChild size="lg" className="w-full"><Link href={`/tickets?event=${eventId}`}>Show your ticket</Link></Button>
+                ) : (
+                  <Button size="lg" className="w-full" onClick={register} disabled={busy === 'register' || (!!user && registered === null) || waiting || closed || (full && !event.waitlistEnabled)}>
+                    {busy === 'register' ? 'Registering' : closed ? 'Registration is closed' : waiting ? 'You are on the waitlist' : full ? (event.waitlistEnabled ? 'Join the waitlist' : 'Full') : 'Register'}
                   </Button>
-                  <Button size="sm" asChild className="h-9 gap-1.5 text-xs rounded-xl bg-red-500 hover:bg-red-600 text-white shadow-sm">
-                    <Link href={`/events/${eventId}/stage`}>
-                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Live Stage
-                    </Link>
-                  </Button>
-                </div>
+                )}
+                {registered && !closed && <p className="mt-2 text-caption text-notion-ink-muted">You are registered. We email you the day before.</p>}
               </div>
-            </div>
-
-            {/* TABS */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="w-full justify-start border-b border-border rounded-none bg-transparent p-0 h-auto gap-8 overflow-x-auto scrollbar-hide">
-                {['about', 'agenda', 'expo hall', 'discussion', 'media', 'venue map', 'live stage'].map((tab) => (
-                  <TabsTrigger 
-                    key={tab} 
-                    value={tab} 
-                    className="capitalize rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 py-3 text-base font-medium text-muted-foreground data-[state=active]:text-foreground whitespace-nowrap shrink-0"
-                  >
-                    {tab}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-
-              <div className="pt-8">
-                {/* ABOUT TAB */}
-                <TabsContent value="about" className="space-y-8 m-0 focus:outline-none">
-                  {event.summary && (
-                    <div className="p-6 bg-primary/5 border border-primary/10 rounded-2xl space-y-3">
-                      <h3 className="text-sm font-bold flex items-center gap-2 text-primary">
-                        <Terminal size={16} /> AI Summary
-                      </h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">"{event.summary}"</p>
-                    </div>
-                  )}
-                  
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-center">
-                      <h3 className="text-2xl font-bold tracking-tight">About this event</h3>
-                      {isOrganizer && !event.summary && (
-                        <Button variant="secondary" size="sm" onClick={handleGenerateSummary} disabled={generatingSummary} className="h-8">
-                          {generatingSummary ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Sparkles className="h-4 w-4 mr-2" />} AI Summary
-                        </Button>
-                      )}
-                    </div>
-                    <div className="prose dark:prose-invert max-w-none text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                      {event.description}
-                    </div>
-                  </div>
-                  
-                  <div className="pt-4 border-t border-border">
-                     <EventReactions eventId={event.id} />
-                  </div>
-                </TabsContent>
-
-                {/* AGENDA TAB */}
-                <TabsContent value="agenda" className="m-0 focus:outline-none">
-                  <MultiTrackAgenda eventId={eventId} eventTitle={event.title} />
-                </TabsContent>
-
-                {/* EXPO HALL TAB */}
-                <TabsContent value="expo hall" className="m-0 focus:outline-none">
-                  <div className="space-y-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-2xl font-bold tracking-tight">Virtual Expo Hall</h3>
-                        <p className="text-sm text-muted-foreground">Explore partner booths, drop digital business cards, and claim exclusive attendee perks.</p>
-                      </div>
-                      {isOrganizer && (
-                        <Button size="sm" asChild variant="outline" className="rounded-xl gap-1.5 text-xs">
-                          <Link href={`/organizer/sponsors?eventId=${eventId}`}>
-                            <Building2 className="w-3.5 h-3.5" /> Manage Sponsors
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                    <ExpoHallGrid sponsors={sponsors} />
-                  </div>
-                </TabsContent>
-
-                {/* DISCUSSION TAB */}
-                <TabsContent value="discussion" className="m-0 focus:outline-none">
-                  <EventDiscussionBoard eventId={event.id} />
-                </TabsContent>
-
-                {/* MEDIA TAB */}
-                <TabsContent value="media" className="m-0 focus:outline-none">
-                  <EventGallery eventId={event.id} isRegistered={isRegistered} isStaff={!!isOrganizer} />
-                </TabsContent>
-
-                {/* VENUE MAP TAB */}
-                <TabsContent value="venue map" className="m-0 focus:outline-none">
-                  <div className="p-8 text-center border border-border rounded-3xl bg-muted/20 space-y-6">
-                    <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto text-primary">
-                      <Navigation className="w-8 h-8" />
-                    </div>
-                    <div className="space-y-2 max-w-md mx-auto">
-                      <h3 className="text-xl font-bold text-foreground">Interactive Venue Navigation</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        Explore the interactive venue blueprint, locate session stages, sponsor booths, amenities, and get step-by-step walking directions.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap justify-center gap-3 pt-2">
-                      <Button asChild size="lg" className="rounded-xl gap-2 shadow-sm">
-                        <Link href={`/events/${eventId}/map`}>
-                          <Navigation className="w-4 h-4" /> Open Full-Screen Navigation Map
-                        </Link>
-                      </Button>
-                      {isOrganizer && (
-                        <Button variant="outline" size="lg" asChild className="rounded-xl gap-2">
-                          <Link href={`/events/${eventId}/map/edit`}>
-                            <Edit className="w-4 h-4" /> Edit Venue Nodes & Paths
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </TabsContent>
-
-                {/* LIVE STAGE TAB */}
-                <TabsContent value="live stage" className="m-0 focus:outline-none">
-                  <div className="p-8 text-center border border-red-500/20 rounded-3xl bg-red-500/5 space-y-6">
-                    <div className="w-16 h-16 rounded-2xl bg-red-500/10 flex items-center justify-center mx-auto text-red-500">
-                      <span className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center">
-                        <span className="w-4 h-4 rounded-full bg-red-500 animate-pulse" />
-                      </span>
-                    </div>
-                    <div className="space-y-2 max-w-md mx-auto">
-                      <h3 className="text-xl font-bold text-foreground">Interactive Live Stage</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        Join the live virtual stream, participate in real-time stage chat, raise your hand to speak, and interact with the speakers.
-                      </p>
-                    </div>
-                    <div className="flex justify-center pt-2">
-                      <Button asChild size="lg" className="rounded-xl gap-2 bg-red-500 hover:bg-red-600 text-white shadow-lg">
-                        <Link href={`/events/${eventId}/stage`}>
-                          <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Enter Live Stage Room
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                </TabsContent>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" variant="outline" className="flex-1" onClick={save} aria-pressed={saved}>
+                  <Heart className={cn(saved && 'fill-brand text-brand')} strokeWidth={1.5} /> {saved ? 'Saved' : 'Save'}
+                </Button>
+                <SocialShareButton event={{ title: event.title, url, description: event.description }} className="h-8 flex-1" />
               </div>
-            </Tabs>
-          </div>
-
-          {/* RIGHT COLUMN: STICKY SIDEBAR */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-24 space-y-6">
-              
-              {/* TICKETING CARD */}
-              <Card className="border-border shadow-md rounded-2xl overflow-hidden">
-                <CardContent className="p-6 space-y-6">
-                  <div className="text-center pb-6 border-b border-border">
-                    <p className="text-4xl font-bold tracking-tight">Free</p>
-                    <p className="text-sm text-muted-foreground mt-1 font-medium">General Admission</p>
-                  </div>
-
-                  {!isExternal && !isUnlimited && (
-                    <div className="space-y-3">
-                      <div className="flex justify-between text-sm font-medium">
-                        <span className="text-muted-foreground flex items-center gap-1.5"><Users className="w-4 h-4" /> Capacity</span>
-                        <span>{capacityPercent}% Filled</span>
-                      </div>
-                      <Progress value={capacityPercent} className="h-2" />
-                      <p className="text-xs text-muted-foreground text-right">
-                        {isFull ? "Event is currently full" : `${event.capacity - event.registeredCount} spots remaining`}
-                      </p>
-                    </div>
-                  )}
-
-                  {isExternal ? (
-                    <Button 
-                      size="lg" 
-                      asChild
-                      className="w-full h-14 rounded-xl font-bold text-base mt-4"
-                    >
-                      <a href={event.externalUrl} target="_blank" rel="noopener noreferrer">
-                        <span className="flex items-center gap-2">Get Tickets <ExternalLink className="w-5 h-5" /></span>
-                      </a>
-                    </Button>
-                  ) : (
-                    <Button 
-                      size="lg" 
-                      onClick={() => handleRegister()} 
-                      disabled={registering || isRegistered || isClosed || (isFull && !event.waitlistEnabled)} 
-                      className="w-full h-14 rounded-xl font-bold text-base mt-4"
-                    >
-                      {registering ? <Loader2 className="animate-spin w-5 h-5" /> : isRegistered ? (
-                        <span className="flex items-center gap-2"><CheckCircle className="w-5 h-5" /> Registered</span>
-                      ) : isClosed ? (
-                        <span>Registration closed</span>
-                      ) : isFull ? (
-                        <span>{event.waitlistEnabled ? 'Join the waitlist' : 'Full'}</span>
-                      ) : (
-                        <span className="flex items-center gap-2"><Ticket className="w-5 h-5" /> Register Now</span>
-                      )}
-                    </Button>
-                  )}
-                  
-                  {isRegistered && !isExternal && (
-                    <div className="bg-emerald-500/10 text-emerald-600 p-3 rounded-xl text-xs font-medium flex items-start gap-2">
-                       <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                       <p>You're all set! We'll send you an email reminder before the event starts.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* ACTION BUTTONS */}
-              <div className="space-y-3">
-                <AddToCalendarButton
-                  event={{
-                    id: event.id,
-                    title: event.title,
-                    description: event.description,
-                    location: locationDisplay,
-                    startDate: event.startDate,
-                    endDate: event.endDate,
-                    url: typeof window !== 'undefined' ? window.location.href : undefined,
-                  }}
-                  className="w-full h-12"
-                />
-                <div className="flex gap-4">
-                  <SocialShareButton
-                    event={{
-                      title: event.title,
-                      url: typeof window !== 'undefined' ? window.location.href : `/events/${event.id}`,
-                      description: event.description,
-                    }}
-                    className="flex-1 rounded-xl h-12 border-border shadow-sm"
-                  />
-                  <Button variant="outline" className="flex-1 rounded-xl h-12 border-border shadow-sm" onClick={handleSave} aria-pressed={saved}>
-                    <Heart className={cn("w-4 h-4 mr-2", saved ? "fill-primary text-primary" : "text-muted-foreground")} /> {saved ? 'Saved' : 'Save'}
-                  </Button>
-                </div>
-              </div>
-
+              <AddToCalendarButton event={{ id: event.id, title: event.title, description: event.description, location: venue, startDate: event.startDate, endDate: event.endDate, url }} size="sm" variant="ghost" className="mt-2 w-full" label="Add to calendar" />
             </div>
           </div>
-
-        </div>
+        </aside>
       </div>
 
-      {/* CHATBOT FLOATING WIDGET */}
-      {showChatbot ? (
-        <div className="fixed bottom-10 right-4 sm:right-10 z-50 w-full sm:w-[420px] max-w-[calc(100vw-2rem)] shadow-2xl animate-in slide-in-from-right-10 duration-500">
-          <EventChatbot 
-            event={{
-              id: event.id, title: event.title, description: event.description,
-              date: new Date(event.startDate).toLocaleDateString(), location: locationDisplay,
-              category: event.category, agenda: event.agenda,
-            } as any}
+      {user && (showChatbot ? (
+        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[400px]">
+          <EventChatbot
+            event={{ id: event.id, title: event.title, description: event.description, date: start.toLocaleDateString(), location: venue, category: event.category, agenda: event.agenda } as any}
             onClose={() => setShowChatbot(false)}
           />
         </div>
       ) : (
         <ChatbotTrigger onClick={() => setShowChatbot(true)} />
-      )}
-    </div>
+      ))}
+    </>
   );
 }

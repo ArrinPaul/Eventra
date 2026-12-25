@@ -1,5 +1,5 @@
-import { TicketingClient } from '@/features/ticketing/ticketing-client';
+import { redirect } from 'next/navigation';
 
 export default function TicketingPage() {
-  return <TicketingClient />;
+  redirect('/tickets');
 }

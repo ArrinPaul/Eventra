@@ -3,9 +3,9 @@
 import { db } from '@/lib/db';
 import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
-import { eq, and, desc, ne, sql } from 'drizzle-orm';
+import { eq, and, desc, ne, sql, lt } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { validateRole } from '@/lib/auth-utils';
+import { validateRole, requireAuth } from '@/lib/auth-utils';
 import { z } from 'zod';
 import { FEATURE_OFF, isEnabled } from '@/lib/settings';
 
@@ -324,28 +324,54 @@ export async function createComment(rawInput: any) {
   }
 }
 
-/**
- * Get community posts
- */
+const postColumns = {
+  post: posts,
+  author: { id: users.id, name: users.name, image: users.image },
+  community: { id: communities.id, name: communities.name },
+  commentCount: sql<number>`(select count(*)::int from comments where comments.post_id = ${posts.id})`,
+};
+export type PostItem = Awaited<ReturnType<typeof getCommunityPosts>>[number];
+const FEED_PAGE = 20;
+
+/** Newest posts from every community the user belongs to. Pass the oldest date shown to get the next page. */
+export async function getFeed(before?: string): Promise<{ posts: PostItem[]; hasMore: boolean }> {
+  const user = await requireAuth();
+  const rows = await db
+    .select(postColumns)
+    .from(posts)
+    .innerJoin(users, eq(posts.authorId, users.id))
+    .innerJoin(communities, eq(posts.communityId, communities.id))
+    .innerJoin(communityMembers, and(eq(communityMembers.communityId, communities.id), eq(communityMembers.userId, user.id), ne(communityMembers.role, 'pending')))
+    .where(before ? lt(posts.createdAt, new Date(before)) : undefined)
+    .orderBy(desc(posts.createdAt))
+    .limit(FEED_PAGE + 1);
+  return { posts: rows.slice(0, FEED_PAGE), hasMore: rows.length > FEED_PAGE };
+}
+
+/** Communities the user can post in. */
+export async function getMyCommunities() {
+  const user = await requireAuth();
+  return db
+    .select({ id: communities.id, name: communities.name })
+    .from(communityMembers)
+    .innerJoin(communities, eq(communities.id, communityMembers.communityId))
+    .where(and(eq(communityMembers.userId, user.id), ne(communityMembers.role, 'pending')))
+    .orderBy(communities.name);
+}
+
+/** The newest 100 posts in a community. */
 export async function getCommunityPosts(communityId: string) {
   try {
     if (!(await canAccessCommunity(communityId))) return [];
 
-    const result = await db
-      .select({
-        post: posts,
-        author: {
-          id: users.id,
-          name: users.name,
-          image: users.image,
-        }
-      })
+    return await db
+      .select(postColumns)
       .from(posts)
       .innerJoin(users, eq(posts.authorId, users.id))
+      .innerJoin(communities, eq(posts.communityId, communities.id))
       .where(eq(posts.communityId, communityId))
-      .orderBy(desc(posts.createdAt));
-    
-    return result;
+      .orderBy(desc(posts.createdAt))
+      .limit(100);
   } catch (error) {
     console.error('getCommunityPosts Error:', error);
     return [];

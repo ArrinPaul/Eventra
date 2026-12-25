@@ -78,6 +78,13 @@
       "when": 1798049140407,
       "tag": "0010_push_and_bans",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798054808626,
+      "tag": "0011_invites_and_meetings",
+      "breakpoints": true
     }
   ]
 }

@@ -43,13 +43,13 @@ export function FollowButton({ userId, className }: FollowButtonProps) {
         const res = await sendConnectionRequest(userId);
         if (res.success) {
           setIsFollowing(true);
-          toast({ title: 'Following!' });
+          toast({ title: 'Following' });
         } else {
           throw new Error(res.error || 'Failed to follow');
         }
       }
     } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
     } finally {
       setLoading(false);
     }

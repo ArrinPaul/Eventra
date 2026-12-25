@@ -1,30 +1,13 @@
 'use client';
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+/** The last resort, shown when even the layout failed. It cannot rely on our styles. */
+export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <html>
-      <body>
-        <div className="flex min-h-screen flex-col items-center justify-center text-center px-4 bg-background text-foreground">
-          <h2 className="text-2xl font-bold mb-4">Something went wrong!</h2>
-          <button
-            onClick={() => {
-              if (typeof reset === 'function') {
-                reset();
-              } else {
-                window.location.reload();
-              }
-            }}
-            className="px-6 py-3 bg-primary text-primary-foreground font-bold rounded-2xl hover:opacity-90 transition-all active:scale-95"
-          >
-            Try again
-          </button>
-        </div>
+    <html lang="en">
+      <body style={{ margin: 0, minHeight: '100vh', display: 'grid', placeContent: 'center', gap: 16, padding: 24, fontFamily: 'system-ui, sans-serif', background: '#F6F5F3', color: '#16120E' }}>
+        <h1 style={{ margin: 0, fontSize: 28 }}>Something went wrong</h1>
+        <p style={{ margin: 0 }}>It is not your fault. Try again in a moment.</p>
+        <button type="button" onClick={() => reset()} style={{ justifySelf: 'start', padding: '10px 16px', border: 0, borderRadius: 8, background: '#16120E', color: '#fff', font: 'inherit', cursor: 'pointer' }}>Try again</button>
       </body>
     </html>
   );

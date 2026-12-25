@@ -1,22 +1,21 @@
-import { OnboardingWizard } from '@/features/auth/onboarding-wizard';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { Logo } from '@/components/brand/logo';
+import { OnboardingWizard } from '@/features/auth/onboarding-wizard';
+
+export const metadata: Metadata = { title: 'Your profile' };
 
 export default async function OnboardingPage() {
   const { userId } = await auth();
   if (!userId) redirect('/login');
-
   const clerkUser = await currentUser();
-  const onboardingCompleted = clerkUser?.publicMetadata?.onboardingCompleted;
-
-  if (onboardingCompleted) {
-    redirect('/explore');
-  }
+  if (clerkUser?.publicMetadata?.onboardingCompleted) redirect('/home');
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex items-center justify-center p-4">
-      <OnboardingWizard />
-    </div>
+    <main className="mx-auto w-full max-w-xl px-4 py-10 md:py-16">
+      <Logo showText />
+      <OnboardingWizard name={clerkUser?.fullName ?? ''} />
+    </main>
   );
 }
-

@@ -77,7 +77,7 @@ export async function getEventIssues(eventId: string, filters?: {
     return result;
   } catch (error) {
     logger.error('Failed to fetch issues', error);
-    return [];
+    throw new Error('Could not load the list');
   }
 }
 

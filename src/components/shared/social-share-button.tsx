@@ -63,10 +63,10 @@ export function SocialShareButton({
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopied(true);
-      toast({ title: 'Link Copied', description: 'Event link copied to clipboard.' });
+      toast({ title: 'Link copied', description: '' });
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast({ title: 'Copy Failed', description: fullUrl, variant: 'destructive' });
+      toast({ title: 'Copy failed', description: fullUrl, variant: 'destructive' });
     }
   };
 
@@ -80,7 +80,7 @@ export function SocialShareButton({
 
     if (result === 'clipboard') {
       setCopied(true);
-      toast({ title: 'Link Copied', description: 'Event URL copied to clipboard.' });
+      toast({ title: 'Link copied', description: '' });
       setTimeout(() => setCopied(false), 2000);
     }
   };
@@ -97,9 +97,9 @@ export function SocialShareButton({
           <Share2 className="w-4 h-4 mr-2 text-muted-foreground" /> Share
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 p-1.5 shadow-xl rounded-2xl border-border">
+      <DropdownMenuContent align="end" className="w-56 p-1.5 rounded-2xl border-border">
         <DropdownMenuLabel className="text-xs font-semibold px-2 py-1.5 text-muted-foreground">
-          Share this Event
+          Share this event
         </DropdownMenuLabel>
 
         {/* Copy Link Option */}
@@ -107,8 +107,8 @@ export function SocialShareButton({
           onClick={handleCopyLink}
           className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary"
         >
-          {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4 text-muted-foreground" />}
-          <span>{copied ? 'Copied to Clipboard' : 'Copy Event Link'}</span>
+          {copied ? <Check className="w-4 h-4 text-data-positive" /> : <Copy className="w-4 h-4 text-muted-foreground" />}
+          <span>{copied ? 'Copied to clipboard' : 'Copy event link'}</span>
         </DropdownMenuItem>
 
         <DropdownMenuSeparator className="my-1" />
@@ -121,7 +121,7 @@ export function SocialShareButton({
             rel="noopener noreferrer"
             className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary flex items-center"
           >
-            <Twitter className="w-4 h-4 text-sky-500" />
+            <Twitter className="w-4 h-4 text-muted-foreground" />
             <span>X (Twitter)</span>
           </a>
         </DropdownMenuItem>
@@ -133,7 +133,7 @@ export function SocialShareButton({
             rel="noopener noreferrer"
             className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary flex items-center"
           >
-            <Linkedin className="w-4 h-4 text-blue-600" />
+            <Linkedin className="w-4 h-4 text-muted-foreground" />
             <span>LinkedIn</span>
           </a>
         </DropdownMenuItem>
@@ -145,7 +145,7 @@ export function SocialShareButton({
             rel="noopener noreferrer"
             className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary flex items-center"
           >
-            <MessageCircle className="w-4 h-4 text-emerald-500" />
+            <MessageCircle className="w-4 h-4 text-data-positive" />
             <span>WhatsApp</span>
           </a>
         </DropdownMenuItem>
@@ -157,7 +157,7 @@ export function SocialShareButton({
             rel="noopener noreferrer"
             className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary flex items-center"
           >
-            <Facebook className="w-4 h-4 text-blue-500" />
+            <Facebook className="w-4 h-4 text-muted-foreground" />
             <span>Facebook</span>
           </a>
         </DropdownMenuItem>
@@ -169,7 +169,7 @@ export function SocialShareButton({
             rel="noopener noreferrer"
             className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary flex items-center"
           >
-            <Send className="w-4 h-4 text-sky-400" />
+            <Send className="w-4 h-4 text-muted-foreground" />
             <span>Telegram</span>
           </a>
         </DropdownMenuItem>
@@ -180,7 +180,7 @@ export function SocialShareButton({
             className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium focus:bg-primary/10 focus:text-primary flex items-center"
           >
             <Mail className="w-4 h-4 text-muted-foreground" />
-            <span>Email Invite</span>
+            <span>Email invite</span>
           </a>
         </DropdownMenuItem>
       </DropdownMenuContent>

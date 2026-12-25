@@ -1,35 +1,28 @@
-import { db } from '@/lib/db';
-import { events } from '@/lib/db/schema';
-import { desc } from 'drizzle-orm';
+import type { Metadata } from 'next';
+import { getManagedEvents } from '@/app/actions/events';
+import { PageHeader } from '@/components/layout/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
+import { EventPicker } from '@/components/shared/event-picker';
+import { AgendaManager } from '@/features/organizer/agenda-manager';
+import { nextEvent } from '@/core/utils/next-event';
 import { requireRoleOrRedirect } from '@/lib/auth-utils';
-import AgendaManager from '@/features/organizer/agenda-manager';
 
-export const metadata = {
-  title: 'Agenda & Multi-Track Studio | Eventra',
-  description: 'Manage conference agenda, multi-track time grids, speakers, and calendar exports.',
-};
+export const metadata: Metadata = { title: 'Sessions' };
 
-export default async function OrganizerAgendaPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ eventId?: string }>;
-}) {
-  const user = await requireRoleOrRedirect(['organizer', 'admin']);
+export default async function Page({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
+  await requireRoleOrRedirect(['organizer', 'admin']);
   const { eventId } = await searchParams;
-
-  const organizerEvents = await db.query.events.findMany({
-    where: (e, { eq, or }) => or(eq(e.organizerId, user.id)),
-    orderBy: [desc(events.startDate)],
-    columns: {
-      id: true,
-      title: true,
-    },
-  });
+  const events = await getManagedEvents();
+  const event = events.find((e) => e.id === eventId) ?? nextEvent(events);
 
   return (
-    <AgendaManager
-      initialEvents={organizerEvents}
-      defaultEventId={eventId || organizerEvents[0]?.id}
-    />
+    <>
+      <div className="print:hidden">
+        <PageHeader title="Sessions" description="The talks and workshops at your event">
+          {event && <EventPicker events={events.map(({ id, title }) => ({ id, title }))} value={event.id} />}
+        </PageHeader>
+      </div>
+      {event ? <AgendaManager key={event.id} eventId={event.id} eventStart={event.startDate.toISOString()} /> : <EmptyState title="You have no events yet" actionLabel="Create an event" actionHref="/events/create" />}
+    </>
   );
 }

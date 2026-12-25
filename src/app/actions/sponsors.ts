@@ -9,7 +9,6 @@ import { logger } from '@/lib/logger';
 import { 
   SponsorTier, 
   tierPriority, 
-  tierBadgeStyles, 
   sortSponsorsByTier 
 } from '@/core/utils/sponsors';
 
@@ -178,7 +177,7 @@ export async function captureSponsorLead(sponsorId: string, notes?: string) {
       updatedAt: new Date(),
     }).where(eq(eventSponsors.id, sponsorId as any));
 
-    return { success: true, message: 'Digital business card dropped! The sponsor will reach out to you.' };
+    return { success: true, message: 'The sponsor has your contact now.' };
   } catch (error: any) {
     logger.error('Failed to capture lead:', error);
     return { success: false, error: error.message };

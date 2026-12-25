@@ -36,6 +36,7 @@ import { addEventStaff } from './collab';
 import { createPost, likePost } from './communities';
 import { createEventUpdate } from './event-updates';
 import { deleteEvent } from './events';
+import { enterReferralCode, getReferral } from './referrals';
 import { requestMeeting, respondToMeeting, cancelMeeting } from './meetings';
 import { getNetworkingSnapshot, respondToConnectionRequest, sendConnectionRequest } from './networking';
 
@@ -90,6 +91,23 @@ describe('check-in', () => {
     expect(await as('vol', () => checkInTicket(ticket.qrCode!, event.id))).toMatchObject({ success: true });
     expect(await as('vol', () => getScannerEvents())).toMatchObject([{ checkInCount: 1 }]);
     expect(await as('vol', () => checkInTicket(ticket.qrCode!, event.id))).toMatchObject({ success: false, retry: false });
+  });
+
+  it('pays an invite once, at the first check-in', async () => {
+    await db.insert(users).values([['user_friend01', 'f'], ['user_newbie01', 'n']].map(([id, name]) => ({ id, name, email: `${id}@x.test` })));
+    const { code } = await as('user_friend01', () => getReferral());
+    expect(await as('user_friend01', () => enterReferralCode(code))).toMatchObject({ success: false });
+    expect(await as('user_newbie01', () => enterReferralCode(code))).toEqual({ success: true });
+    expect(await as('user_newbie01', () => enterReferralCode(code))).toMatchObject({ success: false });
+
+    for (const event of [await makeEvent(), await makeEvent()]) {
+      const ticket = await makeTicket(event.id, 'user_newbie01');
+      await as('org', () => checkInTicket(ticket.qrCode!, event.id));
+    }
+    const xp = async (id: string) => (await db.query.users.findFirst({ where: eq(users.id, id) }))!.xp;
+    expect(await xp('user_friend01')).toBe(250);
+    expect(await xp('user_newbie01')).toBe(50 + 250 + 50);
+    expect(await as('user_newbie01', () => getReferral())).toMatchObject({ canEnterCode: false });
   });
 
   it('shows co-organizers their event, and strangers nothing', async () => {

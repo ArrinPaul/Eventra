@@ -151,6 +151,6 @@ export async function getEventStaff(eventId: string) {
     return result;
   } catch (error) {
     console.error('getEventStaff Error:', error);
-    return [];
+    throw new Error('Could not load the list');
   }
 }

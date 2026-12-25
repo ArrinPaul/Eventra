@@ -32,7 +32,8 @@ export async function getEventTasks(eventId: string) {
     return result;
   } catch (error) {
     logger.error('Failed to fetch tasks', error);
-    return [];
+    // Not an empty list: the board would show nothing, and the next save would delete everything.
+    throw new Error('Could not load the tasks');
   }
 }
 

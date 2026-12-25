@@ -1,208 +1,121 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { useCallback, useEffect, useState } from 'react';
+import { format } from 'date-fns';
+import Papa from 'papaparse';
+import { getAttendeeExport, importAttendees } from '@/app/actions/registrations';
+import { EmptyState } from '@/components/shared/empty-state';
+import { ExportButton } from '@/components/shared/export-button';
+import { LoadError } from '@/components/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { 
-  UserPlus, 
-  FileUp, 
-  Download, 
-  Loader2,
-  Users,
-  CheckCircle2,
-  AlertCircle,
-  Table as TableIcon,
-  Trash2,
-  Info
-} from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { getAttendeeExport, importAttendees } from '@/app/actions/registrations';
-import { ExportButton } from '@/components/shared/export-button';
-import Papa from 'papaparse';
 
-interface GuestListManagerProps {
-  eventId: string;
-  eventTitle: string;
-}
+type Guests = Awaited<ReturnType<typeof getAttendeeExport>>;
+type Row = { email: string; name?: string };
 
-export function GuestListManagerClient({ eventId, eventTitle }: GuestListManagerProps) {
+export function GuestListManagerClient({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
   const { toast } = useToast();
-  const [isImporting, setIsInviting] = useState(false);
-  const [previewData, setPreviewData] = useState<any[]>([]);
-  const [importResults, setImportResults] = useState<{ success: number, failed: number, errors: string[] } | null>(null);
+  const [guests, setGuests] = useState<Guests | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
 
-  const [attendees, setAttendees] = useState<Awaited<ReturnType<typeof getAttendeeExport>>>([]);
-  const loadAttendees = useCallback(() => {
-    getAttendeeExport(eventId).then(setAttendees).catch(() => setAttendees([]));
+  const load = useCallback(() => {
+    setFailed(false);
+    getAttendeeExport(eventId).then(setGuests).catch(() => setFailed(true));
   }, [eventId]);
-  useEffect(loadAttendees, [loadAttendees, importResults]);
+  useEffect(load, [load]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const read = (file?: File) => {
+    setProblems([]);
+    setRows([]);
     if (!file) return;
-
-    Papa.parse(file, {
+    Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
-      complete: (results) => {
-        setPreviewData(results.data.slice(0, 10)); // Show first 10 for preview
-        toast({ title: "File Parsed", description: `Found ${results.data.length} records.` });
-      }
+      transformHeader: (header) => header.trim().toLowerCase(),
+      complete: ({ data }) => {
+        const found = data.filter((r) => r.email?.trim()).map((r) => ({ email: r.email.trim(), name: r.name?.trim() }));
+        setRows(found);
+        if (found.length === 0) setProblems(['No email addresses found. The first line of the file must contain the word email.']);
+      },
+      error: () => setProblems(['This file could not be read.']),
     });
   };
 
-  const handleImport = async () => {
-    const fileInput = document.getElementById('csv-upload') as HTMLInputElement;
-    const file = fileInput?.files?.[0];
-    if (!file) return;
-
-    setIsInviting(true);
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: async (results) => {
-        const rows = results.data as any[];
-        const guestList = rows.map(row => ({
-          email: row.email || row.Email,
-          name: row.name || row.Name,
-        })).filter(g => !!g.email);
-
-        try {
-          const res = await importAttendees(eventId, guestList);
-          setImportResults(res);
-          toast({ 
-            title: "Import Complete", 
-            description: `Successfully imported ${res.success} guests.` 
-          });
-        } catch (error: any) {
-          toast({ title: "Import Failed", description: error.message, variant: "destructive" });
-        } finally {
-          setIsInviting(false);
-        }
-      }
-    });
-  };
-
-  const downloadTemplate = () => {
-    const csvContent = "email,name\nguest@example.com,John Doe\n";
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = "eventra_guest_template.csv";
-    link.click();
+  const add = async () => {
+    setBusy(true);
+    try {
+      const result = await importAttendees(eventId, rows);
+      toast({ title: `${result.success} guests added` });
+      setProblems(result.errors);
+      setRows([]);
+      load();
+    } catch (error: any) {
+      toast({ title: 'No guests were added', description: error.message, variant: 'destructive' });
+    }
+    setBusy(false);
   };
 
   return (
-    <div className="space-y-8 text-foreground">
-      {attendees.length > 0 && (
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-muted-foreground">{attendees.length} people on the list</p>
-          <ExportButton data={attendees} filename="attendees" title={`Attendees of ${eventTitle}`} />
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <section>
+        {failed ? <LoadError what="the guest list" onRetry={load} /> : !guests ? <Skeleton className="h-64 rounded-xl" /> : guests.length === 0 ? (
+          <EmptyState title="No guests yet" description="People who register show up here. You can also add a list." />
+        ) : (
+          <>
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <p className="text-body-sm text-notion-ink-secondary">{guests.length} {guests.length === 1 ? 'guest' : 'guests'}</p>
+              <ExportButton data={guests} filename="guests" title={`Guests of ${eventTitle}`} />
+            </div>
+            <div className="max-h-[560px] overflow-auto rounded-xl border border-border bg-card">
+              <Table>
+                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Ticket</TableHead><TableHead>Registered</TableHead><TableHead>Checked in</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {guests.map((guest) => (
+                    <TableRow key={guest.ticket}>
+                      <TableCell><span className="block font-medium text-notion-ink">{guest.name || 'No name yet'}</span><span className="text-caption text-notion-ink-muted">{guest.email}</span></TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-caption">{guest.ticket}{guest.status === 'cancelled' && ' (cancelled)'}</TableCell>
+                      <TableCell className="whitespace-nowrap">{format(new Date(guest.registeredAt), 'd MMM')}</TableCell>
+                      <TableCell className="whitespace-nowrap">{guest.checkedInAt ? format(new Date(guest.checkedInAt), 'd MMM, HH:mm') : guest.status === 'checked-in' ? 'Yes' : 'No'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="h-fit space-y-4 rounded-xl border border-border bg-card p-5">
+        <div>
+          <h2 className="text-title text-notion-ink">Add a list</h2>
+          <p className="mt-1 text-caption text-notion-ink-muted">A CSV file, as saved from Excel or Google Sheets, with an email column and a name column.</p>
         </div>
-      )}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
-        {/* Upload Card */}
-        <Card className="bg-card border-border text-foreground">
-          <CardHeader>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
-              <FileUp size={20} className="text-emerald-400" />
-              Bulk Guest Import
-            </CardTitle>
-            <CardDescription>Upload a CSV file to bulk-register attendees for {eventTitle}.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-             <div className="p-6 border-2 border-dashed border-border rounded-xl bg-card text-center space-y-4">
-                <Users className="mx-auto h-12 w-12 text-muted-foreground" />
-                <div className="space-y-2">
-                   <p className="text-sm font-bold">Select CSV File</p>
-                   <p className="text-xs text-muted-foreground">Columns required: email, name (optional)</p>
-                </div>
-                <Input 
-                  id="csv-upload"
-                  type="file" 
-                  accept=".csv" 
-                  onChange={handleFileChange}
-                  className="bg-card border-border"
-                />
-             </div>
-
-             <div className="flex gap-4">
-                <Button variant="outline" className="flex-1 border-border" onClick={downloadTemplate}>
-                   <Download className="w-4 h-4 mr-2" /> Template
-                </Button>
-                <Button 
-                  className="flex-[2] bg-emerald-600 hover:bg-emerald-500 text-foreground" 
-                  onClick={handleImport}
-                  disabled={isImporting || previewData.length === 0}
-                >
-                  {isImporting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                  Import Guests
-                </Button>
-             </div>
-          </CardContent>
-        </Card>
-
-        {/* Preview / Results Card */}
-        <Card className="bg-card border-border text-foreground overflow-hidden">
-          <CardHeader className="border-b border-border/50">
-             <CardTitle className="text-sm font-bold flex items-center gap-2">
-                {importResults ? <Info size={16} className="text-primary" /> : <TableIcon size={16} className="text-muted-foreground" />}
-                {importResults ? "Import Summary" : "CSV Preview (First 10)"}
-             </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-             {importResults ? (
-               <div className="p-6 space-y-6">
-                  <div className="grid grid-cols-2 gap-4">
-                     <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
-                        <p className="text-xs text-muted-foreground uppercase font-black mb-1">Success</p>
-                        <p className="text-3xl font-black text-emerald-500">{importResults.success}</p>
-                     </div>
-                     <div className="p-4 rounded-lg bg-destructive/10 border border-red-500/20 text-center">
-                        <p className="text-xs text-muted-foreground uppercase font-black mb-1">Failed</p>
-                        <p className="text-3xl font-black text-destructive">{importResults.failed}</p>
-                     </div>
-                  </div>
-
-                  {importResults.errors.length > 0 && (
-                    <div className="space-y-2">
-                       <p className="text-xs font-bold text-muted-foreground uppercase">Error Logs</p>
-                       <div className="max-h-48 overflow-y-auto rounded-lg bg-background/40 border border-border/50 p-3 font-mono text-[10px] text-destructive">
-                          {importResults.errors.map((err, i) => <div key={i}>{err}</div>)}
-                       </div>
-                    </div>
-                  )}
-
-                  <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setImportResults(null)}>
-                     Clear and Upload New
-                  </Button>
-               </div>
-             ) : previewData.length > 0 ? (
-                <div className="divide-y divide-white/5">
-                   {previewData.map((row, i) => (
-                     <div key={i} className="px-6 py-3 flex justify-between items-center hover:bg-card transition-colors">
-                        <div>
-                           <p className="text-sm font-bold">{row.name || 'No Name'}</p>
-                           <p className="text-xs text-muted-foreground">{row.email}</p>
-                        </div>
-                        <Badge variant="outline" className="text-[10px] border-border opacity-50">Row {i + 1}</Badge>
-                     </div>
-                   ))}
-                </div>
-             ) : (
-                <div className="py-24 text-center text-gray-600">
-                   <p className="text-sm italic">No file selected for preview.</p>
-                </div>
-             )}
-          </CardContent>
-        </Card>
-
-      </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="guest-file">File</Label>
+          <Input id="guest-file" type="file" accept=".csv,text/csv" onChange={(e) => read(e.target.files?.[0])} />
+        </div>
+        {rows.length > 0 && (
+          <>
+            <ul className="divide-y divide-border text-caption">
+              {rows.slice(0, 5).map((row, i) => <li key={i} className="truncate py-1.5 text-notion-ink-secondary">{row.name ? `${row.name}, ` : ''}{row.email}</li>)}
+              {rows.length > 5 && <li className="py-1.5 text-notion-ink-muted">and {rows.length - 5} more</li>}
+            </ul>
+            <Button className="w-full" onClick={add} disabled={busy}>{busy ? 'Adding' : `Add ${rows.length} guests`}</Button>
+          </>
+        )}
+        {problems.length > 0 && (
+          <div role="alert" className="max-h-48 space-y-1 overflow-y-auto rounded-md bg-data-negative-soft p-3 text-caption text-data-negative">
+            {problems.map((problem, i) => <p key={i}>{problem}</p>)}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

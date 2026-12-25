@@ -14,7 +14,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   clerkClient: async () => ({ users: { updateUserMetadata } }),
 }));
 vi.mock('@/lib/ai', () => ({ generateEmbedding: async () => [] }));
-vi.mock('@/lib/gamification/awards', () => ({ awardXP: async () => {} }));
+vi.mock('@/lib/gamification/awards', () => ({ awardXP: async () => {}, rewardReferral: async () => {} }));
 vi.mock('@/lib/activity-log', () => ({ logActivity: async () => {} }));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: async () => {} }));
 vi.mock('@/core/services/email', () => ({ sendEmail: async () => {}, constructConfirmationEmail: () => ({ subject: '', html: '' }) }));

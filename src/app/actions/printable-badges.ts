@@ -2,11 +2,12 @@
 
 import { db } from '@/lib/db';
 import { events, tickets, users, ticketTiers } from '@/lib/db/schema';
-import { eq, desc } from 'drizzle-orm';
+import { and, eq, desc, inArray } from 'drizzle-orm';
 import { requireAuth, validateRole, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { generateQrPayload } from '@/core/utils/crypto';
 import { BadgeAttendeeData } from '@/core/utils/badge-generator';
+import { venueOf } from '@/core/utils/event-place';
 import { format } from 'date-fns';
 
 /**
@@ -31,7 +32,7 @@ export async function getEventBadgeData(eventId: string): Promise<{
     }
 
     const eventTickets = await db.query.tickets.findMany({
-      where: eq(tickets.eventId, eventId),
+      where: and(eq(tickets.eventId, eventId), inArray(tickets.status, ['confirmed', 'checked-in'])),
       with: {
         tier: true,
       },
@@ -46,9 +47,7 @@ export async function getEventBadgeData(eventId: string): Promise<{
 
     const userMap = new Map(userRecords.map(u => [u.id, u]));
 
-    const venue = typeof event.location === 'string'
-      ? event.location
-      : (event.location as any)?.venue || (event.location as any)?.address || 'Main Campus Stage';
+    const venue = venueOf(event.location);
 
     const badges: BadgeAttendeeData[] = eventTickets.map((t) => {
       const u = userMap.get(t.userId);
@@ -75,7 +74,7 @@ export async function getEventBadgeData(eventId: string): Promise<{
         entryCode: t.entryCode || undefined,
         qrPayload,
         eventTitle: event.title,
-        eventDate: format(new Date(event.startDate), 'MMM dd, yyyy'),
+        eventDate: format(new Date(event.startDate), 'd MMM yyyy'),
         venueName: venue,
       };
     });

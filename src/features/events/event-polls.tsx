@@ -1,245 +1,107 @@
 'use client';
-// 
-import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+
+import { useCallback, useEffect, useState } from 'react';
+import { createEventPoll, deleteEventPoll, getEventPolls, toggleEventPoll, voteEventPoll, type EventPoll } from '@/app/actions/event-engagement';
+import { EmptyState } from '@/components/shared/empty-state';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { BarChart3, Plus, Trash2, CheckCircle2, Circle, Loader2, Play, Pause } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
-import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/core/utils/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Id } from '@/types';
-import { createEventPoll, deleteEventPoll, getEventPolls, toggleEventPoll, voteEventPoll } from '@/app/actions/event-engagement';
+import { cn } from '@/core/utils/utils';
+import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 
-interface EventPollsProps {
-  eventId: Id<"events">;
-  isOrganizer: boolean;
-}
-
-export function EventPolls({ eventId, isOrganizer }: EventPollsProps) {
+export function EventPolls({ eventId, canManage }: { eventId: string; canManage: boolean }) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [polls, setPolls] = useState<EventPoll[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [options, setOptions] = useState(['', '']);
 
-  const [polls, setPolls] = useState<any[]>([]);
+  const load = useCallback(() => getEventPolls(eventId).then(setPolls), [eventId]);
+  useEffect(() => { load(); }, [load]);
 
-  const [showCreate, setShowCreate] = useState(false);
-  const [newQuestion, setNewQuestion] = useState('');
-  const [newOptions, setNewOptions] = useState(['', '']);
-  const [loading, setLoading] = useState(false);
+  const run = async (action: Promise<{ success: boolean }>, failed: string) => {
+    const result = await action.catch(() => ({ success: false }));
+    if (!result.success) toast({ title: failed, variant: 'destructive' });
+    await load();
+    return result.success;
+  };
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function load() {
-      const rows = await getEventPolls(eventId as any);
-      if (!mounted) return;
-      setPolls(
-        (rows as any[]).map((row) => {
-          const options = Array.isArray(row.options) ? row.options : [];
-          const votesByUser = row.votes || {};
-          const results = options.map((_: unknown, idx: number) =>
-            Object.values(votesByUser).filter((v) => Number(v) === idx).length
-          );
-          return {
-            ...row,
-            results,
-            totalVotes: Object.keys(votesByUser).length,
-            myVote: null,
-          };
-        })
-      );
-    }
-
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, [eventId]);
-
-  const handleAddOption = () => setNewOptions([...newOptions, '']);
-  
-  const handleCreate = async () => {
-    if (!newQuestion.trim() || newOptions.some(o => !o.trim())) return;
-    setLoading(true);
-    try {
-      const cleanOptions = newOptions.map((o) => o.trim());
-      const result = await createEventPoll({ eventId: eventId as any, question: newQuestion.trim(), options: cleanOptions });
-      if (!result.success || !result.id) throw new Error('Failed to create poll');
-      setPolls((prev) => [
-        {
-          id: result.id,
-          eventId,
-          question: newQuestion.trim(),
-          options: cleanOptions,
-          results: cleanOptions.map(() => 0),
-          totalVotes: 0,
-          myVote: null,
-          isActive: true,
-          createdAt: new Date(),
-        },
-        ...prev,
-      ]);
-      setShowCreate(false);
-      setNewQuestion('');
-      setNewOptions(['', '']);
-      toast({ title: "Poll published!" });
-    } catch (e) {
-      toast({ title: "Error", variant: "destructive" });
-    } finally {
-      setLoading(false);
+  const create = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const question = String(new FormData(e.currentTarget).get('question'));
+    if (await run(createEventPoll({ eventId, question, options }), 'The poll was not started')) {
+      setCreating(false);
+      setOptions(['', '']);
     }
   };
 
+  if (!polls) return <p role="status" className="text-body-sm text-notion-ink-muted">Loading polls</p>;
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-10">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">Live Polling</h2>
-          <p className="text-sm text-muted-foreground">Participate in real-time surveys.</p>
-        </div>
-        {isOrganizer && (
-          <Button onClick={() => setShowCreate(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
-            <Plus className="w-4 h-4 mr-2" />
-            New Poll
-          </Button>
-        )}
-      </div>
-
-      {showCreate && (
-        <Card className="bg-card border-primary/30 text-foreground overflow-hidden animate-in slide-in-from-top-4">
-          <CardHeader><CardTitle className="text-lg">Create a Poll</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>Question</Label>
-              <Input value={newQuestion} onChange={e => setNewQuestion(e.target.value)} placeholder="What's your favorite track?" className="bg-card border-border" />
-            </div>
-            <div className="space-y-3">
-              <Label>Options</Label>
-              {newOptions.map((opt, i) => (
-                <div key={i} className="flex gap-2">
-                  <Input value={opt} onChange={e => {
-                    const next = [...newOptions];
-                    next[i] = e.target.value;
-                    setNewOptions(next);
-                  }} placeholder={`Option ${i+1}`} className="bg-card border-border" />
-                  {newOptions.length > 2 && (
-                    <Button variant="ghost" size="icon" onClick={() => setNewOptions(newOptions.filter((_, idx) => idx !== i))}><Trash2 className="w-4 h-4" /></Button>
-                  )}
-                </div>
-              ))}
-              <Button variant="outline" size="sm" onClick={handleAddOption} className="w-full border-border text-xs">Add another option</Button>
-            </div>
-            <div className="flex gap-3 pt-2">
-              <Button variant="ghost" onClick={() => setShowCreate(false)} className="flex-1">Cancel</Button>
-              <Button onClick={handleCreate} disabled={loading || !newQuestion} className="flex-1 bg-primary">Create</Button>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="space-y-4">
+      {canManage && !creating && <Button size="sm" variant="outline" onClick={() => setCreating(true)}>New poll</Button>}
+      {creating && (
+        <form onSubmit={create} className="max-w-lg space-y-3 rounded-xl border border-border bg-card p-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="question">Question</Label>
+            <Input id="question" name="question" required maxLength={300} placeholder="Which session should we repeat?" />
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="mb-1.5 text-body-sm font-medium">Answers</legend>
+            {options.map((option, i) => (
+              <Input key={i} aria-label={`Answer ${i + 1}`} required={i < 2} maxLength={100} value={option} onChange={(e) => setOptions(options.map((old, j) => (j === i ? e.target.value : old)))} />
+            ))}
+            {options.length < 10 && <Button type="button" size="sm" variant="ghost" onClick={() => setOptions([...options, ''])}>Add an answer</Button>}
+          </fieldset>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm">Start poll</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>
+          </div>
+        </form>
       )}
 
-      {polls.length === 0 ? (
-        <div className="py-32 text-center border border-dashed border-border rounded-3xl bg-card">
-          <BarChart3 size={48} className="mx-auto mb-4 text-gray-700 opacity-20" />
-          <h3 className="text-lg font-bold text-muted-foreground">No active polls</h3>
-          <p className="text-sm text-gray-600">Waiting for organizers to start a poll.</p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {polls.map((poll) => {
-            const pollId = poll.id;
-            return (
-            <Card key={pollId} className={cn(
-              "bg-card border-border text-foreground transition-all",
-              !poll.isActive && "opacity-60"
-            )}>
-              <CardHeader className="pb-2">
-                <div className="flex justify-between items-start">
-                  <CardTitle className="text-lg">{poll.question}</CardTitle>
-                  {isOrganizer && (
-                    <div className="flex items-center gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={async () => {
-                          const result = await toggleEventPoll(pollId);
-                          if (result.success) {
-                            setPolls((prev) => prev.map((p) => (p.id === pollId ? { ...p, isActive: !poll.isActive } : p)));
-                          }
-                        }}
-                        className="text-xs h-8"
-                      >
-                        {poll.isActive ? <Pause size={14} className="mr-1" /> : <Play size={14} className="mr-1" />}
-                        {poll.isActive ? "End Poll" : "Restart"}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-xs h-8 text-destructive hover:text-red-300"
-                        onClick={async () => {
-                          const result = await deleteEventPoll(pollId);
-                          if (result.success) {
-                            setPolls((prev) => prev.filter((p) => p.id !== pollId));
-                          }
-                        }}
-                      >
-                        <Trash2 size={14} className="mr-1" /> Delete
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                <CardDescription className="text-[10px] uppercase font-bold tracking-widest text-primary/70">
-                  {poll.totalVotes} total votes • {poll.isActive ? "Accepting votes" : "Poll ended"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4 pt-4">
-                {poll.options.map((opt: string, i: number) => {
-                  const voteCount = poll.results[i] || 0;
-                  const percent = poll.totalVotes > 0 ? Math.round((voteCount / poll.totalVotes) * 100) : 0;
-                  const isVoted = poll.myVote === i;
+      {polls.length === 0 && !creating && <EmptyState title="No polls yet" description={canManage ? 'Ask the room a question and watch the answers come in.' : 'The organizer has not started one.'} />}
 
-                  return (
-                    <div key={i} className="space-y-2">
-                      <button
-                        disabled={!poll.isActive || loading}
-                        onClick={async () => {
-                          const result = await voteEventPoll({ id: pollId, optionIndex: i });
-                          if (!result.success) return;
-                          setPolls((prev) =>
-                            prev.map((p) => {
-                              if (p.id !== pollId) return p;
-                              const results = Array.isArray(p.results) ? [...p.results] : [];
-                              results[i] = Number(results[i] || 0) + 1;
-                              return { ...p, results, totalVotes: Number(p.totalVotes || 0) + 1, myVote: i };
-                            })
-                          );
-                        }}
-                        className={cn(
-                          "w-full flex items-center justify-between p-3 rounded-xl border transition-all text-sm",
-                          isVoted 
-                            ? "bg-primary/10 border-primary/50 text-foreground" 
-                            : "bg-card border-border/50 hover:bg-white/[0.08]"
-                        )}
-                      >
-                        <div className="flex items-center gap-3">
-                          {isVoted ? <CheckCircle2 size={16} className="text-primary" /> : <Circle size={16} className="text-gray-600" />}
-                          <span>{opt}</span>
-                        </div>
-                        <span className="font-bold">{percent}%</span>
-                      </button>
-                      <Progress value={percent} className="h-1 bg-card" />
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-          )})}
-        </div>
-      )}
+      {polls.map((poll) => {
+        const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
+        const showResults = poll.myVote !== null || !poll.isActive || canManage;
+        return (
+          <section key={poll.id} className="max-w-lg rounded-xl border border-border bg-card p-5">
+            <h3 className="text-title text-notion-ink">{poll.question}</h3>
+            <ul className="mt-4 space-y-2">
+              {poll.options.map((option, i) => {
+                const share = total ? Math.round((option.votes / total) * 100) : 0;
+                const mine = poll.myVote === i;
+                return (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      disabled={!poll.isActive || !user}
+                      aria-pressed={mine}
+                      onClick={() => run(voteEventPoll({ id: poll.id, optionIndex: i }), 'Your vote was not counted')}
+                      className={cn('relative flex min-h-9 w-full items-center justify-between gap-3 overflow-hidden rounded-md border px-3 py-1.5 text-left text-body-sm', mine ? 'border-brand' : 'border-border enabled:hover:border-input')}
+                    >
+                      {showResults && <span aria-hidden="true" className={cn('absolute inset-y-0 left-0', mine ? 'bg-brand-soft' : 'bg-notion-sunken')} style={{ width: `${share}%` }} />}
+                      <span className="relative">{option.label}</span>
+                      {showResults && <span className="tabular relative font-mono text-xs text-notion-ink-muted">{share}%</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 text-caption text-notion-ink-muted">
+              <span className="mr-auto">{total} {total === 1 ? 'vote' : 'votes'}{poll.isActive ? '' : ', closed'}</span>
+              {canManage && (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => run(toggleEventPoll(poll.id), 'The poll was not changed')}>{poll.isActive ? 'Close' : 'Open again'}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => run(deleteEventPoll(poll.id), 'The poll was not deleted')}>Delete</Button>
+                </>
+              )}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
-
-

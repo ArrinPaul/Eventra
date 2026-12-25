@@ -3,7 +3,7 @@
 import { validateRole } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
 import { events, tickets, users, chatMessages, userBadges, eventFeedback } from '@/lib/db/schema';
-import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, ne, sql, or, arrayContains } from 'drizzle-orm';
 import { ai } from '@/lib/ai';
 
 export interface PlatformAnalytics {
@@ -74,12 +74,12 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
 
     // 3. Growth Data (Last 30 days)
     const growthRows = await db.select({
-      day: sql<string>`to_char(${users.createdAt}, 'Mon DD')`,
+      day: sql<string>`date(${users.createdAt})::text`,
       count: sql<number>`count(*)`,
       sort: sql<string>`min(${users.createdAt}::text)`
     }).from(users)
       .where(gte(users.createdAt, thirtyDaysAgo))
-      .groupBy(sql`to_char(${users.createdAt}, 'Mon DD')`)
+      .groupBy(sql`date(${users.createdAt})`)
       .orderBy(sql`min(${users.createdAt})`);
 
     // 4. Engagement
@@ -153,6 +153,7 @@ export async function getOrganizerRegistrationDashboard(): Promise<OrganizerRegi
   const currentStart = new Date(now - 30 * 24 * 60 * 60 * 1000);
   const previousStart = new Date(now - 60 * 24 * 60 * 60 * 1000);
   const active = ne(tickets.status, 'cancelled');
+  const mine = or(eq(events.organizerId, user.id), arrayContains(events.coOrganizerIds, [user.id]));
 
   const [[trend], byEvent, daily] = await Promise.all([
     db
@@ -162,7 +163,7 @@ export async function getOrganizerRegistrationDashboard(): Promise<OrganizerRegi
       })
       .from(tickets)
       .innerJoin(events, eq(tickets.eventId, events.id))
-      .where(and(eq(events.organizerId, user.id), active, gte(tickets.purchaseDate, previousStart))),
+      .where(and(mine, active, gte(tickets.purchaseDate, previousStart))),
     db
       .select({
         title: events.title,
@@ -171,7 +172,7 @@ export async function getOrganizerRegistrationDashboard(): Promise<OrganizerRegi
       })
       .from(events)
       .leftJoin(tickets, and(eq(tickets.eventId, events.id), active))
-      .where(eq(events.organizerId, user.id))
+      .where(mine)
       .groupBy(events.id, events.title)
       .orderBy(desc(sql`count(${tickets.id})`)),
     db
@@ -181,7 +182,7 @@ export async function getOrganizerRegistrationDashboard(): Promise<OrganizerRegi
       })
       .from(tickets)
       .innerJoin(events, eq(tickets.eventId, events.id))
-      .where(and(eq(events.organizerId, user.id), active, gte(tickets.purchaseDate, currentStart)))
+      .where(and(mine, active, gte(tickets.purchaseDate, currentStart)))
       .groupBy(sql`date(${tickets.purchaseDate})`)
       .orderBy(sql`date(${tickets.purchaseDate})`),
   ]);

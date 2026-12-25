@@ -1,412 +1,146 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { 
-  Calendar, 
-  Clock, 
-  Plus, 
-  Trash2, 
-  Edit, 
-  MapPin, 
-  Mic2, 
-  Layers, 
-  Sparkles, 
-  Loader2, 
-  Check 
-} from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useCallback, useEffect, useState } from 'react';
+import { format } from 'date-fns';
+import { createAgendaSession, deleteAgendaSession, getEventAgenda, updateAgendaSession, type CreateAgendaSessionInput } from '@/app/actions/agenda';
+import { ConfirmButton } from '@/components/shared/confirm-button';
+import { EmptyState } from '@/components/shared/empty-state';
+import { LoadError } from '@/components/shared/load-error';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { sessionTypeLabel } from '@/features/agenda/multi-track-agenda';
 import { useToast } from '@/hooks/use-toast';
-import { 
-  createAgendaSession, 
-  getEventAgenda, 
-  deleteAgendaSession 
-} from '@/app/actions/agenda';
-import { sessionTypeStyles } from '@/features/agenda/multi-track-agenda';
-import { cn } from '@/core/utils/utils';
-import { format } from 'date-fns';
 
-interface AgendaManagerProps {
-  initialEvents?: { id: string; title: string }[];
-  defaultEventId?: string;
-}
+const TYPES = ['talk', 'keynote', 'workshop', 'panel', 'networking', 'break'] as const;
+type Session = Awaited<ReturnType<typeof getEventAgenda>>['sessions'][number];
 
-export default function AgendaManager({
-  initialEvents = [],
-  defaultEventId,
-}: AgendaManagerProps) {
+const formOf = (start: Date, end: Date, session?: Session) => ({
+  title: session?.title ?? '', track: session?.track ?? 'Main stage', sessionType: (session?.sessionType ?? 'talk') as (typeof TYPES)[number],
+  date: format(start, 'yyyy-MM-dd'), from: format(start, 'HH:mm'), to: format(end, 'HH:mm'),
+  speakerName: session?.speakerName ?? '', speakerTitle: session?.speakerTitle ?? '', roomLocation: session?.roomLocation ?? '', description: session?.description ?? '',
+});
+
+export function AgendaManager({ eventId, eventStart }: { eventId: string; eventStart: string }) {
   const { toast } = useToast();
-  const [selectedEventId, setSelectedEventId] = useState<string>(defaultEventId || initialEvents[0]?.id || '');
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [tracks, setTracks] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
+  const [sessions, setSessions] = useState<Session[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Session | null>(null);
+  const [form, setForm] = useState(() => formOf(new Date(eventStart), new Date(new Date(eventStart).getTime() + 45 * 60_000)));
+  const [busy, setBusy] = useState(false);
+  const set = (changes: Partial<typeof form>) => setForm((old) => ({ ...old, ...changes }));
 
-  // Form State
-  const [title, setTitle] = useState('');
-  const [track, setTrack] = useState('Main Stage');
-  const [sessionType, setSessionType] = useState<any>('talk');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('10:45');
-  const [speakerName, setSpeakerName] = useState('');
-  const [speakerTitle, setSpeakerTitle] = useState('');
-  const [roomLocation, setRoomLocation] = useState('Auditorium A');
-  const [description, setDescription] = useState('');
+  const load = useCallback(async () => {
+    setFailed(false);
+    const result = await getEventAgenda(eventId).catch(() => null);
+    if (result?.success) setSessions(result.sessions);
+    else setFailed(true);
+  }, [eventId]);
+  useEffect(() => { load(); }, [load]);
 
-  const loadAgenda = async (eventId: string) => {
-    if (!eventId) return;
-    setLoading(true);
-    try {
-      const res = await getEventAgenda(eventId);
-      if (res.success) {
-        setSessions(res.sessions);
-        setTracks(res.tracks);
-      }
-    } catch (e) {
-      toast({ title: 'Failed to load agenda', variant: 'destructive' });
-    } finally {
-      setLoading(false);
-    }
+  const add = () => {
+    // A new session starts when the last one ends.
+    const last = sessions?.at(-1);
+    const start = new Date(last?.endTime ?? eventStart);
+    setEditing(null);
+    setForm({ ...formOf(start, new Date(start.getTime() + 45 * 60_000)), track: last?.track ?? 'Main stage' });
+    setOpen(true);
   };
-
-  useEffect(() => {
-    if (selectedEventId) {
-      loadAgenda(selectedEventId);
-    }
-  }, [selectedEventId]);
-
-  const handleCreate = async (e: React.FormEvent) => {
+  const edit = (session: Session) => {
+    setEditing(session);
+    setForm(formOf(new Date(session.startTime), new Date(session.endTime), session));
+    setOpen(true);
+  };
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
-
-    const startDateTime = new Date(`${date}T${startTime}:00`);
-    const endDateTime = new Date(`${date}T${endTime}:00`);
-
-    if (endDateTime <= startDateTime) {
-      toast({ title: 'Invalid Times', description: 'End time must be after start time.', variant: 'destructive' });
-      return;
-    }
-
-    setIsCreating(true);
-    try {
-      const res = await createAgendaSession({
-        eventId: selectedEventId,
-        title: title.trim(),
-        track: track.trim(),
-        sessionType,
-        startTime: startDateTime.toISOString(),
-        endTime: endDateTime.toISOString(),
-        speakerName: speakerName.trim() || undefined,
-        speakerTitle: speakerTitle.trim() || undefined,
-        roomLocation: roomLocation.trim() || undefined,
-        description: description.trim() || undefined,
-      });
-
-      if (res.success && res.session) {
-        toast({ title: 'Session Created! 📅', description: `${res.session.title} added to ${res.session.track}.` });
-        setSessions([...sessions, res.session]);
-        setDialogOpen(false);
-        // Reset
-        setTitle('');
-        setDescription('');
-        setSpeakerName('');
-        setSpeakerTitle('');
-      } else {
-        toast({ title: 'Creation Failed', description: res.error, variant: 'destructive' });
-      }
-    } catch (e: any) {
-      toast({ title: 'Error', description: e.message, variant: 'destructive' });
-    } finally {
-      setIsCreating(false);
-    }
+    const { date, from, to, ...fields } = form;
+    const start = new Date(`${date}T${from}`);
+    const end = new Date(`${date}T${to}`);
+    if (end <= start) return toast({ title: 'Check the times', description: 'The session must end after it starts.', variant: 'destructive' });
+    setBusy(true);
+    const input: CreateAgendaSessionInput = { ...fields, eventId, startTime: start.toISOString(), endTime: end.toISOString() };
+    const result = await (editing ? updateAgendaSession(editing.id, input) : createAgendaSession(input)).catch(() => null);
+    setBusy(false);
+    if (!result?.success) return toast({ title: 'The session was not saved', description: result?.error, variant: 'destructive' });
+    toast({ title: editing ? 'Session saved' : 'Session added' });
+    setOpen(false);
+    load();
+  };
+  const remove = async (id: string) => {
+    const result = await deleteAgendaSession(id).catch(() => null);
+    if (result?.success) load();
+    else toast({ title: 'The session was not deleted', variant: 'destructive' });
   };
 
-  const handleDelete = async (sessionId: string) => {
-    try {
-      const res = await deleteAgendaSession(sessionId);
-      if (res.success) {
-        setSessions(sessions.filter((s) => s.id !== sessionId));
-        toast({ title: 'Session Deleted' });
-      }
-    } catch (e) {
-      toast({ title: 'Delete Failed', variant: 'destructive' });
-    }
-  };
+  if (failed) return <LoadError what="the sessions" onRetry={load} />;
+  if (!sessions) return <Skeleton className="h-64 rounded-xl" />;
+  const days = [...new Set(sessions.map((s) => format(new Date(s.startTime), 'EEEE d MMMM')))];
+  const text = (id: string, label: string, key: 'title' | 'track' | 'speakerName' | 'speakerTitle' | 'roomLocation', required = false) => (
+    <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label><Input id={id} required={required} maxLength={200} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} /></div>
+  );
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-8 font-sans">
-      
-      {/* HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Multi-Track Agenda Studio</h1>
-            <Badge className="bg-primary/10 text-primary border-primary/20 gap-1 font-mono text-[11px]">
-              <Sparkles className="w-3 h-3" /> iCalendar Sync
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            Build parallel multi-track conference schedules, assign speakers and stages, and enable calendar syncing.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {initialEvents.length > 1 && (
-            <Select value={selectedEventId} onValueChange={setSelectedEventId}>
-              <SelectTrigger className="w-56 rounded-xl">
-                <SelectValue placeholder="Select Event" />
-              </SelectTrigger>
-              <SelectContent>
-                {initialEvents.map((ev) => (
-                  <SelectItem key={ev.id} value={ev.id}>{ev.title}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <Button size="lg" className="rounded-xl font-bold gap-2 shadow-sm">
-                <Plus className="w-4 h-4" /> Add Session
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
-              <form onSubmit={handleCreate}>
-                <DialogHeader>
-                  <DialogTitle>Add Conference Session</DialogTitle>
-                  <DialogDescription>
-                    Configure track room, speaker, start/end timestamps, and topic notes.
-                  </DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-4 py-3">
-                  {/* TITLE */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="session-title">Session Title</Label>
-                    <Input
-                      id="session-title"
-                      placeholder="e.g. Keynote: The Future of Agentic AI"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  {/* TRACK & SESSION TYPE */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="track-name">Track / Stage</Label>
-                      <Input
-                        id="track-name"
-                        placeholder="e.g. Main Stage, Track 1 (AI)"
-                        value={track}
-                        onChange={(e) => setTrack(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label>Session Type</Label>
-                      <Select value={sessionType} onValueChange={setSessionType}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="keynote">Keynote</SelectItem>
-                          <SelectItem value="talk">Tech Talk</SelectItem>
-                          <SelectItem value="workshop">Workshop</SelectItem>
-                          <SelectItem value="panel">Panel Discussion</SelectItem>
-                          <SelectItem value="networking">Networking</SelectItem>
-                          <SelectItem value="break">Break / Lunch</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  {/* DATE & TIMESTAMPS */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="s-date">Date</Label>
-                      <Input
-                        id="s-date"
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="s-start">Start Time</Label>
-                      <Input
-                        id="s-start"
-                        type="time"
-                        value={startTime}
-                        onChange={(e) => setStartTime(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="s-end">End Time</Label>
-                      <Input
-                        id="s-end"
-                        type="time"
-                        value={endTime}
-                        onChange={(e) => setEndTime(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {/* SPEAKER NAME & TITLE */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="spk-name">Speaker Name</Label>
-                      <Input
-                        id="spk-name"
-                        placeholder="e.g. Dr. Alex Vance"
-                        value={speakerName}
-                        onChange={(e) => setSpeakerName(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="spk-title">Speaker Role / Company</Label>
-                      <Input
-                        id="spk-title"
-                        placeholder="e.g. VP of AI @ Google"
-                        value={speakerTitle}
-                        onChange={(e) => setSpeakerTitle(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {/* ROOM LOCATION */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="room-loc">Room / Stage Location</Label>
-                    <Input
-                      id="room-loc"
-                      placeholder="e.g. Grand Ballroom • Level 2"
-                      value={roomLocation}
-                      onChange={(e) => setRoomLocation(e.target.value)}
-                    />
-                  </div>
-
-                  {/* DESCRIPTION */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="s-desc">Abstract / Description</Label>
-                    <Textarea
-                      id="s-desc"
-                      placeholder="Session summary and takeaways..."
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      rows={2}
-                    />
-                  </div>
+    <>
+      <Button size="sm" className="mb-5" onClick={add}>Add a session</Button>
+      {sessions.length === 0 && <EmptyState title="No sessions yet" description="Guests see them on the event page and can add them to their calendar." />}
+      {days.map((day) => (
+        <section key={day} className="mb-8">
+          <h2 className="mb-3 text-h3 text-notion-ink">{day}</h2>
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {sessions.filter((s) => format(new Date(s.startTime), 'EEEE d MMMM') === day).map((session) => (
+              <li key={session.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <p className="tabular w-28 shrink-0 font-mono text-caption text-notion-ink-secondary">{format(new Date(session.startTime), 'HH:mm')} to {format(new Date(session.endTime), 'HH:mm')}</p>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-body-sm font-medium text-notion-ink">{session.title}</h3>
+                  <p className="text-caption text-notion-ink-muted">{[sessionTypeLabel(session.sessionType), session.speakerName, session.track, session.roomLocation].filter(Boolean).join(', ')}</p>
                 </div>
+                <div className="flex gap-1">
+                  <Button size="sm" variant="outline" onClick={() => edit(session)}>Edit</Button>
+                  <ConfirmButton size="sm" variant="ghost" title={`Delete ${session.title}?`} action="Delete" onConfirm={() => remove(session.id)}>Delete</ConfirmButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
-                <DialogFooter>
-                  <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={isCreating} className="gap-2">
-                    {isCreating && <Loader2 className="w-4 h-4 animate-spin" />} Save Session
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
-
-      {/* SESSIONS LIST */}
-      <Card className="rounded-3xl border-border shadow-sm overflow-hidden">
-        <CardHeader className="border-b border-border bg-muted/20">
-          <CardTitle className="text-lg">Configured Agenda Sessions ({sessions.length})</CardTitle>
-          <CardDescription>Sessions organized across tracks for live attendees.</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="p-12 text-center text-muted-foreground flex items-center justify-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin" /> Loading sessions...
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+          <form onSubmit={save} className="space-y-4">
+            <DialogHeader><DialogTitle>{editing ? 'Edit session' : 'Add a session'}</DialogTitle></DialogHeader>
+            {text('s-title', 'Title', 'title', true)}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5"><Label htmlFor="s-date">Date</Label><Input id="s-date" type="date" required value={form.date} onChange={(e) => set({ date: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="s-from">From</Label><Input id="s-from" type="time" required value={form.from} onChange={(e) => set({ from: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="s-to">To</Label><Input id="s-to" type="time" required value={form.to} onChange={(e) => set({ to: e.target.value })} /></div>
             </div>
-          ) : sessions.length === 0 ? (
-            <div className="p-12 text-center space-y-3">
-              <Calendar className="w-12 h-12 text-muted-foreground/40 mx-auto" />
-              <p className="text-base font-semibold text-foreground">No sessions scheduled yet</p>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Add keynote talks, breakout workshops, and networking blocks to build your conference agenda.
-              </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="s-type">Kind</Label>
+                <Select value={form.sessionType} onValueChange={(value) => set({ sessionType: value as (typeof TYPES)[number] })}>
+                  <SelectTrigger id="s-type"><SelectValue /></SelectTrigger>
+                  <SelectContent>{TYPES.map((type) => <SelectItem key={type} value={type}>{sessionTypeLabel(type)}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              {text('s-room', 'Room', 'roomLocation')}
+              {text('s-speaker', 'Speaker', 'speakerName')}
+              {text('s-speaker-title', 'What they do', 'speakerTitle')}
             </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {sessions.map((s) => {
-                const typeStyle = sessionTypeStyles[s.sessionType] || sessionTypeStyles.talk;
-                const startStr = format(new Date(s.startTime), 'h:mm a');
-                const endStr = format(new Date(s.endTime), 'h:mm a');
-
-                return (
-                  <div key={s.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-muted/30 transition-colors">
-                    <div className="space-y-1.5 flex-1">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-foreground bg-muted px-2 py-0.5 rounded-md">
-                          {startStr} - {endStr}
-                        </span>
-                        <Badge className={cn("text-[10px] font-bold uppercase", typeStyle.bg, typeStyle.text)}>
-                          {typeStyle.label}
-                        </Badge>
-                        <Badge variant="outline" className="text-[10px] font-bold text-muted-foreground">
-                          {s.track}
-                        </Badge>
-                        <h4 className="text-sm font-bold text-foreground">{s.title}</h4>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        {s.speakerName && (
-                          <span>Speaker: <strong className="text-foreground">{s.speakerName}</strong> {s.speakerTitle ? `(${s.speakerTitle})` : ''}</span>
-                        )}
-                        {s.roomLocation && (
-                          <span>Location: {s.roomLocation}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(s.id)}
-                        className="text-muted-foreground hover:text-red-500 rounded-xl"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="space-y-1.5">
+              <Label htmlFor="s-track">Track</Label>
+              <Input id="s-track" required maxLength={100} value={form.track} onChange={(e) => set({ track: e.target.value })} />
+              <p className="text-caption text-notion-ink-muted">Use different tracks when several sessions run at once.</p>
             </div>
-          )}
-        </CardContent>
-      </Card>
-
-    </div>
+            <div className="space-y-1.5"><Label htmlFor="s-text">What is it about?</Label><Textarea id="s-text" rows={3} maxLength={3000} value={form.description} onChange={(e) => set({ description: e.target.value })} /></div>
+            <DialogFooter><Button type="submit" disabled={busy}>{busy ? 'Saving' : 'Save'}</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

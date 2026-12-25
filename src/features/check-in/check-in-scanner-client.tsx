@@ -1,46 +1,41 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { checkInTicket, finalizeEvent, getAttendeeList, getScannerEvents } from '@/app/actions/check-in';
+import { PageHeader } from '@/components/layout/page-header';
+import { ConfirmButton } from '@/components/shared/confirm-button';
+import { EmptyState } from '@/components/shared/empty-state';
 import { LoadError } from '@/components/shared/load-error';
-import { useAuth } from '@/hooks/use-auth';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-} from '@/components/ui/dialog';
-import {
-  QrCode,
-  Search,
-  CheckCircle2,
-  XCircle,
-  ScanLine,
-  UserCheck,
-  Volume2,
-  VolumeX,
-  Activity,
-  TrendingUp,
-  Clock,
-  User,
-  Download,
-  CheckSquare
-} from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { nextEvent } from '@/core/utils/next-event';
+import { OfflineStorage, verifyTicketOffline, type OfflineScanItem } from '@/core/utils/offline-ticket-verifier';
 import { cn, getErrorMessage } from '@/core/utils/utils';
-import { useToast } from '@/hooks/use-toast';
-import { getScannerEvents, checkInTicket, getAttendeeList, finalizeEvent } from '@/app/actions/check-in';
-import { Badge } from '@/components/ui/badge';
-import Image from 'next/image';
+import { useAuth } from '@/hooks/use-auth';
 import { usePolling } from '@/hooks/use-polling';
-import { verifyTicketOffline, OfflineStorage, type OfflineScanItem } from '@/core/utils/offline-ticket-verifier';
+import { useToast } from '@/hooks/use-toast';
+
+/** One high tone when a ticket is good, two low ones when it is not. */
+function beep(good: boolean) {
+  try {
+    const audio = new AudioContext();
+    for (const start of good ? [0] : [0, 0.2]) {
+      const tone = audio.createOscillator();
+      tone.frequency.value = good ? 880 : 220;
+      tone.connect(audio.destination);
+      tone.start(audio.currentTime + start);
+      tone.stop(audio.currentTime + start + 0.14);
+    }
+    setTimeout(() => audio.close(), 600);
+  } catch {
+    // No sound on this device. The result is on the screen as well.
+  }
+}
 
 type ScanResult = {
   success: boolean;
@@ -83,7 +78,7 @@ export default function CheckInScannerClient() {
       const data = await getScannerEvents();
       setEvents(data);
       if (data.length > 0 && !selectedEventId) {
-        setSelectedEventId(data[0].id);
+        setSelectedEventId(nextEvent(data)!.id);
       }
     } catch (e) {
       // Otherwise a failed load just leaves an empty event picker.
@@ -138,12 +133,12 @@ export default function CheckInScannerClient() {
 
     const handleOnline = () => {
       setIsOffline(false);
-      toast({ title: "Back Online", description: "Connection restored. Syncing pending check-ins..." });
+      toast({ title: 'Back online', description: 'Sending the check-ins you made offline.' });
       syncOfflineQueue();
     };
     const handleOffline = () => {
       setIsOffline(true);
-      toast({ title: "Offline Mode", description: "You are offline. Checking against local list.", variant: "default" });
+      toast({ title: 'No internet', description: 'Checking against the list on this device.', });
     };
 
     window.addEventListener('online', handleOnline);
@@ -172,9 +167,9 @@ export default function CheckInScannerClient() {
       const list = await getAttendeeList(selectedEventId);
       setLocalAttendeeList(list);
       OfflineStorage.saveCachedAttendees(selectedEventId, list);
-      toast({ title: "List Downloaded", description: `Cached ${list.length} attendees for offline use.` });
+      toast({ title: 'List downloaded', description: `${list.length} people. You can now check them in without internet.` });
     } catch (e) {
-      toast({ title: "Download Failed", description: "Could not fetch attendee list.", variant: "destructive" });
+      toast({ title: 'Download failed', description: 'Try again in a moment.', variant: "destructive" });
     } finally {
       setIsDownloading(false);
     }
@@ -182,15 +177,13 @@ export default function CheckInScannerClient() {
 
   const handleFinalizeEvent = async () => {
     if (!selectedEventId) return;
-    if (!confirm("Are you sure you want to finalize this event? All un-scanned tickets will be marked as expired.")) return;
-    
     setProcessing(true);
     try {
       const res = await finalizeEvent(selectedEventId);
-      toast({ title: "Event Finalized", description: `Marked ${res.expiredCount} tickets as expired.` });
+      toast({ title: 'Event closed', description: `${res.expiredCount} tickets that were not used are now expired.` });
       fetchEvents();
     } catch (e) {
-      toast({ title: "Error", description: "Failed to finalize event", variant: "destructive" });
+      toast({ title: 'That did not work', description: 'Check-in was not closed', variant: "destructive" });
     } finally {
       setProcessing(false);
     }
@@ -198,7 +191,7 @@ export default function CheckInScannerClient() {
 
   const handleProcessCheckIn = useCallback(async (payload: string, typed = false) => {
     if (!selectedEventId) {
-      toast({ title: 'Error', description: 'Please select an event first', variant: 'destructive' });
+      toast({ title: 'That did not work', description: 'Choose an event first', variant: 'destructive' });
       return;
     }
 
@@ -232,10 +225,7 @@ export default function CheckInScannerClient() {
           ticket: offlineResult.ticket,
         });
 
-        if (soundEnabled) {
-          const audio = new Audio('/sounds/success.mp3');
-          audio.play().catch(() => {});
-        }
+        if (soundEnabled) beep(true);
       } else {
         setScanResult({
           success: false,
@@ -244,10 +234,7 @@ export default function CheckInScannerClient() {
           ticket: offlineResult.ticket,
         });
 
-        if (soundEnabled) {
-          const audio = new Audio('/sounds/error.mp3');
-          audio.play().catch(() => {});
-        }
+        if (soundEnabled) beep(false);
       }
 
       setProcessing(false);
@@ -262,19 +249,16 @@ export default function CheckInScannerClient() {
         setScanResult({
           success: true,
           ticket: response.ticket,
-          message: 'Successfully checked in!',
+          message: 'Checked in',
           timestamp: new Date()
         });
         
         fetchEvents();
         
-        if (soundEnabled) {
-          const audio = new Audio('/sounds/success.mp3');
-          audio.play().catch(() => {});
-        }
+        if (soundEnabled) beep(true);
       } else {
         setScanResult({ success: false, message: response.error, timestamp: new Date() });
-        if (soundEnabled) new Audio('/sounds/error.mp3').play().catch(() => {});
+        if (soundEnabled) beep(false);
       }
     } catch (error: any) {
       const errorMsg = getErrorMessage(error);
@@ -304,15 +288,12 @@ export default function CheckInScannerClient() {
 
           setScanResult({
             success: true,
-            message: 'Network offline. Verified locally and queued for sync.',
+            message: 'Saved on this device. We will send it when you are back online.',
             timestamp: new Date(),
             ticket: offlineResult.ticket,
           });
 
-          if (soundEnabled) {
-            const audio = new Audio('/sounds/success.mp3');
-            audio.play().catch(() => {});
-          }
+          if (soundEnabled) beep(true);
           setProcessing(false);
           setManualSearch('');
           return;
@@ -325,10 +306,7 @@ export default function CheckInScannerClient() {
         timestamp: new Date() 
       });
       
-      if (soundEnabled) {
-        const audio = new Audio('/sounds/error.mp3');
-        audio.play().catch(() => {});
-      }
+      if (soundEnabled) beep(false);
     } finally {
       setProcessing(false);
       setManualSearch('');
@@ -371,7 +349,7 @@ export default function CheckInScannerClient() {
       setScanning(true);
     } catch (err) {
       console.error(err);
-      toast({ title: 'Camera Error', description: 'Could not access camera', variant: 'destructive' });
+      toast({ title: 'The camera did not start', description: 'Allow it in your browser, or type the code instead.', variant: 'destructive' });
     }
   }, [handleProcessCheckIn, stopScanner, toast]); 
 
@@ -383,278 +361,86 @@ export default function CheckInScannerClient() {
     };
   }, [stopScanner]);
 
-  if (authLoading || loading) {
-    return (
-      <div className="container py-32 text-center text-foreground">
-        <Activity className="h-12 w-12 mx-auto mb-4 animate-spin text-primary" />
-        <p className="text-muted-foreground">Loading scanner...</p>
-      </div>
-    );
-  }
+  if (authLoading || loading) return <Skeleton className="h-96 rounded-xl" />;
 
   if (!user || (events.length === 0 && !loadError)) {
     return (
-      <div className="container py-16 text-center text-foreground">
-        <ScanLine className="h-16 w-16 mx-auto mb-6 text-muted-foreground opacity-20" />
-        <h1 className="text-2xl font-bold">No events to scan for</h1>
-        <p className="text-muted-foreground mt-2">You can scan tickets for events you organize, or where the organizer added you as staff.</p>
-        <Button asChild className="mt-6" variant="outline"><a href="/explore">Back to Explore</a></Button>
-      </div>
+      <>
+        <PageHeader title="Check-in" />
+        <EmptyState title="No events to check in for" description="You can scan tickets for events you organize, or where the organizer added you to the team." actionLabel="Explore events" actionHref="/explore" />
+      </>
     );
   }
 
+  const next = () => { setScanResult(null); startScanner(); };
+
   return (
-    <div className="container py-8 max-w-4xl text-foreground">
-      {loadError && (
-        <LoadError what="your events" onRetry={fetchEvents} compact className="mb-6" />
-      )}
-      <div className="flex justify-between items-center mb-8">
-        <div className="flex items-center gap-4">
-          <h1 className="text-3xl font-bold">Check-in Scanner</h1>
-          {isOffline && (
-            <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/20">
-              <Clock className="h-3 w-3 mr-1" /> Offline
-            </Badge>
-          )}
-          {offlineQueue.length > 0 && (
-            <Badge variant="outline" className="bg-primary/10 text-primary border-cyan-500/20">
-              {offlineQueue.length} pending
-            </Badge>
-          )}
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title="Check-in" />
+      {loadError && <LoadError what="your events" onRetry={fetchEvents} compact className="mb-6" />}
+
+      <div className="space-y-5">
+        <div className="flex items-end gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="scan-event">Event</Label>
+            <Select value={selectedEventId} onValueChange={setSelectedEventId}>
+              <SelectTrigger id="scan-event"><SelectValue placeholder="Choose an event" /></SelectTrigger>
+              <SelectContent>{events.map((event) => <SelectItem key={event.id} value={event.id}>{event.title}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <p className="tabular pb-1 text-right text-caption text-notion-ink-muted"><span className="block font-poster text-[32px] leading-none text-notion-ink">{checkInCount}</span>of {totalRegistrations} in</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="border-border hover:bg-card h-9" 
-            onClick={downloadAttendeeList}
-            disabled={isDownloading || !selectedEventId}
-          >
-            {isDownloading ? <Activity className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Download className="h-3.5 w-3.5 mr-2" />}
-            Download List
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="border-red-500/20 text-destructive hover:bg-destructive/10 h-9" 
-            onClick={handleFinalizeEvent}
-            disabled={processing || !selectedEventId}
-          >
-            <CheckSquare className="h-3.5 w-3.5 mr-2" />
-            Finalize Event
-          </Button>
-          <Button 
-            variant="outline" 
-            size="icon" 
-            className="border-border hover:bg-card h-9 w-9" 
-            onClick={() => setSoundEnabled(!soundEnabled)}
-          >
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </Button>
-        </div>
-      </div>
+        <Progress value={checkInRate} className="h-1" aria-label="Checked in" />
 
-      <Card className="mb-6 bg-card border-border text-foreground shadow-xl backdrop-blur-sm">
-        <CardContent className="p-6">
-          <Label className="mb-3 block text-xs font-bold uppercase tracking-wider text-muted-foreground">Select Event to Scan For</Label>
-          <Select value={selectedEventId} onValueChange={setSelectedEventId}>
-            <SelectTrigger className="bg-card border-border h-12 text-lg">
-              <SelectValue placeholder="Choose an event" />
-            </SelectTrigger>
-            <SelectContent className="bg-card border-border text-foreground">
-              {events.map(event => (
-                <SelectItem key={event.id} value={event.id} className="focus:bg-muted py-3">
-                  {event.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
+        {(isOffline || offlineQueue.length > 0) && (
+          <p role="status" className="rounded-md bg-data-warning-soft px-4 py-3 text-body-sm text-notion-ink">
+            {isOffline ? (localAttendeeList.length > 0 ? 'No internet. Tickets are checked against the list on this device.' : 'No internet, and the guest list is not on this device. Tickets cannot be checked.') : 'Back online.'}
+            {offlineQueue.length > 0 && ` ${offlineQueue.length} check-ins are waiting to be sent.`}
+          </p>
+        )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <Card className="bg-card border-border text-foreground overflow-hidden group hover:border-emerald-500/30 transition-all duration-300">
-          <CardContent className="p-6 relative">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Checked In</p>
-              <UserCheck size={14} className="text-emerald-400" />
-            </div>
-            <p className="text-3xl font-black">{checkInCount} / {totalRegistrations}</p>
-            <div className="mt-4 h-1.5 w-full bg-card rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-emerald-500 rounded-full transition-all duration-1000 ease-out" 
-                style={{ width: `${checkInRate}%` }} 
-              />
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="bg-card border-border text-foreground group hover:border-primary/30 transition-all duration-300">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Check-in Rate</p>
-              <TrendingUp size={14} className="text-primary" />
-            </div>
-            <p className="text-3xl font-black">{checkInRate}%</p>
-            <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1">
-              <Activity size={10} className="text-primary animate-pulse" /> Live activity tracking
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card border-border text-foreground group hover:border-amber-500/30 transition-all duration-300">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Pending</p>
-              <Clock size={14} className="text-amber-400" />
-            </div>
-            <p className="text-3xl font-black">{Math.max(0, totalRegistrations - checkInCount)}</p>
-            <p className="text-[10px] text-muted-foreground mt-1">Attendees remaining</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-6">
-        <Card className="bg-card border-border text-foreground shadow-2xl overflow-hidden">
-          <CardHeader className="border-b border-border/50 bg-card">
-            <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <QrCode className="h-4 w-4" /> QR Code Scanner
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div id="qr-reader" className="relative w-full aspect-square rounded-xl bg-background/40 flex items-center justify-center border border-border overflow-hidden backdrop-blur-md">
-              {!scanning && (
-                <div className="text-center p-8">
-                  <ScanLine className="h-16 w-16 text-gray-700 mx-auto mb-4 opacity-50" />
-                  <p className="text-sm text-muted-foreground">Camera stream will appear here</p>
-                </div>
-              )}
-              {processing && (
-                <div className="absolute inset-0 bg-background/60 flex items-center justify-center z-10">
-                  <Activity className="h-8 w-8 text-primary animate-spin" />
-                </div>
-              )}
-            </div>
-            <Button 
-              onClick={scanning ? stopScanner : startScanner} 
-              className={cn(
-                "w-full mt-6 h-12 text-lg font-bold transition-all",
-                scanning ? "bg-destructive/10 text-destructive border-red-500/20 hover:bg-destructive/20" : "bg-primary hover:bg-cyan-700 text-primary-foreground"
-              )}
-              variant={scanning ? "outline" : "default"}
-              disabled={processing}
-            >
-              {scanning ? "Stop Scanner" : "Start QR Scanner"}
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card border-border text-foreground shadow-2xl">
-          <CardHeader className="border-b border-border/50 bg-card">
-            <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <Search className="h-4 w-4" /> Manual Check-in
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="ticket-id" className="text-xs text-muted-foreground">Ticket Number or 6-Digit Entry Code</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="ticket-id"
-                    placeholder="TKT-... or 123456"
-                    value={manualSearch}
-                    onChange={(e) => setManualSearch(e.target.value)}
-                    className="bg-card border-border h-12 font-mono uppercase"
-                    onKeyDown={(e) => e.key === 'Enter' && handleProcessCheckIn(manualSearch, true)}
-                    maxLength={20}
-                  />
-                  <Button 
-                    disabled={!manualSearch || processing} 
-                    onClick={() => handleProcessCheckIn(manualSearch, true)}
-                    className="h-12 w-12 bg-emerald-600 hover:bg-emerald-700"
-                  >
-                    {processing ? <Activity className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
-                  </Button>
-                </div>
+        <div className="relative overflow-hidden rounded-xl bg-[#16120E]">
+          <div id="qr-reader" className="mx-auto min-h-72 w-full max-w-md" />
+          {!scanning && !scanResult && (
+            <div className="absolute inset-0 flex items-center justify-center"><Button size="lg" variant="secondary" onClick={startScanner} disabled={processing || !selectedEventId}>{processing ? 'Checking' : 'Scan a ticket'}</Button></div>
+          )}
+          {scanResult && (
+            <div role="alert" className={cn('absolute inset-0 flex flex-col justify-between gap-4 p-6 text-white', scanResult.success ? 'bg-[#1F6B45]' : 'bg-[#A62A15]')}>
+              <div>
+                <p className="font-poster text-[40px] uppercase leading-none">{scanResult.success ? 'Come in' : 'Stop'}</p>
+                <p className="mt-3 text-h3">{scanResult.success ? scanResult.ticket?.userName || 'Guest' : scanResult.message}</p>
+                {scanResult.success && <p className="mt-1 text-body-sm">{scanResult.message}</p>}
+                {scanResult.ticket?.ticketNumber && <p className="mt-1 font-mono text-caption">{scanResult.ticket.ticketNumber}</p>}
               </div>
-              
-              <div className="pt-8 text-center text-muted-foreground border border-dashed border-border rounded-xl py-12">
-                  <div className="relative inline-block mb-4">
-                    <Search size={48} className="mx-auto opacity-10" />
-                    <ScanLine className="absolute top-1/2 left-0 w-full h-0.5 bg-primary/20 animate-pulse" />
-                  </div>
-                  <p className="text-sm font-medium">Use for manual verification</p>
-                  <p className="text-xs text-gray-600 mt-1">Check the ID of the attendee and cross-reference</p>
+              <div className="flex gap-2">
+                <Button size="lg" variant="secondary" onClick={next}>Scan the next one</Button>
+                <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => setScanResult(null)}>Close</Button>
               </div>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Dialog open={!!scanResult} onOpenChange={() => setScanResult(null)}>
-        <DialogContent className="sm:max-w-md text-center py-10 bg-card text-foreground border-border shadow-2xl">
-          {scanResult?.success ? (
-            <div className="space-y-6">
-                <div className="relative inline-block">
-                  <div className="absolute inset-0 bg-emerald-500/20 blur-2xl rounded-full" />
-                  <CheckCircle2 className="h-24 w-24 text-emerald-500 relative z-10" />
-                </div>
-                <div>
-                  <h2 className="text-3xl font-black text-emerald-500">Access Granted</h2>
-                  <p className="text-muted-foreground mt-1">Attendee verified successfully</p>
-                </div>
-                
-                <div className="p-6 bg-card rounded-xl border border-border text-left space-y-4">
-                    <div className="flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-full bg-muted overflow-hidden border border-border flex items-center justify-center">
-                        {scanResult.ticket?.userImage ? (
-                          <Image src={scanResult.ticket.userImage} alt="User" width={48} height={48} className="object-cover" />
-                        ) : (
-                          <User className="text-muted-foreground" />
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-bold text-lg">{scanResult.ticket?.userName || 'Attendee'}</p>
-                        <p className="text-xs text-emerald-400 font-medium">Verified Registration</p>
-                      </div>
-                    </div>
-                    
-                    <div className="pt-4 border-t border-border/50 space-y-3">
-                      <div>
-                        <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Ticket ID</p>
-                        <p className="font-mono text-primary text-lg">{scanResult.ticket?.ticketNumber}</p>
-                      </div>
-                      {scanResult.ticket?.entryCode && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Entry Code</p>
-                          <p className="font-mono text-lg font-bold tracking-[0.3em]">{scanResult.ticket.entryCode}</p>
-                        </div>
-                      )}
-                    </div>
-                </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-                <div className="relative inline-block">
-                  <div className="absolute inset-0 bg-destructive/20 blur-2xl rounded-full" />
-                  <XCircle className="h-24 w-24 text-destructive relative z-10" />
-                </div>
-                <div>
-                  <h2 className="text-3xl font-black text-destructive">Access Denied</h2>
-                  <p className="text-muted-foreground mt-1">Verification failed</p>
-                </div>
-                <div className="p-4 bg-destructive/10 border border-red-500/20 rounded-lg">
-                  <p className="text-sm font-medium text-red-200">{scanResult?.message}</p>
-                </div>
-                <p className="text-xs text-gray-600">Please check the ticket details and try again or refer to the help desk.</p>
-            </div>
           )}
-          <Button onClick={() => setScanResult(null)} className="mt-8 w-full h-12 text-lg font-bold bg-muted hover:bg-white/20 text-foreground border border-border">
-            Continue Scanning
-          </Button>
-        </DialogContent>
-      </Dialog>
+        </div>
+        {scanning && <Button variant="outline" onClick={stopScanner}>Stop the camera</Button>}
+
+        <form onSubmit={(e) => { e.preventDefault(); stopScanner(); handleProcessCheckIn(manualSearch.trim(), true); }} className="space-y-1.5">
+          <Label htmlFor="ticket-code">Or type the code on the ticket</Label>
+          <div className="flex gap-2">
+            <Input id="ticket-code" autoComplete="off" maxLength={20} placeholder="123456" value={manualSearch} onChange={(e) => setManualSearch(e.target.value)} className="font-mono" />
+            <Button type="submit" disabled={!manualSearch.trim() || processing || !selectedEventId}>Check in</Button>
+          </div>
+        </form>
+
+        <div className="divide-y divide-border rounded-xl border border-border bg-card text-body-sm">
+          <div className="flex items-center gap-4 p-4">
+            <div className="flex-1"><p className="font-medium text-notion-ink">Work without internet</p><p className="text-caption text-notion-ink-muted">{localAttendeeList.length > 0 ? `${localAttendeeList.length} people are on this device.` : 'Save the guest list on this device before the doors open.'}</p></div>
+            <Button size="sm" variant="outline" onClick={downloadAttendeeList} disabled={isDownloading || !selectedEventId}>{isDownloading ? 'Saving' : 'Save the list'}</Button>
+          </div>
+          <label className="flex items-center gap-4 p-4"><span className="flex-1 font-medium text-notion-ink">Sound</span><Switch checked={soundEnabled} onCheckedChange={setSoundEnabled} /></label>
+          <div className="flex items-center gap-4 p-4">
+            <div className="flex-1"><p className="font-medium text-notion-ink">Close check-in</p><p className="text-caption text-notion-ink-muted">When the event is over</p></div>
+            <ConfirmButton size="sm" variant="outline" disabled={processing || !selectedEventId} title="Close check-in?" description="Tickets that were not used expire and cannot be scanned any more. This cannot be undone." action="Close check-in" onConfirm={handleFinalizeEvent}>Close</ConfirmButton>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
