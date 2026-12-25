@@ -6,12 +6,12 @@ import { PageHeader } from '@/components/layout/page-header';
 import { EventList } from '@/components/shared/event-list';
 import { Button } from '@/components/ui/button';
 import { FeedbackTemplateBuilder } from '@/features/feedback/feedback-template-builder';
-import { requireRoleOrRedirect } from '@/lib/auth-utils';
+import { requirePermissionOrRedirect } from '@/lib/auth-utils';
 
 export const metadata: Metadata = { title: 'Feedback' };
 
 export default async function OrganizerFeedbackPage({ searchParams }: { searchParams: Promise<{ questions?: string }> }) {
-  await requireRoleOrRedirect(['organizer', 'admin']);
+  await requirePermissionOrRedirect('run_events');
   const { questions } = await searchParams;
   const events = await getManagedEvents();
   const event = events.find((e) => e.id === questions);

@@ -1,6 +1,6 @@
 'use server';
 
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
 import { events } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
@@ -11,7 +11,7 @@ import { eventPlannerFlow, smartSchedulerFlow, organizerTaskListFlow } from '@/l
  */
 export async function generateAIExtensions(data: { title: string, category: string, description?: string }) {
   // Guard: Organizer or admin
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
 
   try {
     const result = await eventPlannerFlow(data);
@@ -62,7 +62,7 @@ export async function generateOrganizerTaskList(eventId: string) {
  * Use AI to suggest best timing for an event
  */
 export async function getAISchedulingRecommendations(data: { title: string, category: string, targetAudience?: string }) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
   
   try {
     const recommendations = await smartSchedulerFlow({

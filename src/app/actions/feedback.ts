@@ -1,9 +1,10 @@
 'use server';
 
+import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
 import { feedbackTemplates, eventFeedback, events, notifications, tickets, users } from '@/lib/db/schema';
 import { eq, and, desc, sql, avg } from 'drizzle-orm';
-import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { sendBulkEmail, constructFeedbackEmail } from '@/core/services/email';
@@ -21,7 +22,7 @@ export async function upsertFeedbackTemplate(data: {
   questions: any[];
   isDefault?: boolean;
 }) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
 
   if (data.eventId) {
     await validateEventOwnership(data.eventId);
@@ -36,10 +37,10 @@ export async function upsertFeedbackTemplate(data: {
     if (existing.eventId) {
       await validateEventOwnership(existing.eventId);
     } else {
-      await validateRole(['admin']);
+      await requirePermission('manage_platform');
     }
   } else if (!data.eventId) {
-    await validateRole(['admin']);
+    await requirePermission('manage_platform');
   }
 
   try {
@@ -50,7 +51,7 @@ export async function upsertFeedbackTemplate(data: {
           title: data.title,
           description: data.description,
           questions: data.questions,
-          isDefault: user.role === 'admin' && !!data.isDefault,
+          isDefault: can(user.role, 'manage_platform') && !!data.isDefault,
         })
         .where(eq(feedbackTemplates.id, data.id))
         .returning();
@@ -64,7 +65,7 @@ export async function upsertFeedbackTemplate(data: {
           title: data.title,
           description: data.description,
           questions: data.questions,
-          isDefault: user.role === 'admin' && !!data.isDefault,
+          isDefault: can(user.role, 'manage_platform') && !!data.isDefault,
         })
         .returning();
       
@@ -227,7 +228,7 @@ export async function getEventFeedbackAnalytics(eventId: string) {
  * Send feedback request emails to all attendees
  */
 export async function sendFeedbackEmails(eventId: string) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   await validateEventOwnership(eventId);
 
   try {

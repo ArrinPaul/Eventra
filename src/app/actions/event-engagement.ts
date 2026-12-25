@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { activityFeed, users } from '@/lib/db/schema';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
-import { requireEventView, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { requireEventView, validateEventOwnership, requireAuth, requirePermission } from '@/lib/auth-utils';
 
 export type DiscussionMessage = {
   id: string;
@@ -48,7 +48,7 @@ export async function getEventDiscussion(eventId: string): Promise<DiscussionMes
 }
 
 export async function createDiscussionMessage(input: { eventId: string; content: string; isQuestion: boolean }) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     await requireEventView(input.eventId);
@@ -72,7 +72,7 @@ export async function createDiscussionMessage(input: { eventId: string; content:
 }
 
 export async function likeDiscussionMessage(id: string) {
-  await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  await requireAuth();
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
@@ -92,7 +92,7 @@ export async function likeDiscussionMessage(id: string) {
 }
 
 export async function markDiscussionMessageAnswered(id: string) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
@@ -156,7 +156,7 @@ export async function getEventPolls(eventId: string): Promise<EventPoll[]> {
 }
 
 export async function createEventPoll(input: { eventId: string; question: string; options: string[] }) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   await validateEventOwnership(input.eventId);
 
   const question = String(input.question).trim().slice(0, 300);
@@ -184,7 +184,7 @@ export async function createEventPoll(input: { eventId: string; question: string
 }
 
 export async function toggleEventPoll(id: string) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
@@ -207,7 +207,7 @@ export async function toggleEventPoll(id: string) {
 }
 
 export async function deleteEventPoll(id: string) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
@@ -223,7 +223,7 @@ export async function deleteEventPoll(id: string) {
 }
 
 export async function voteEventPoll(input: { id: string; optionIndex: number }) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, input.id) });
@@ -294,7 +294,7 @@ export async function getEventReactions(eventId: string): Promise<EventReactionS
 }
 
 export async function addEventReaction(input: { eventId: string; emoji: string }) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     await requireEventView(input.eventId);

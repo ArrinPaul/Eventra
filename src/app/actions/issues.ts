@@ -5,7 +5,7 @@ import { issues, events, users } from '@/lib/db/schema';
 import { eq, and, or, sql, desc } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership, requireAuth } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 
 export async function createIssue(data: {
@@ -15,7 +15,7 @@ export async function createIssue(data: {
   title: string;
   description: string;
 }) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'student', 'professional', 'speaker', 'vendor']);
+  const user = await requireAuth();
   if (!user) return { success: false, error: 'Authentication required' };
 
   try {

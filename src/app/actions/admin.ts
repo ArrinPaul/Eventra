@@ -3,8 +3,7 @@
 import { db } from '@/lib/db';
 import { users, events, activityFeed } from '@/lib/db/schema';
 import { and, desc, eq, ilike, or, inArray, sql } from 'drizzle-orm';
-import { validateRole } from '@/lib/auth-utils';
-import { syncUserToClerk } from '@/lib/clerk-sync';
+import { requirePermission } from '@/lib/auth-utils';
 import { LIVE_STATUSES } from '@/lib/event-options';
 import { getSettings, settingsSchema, type SystemSettings } from '@/lib/settings';
 import { z } from 'zod';
@@ -33,7 +32,7 @@ export async function listAdminUsers(filters?: {
   page?: number;
   pageSize?: number;
 }): Promise<{ users: AdminUserRow[]; totalCount: number; bannedCount: number }> {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
 
   const page = filters?.page ?? 1;
   const pageSize = filters?.pageSize ?? 50;
@@ -81,7 +80,7 @@ export async function listAdminUsers(filters?: {
 }
 
 export async function getUsersByEmails(emails: string[]): Promise<AdminUserRow[]> {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
   if (!emails.length) return [];
   try {
     return await db
@@ -105,7 +104,7 @@ export async function getUsersByEmails(emails: string[]): Promise<AdminUserRow[]
 }
 
 export async function getUsersByIds(ids: string[]): Promise<AdminUserRow[]> {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
   if (!ids.length) return [];
   try {
     return await db
@@ -129,7 +128,7 @@ export async function getUsersByIds(ids: string[]): Promise<AdminUserRow[]> {
 }
 
 export async function getUserByEmail(email: string): Promise<AdminUserRow | null> {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
   try {
     const results = await db
       .select({
@@ -161,7 +160,7 @@ const roleSchema = z.enum(['attendee', 'student', 'professional', 'speaker', 've
  * who registered keep their tickets.
  */
 export async function updateAdminUserRole(userId: string, role: string): Promise<{ success: boolean; error?: string }> {
-  const admin = await validateRole(['admin']);
+  const admin = await requirePermission('manage_platform');
   const parsed = roleSchema.safeParse(role);
   if (!parsed.success) return { success: false, error: 'Unknown role' };
   if (userId === admin.id) return { success: false, error: 'You cannot change your own role' };
@@ -172,7 +171,7 @@ export async function updateAdminUserRole(userId: string, role: string): Promise
         .update(users)
         .set({ role: parsed.data, updatedAt: new Date() })
         .where(eq(users.id, userId))
-        .returning({ id: users.id, role: users.role, onboardingCompleted: users.onboardingCompleted });
+        .returning({ role: users.role });
       if (user && user.role !== 'organizer' && user.role !== 'admin') {
         await tx
           .update(events)
@@ -183,8 +182,6 @@ export async function updateAdminUserRole(userId: string, role: string): Promise
     });
     if (!updated) return { success: false, error: 'User not found' };
 
-    // The server already uses the new role. This updates what the browser and the admin pages see.
-    await syncUserToClerk(updated);
     return { success: true };
   } catch (error) {
     console.error('updateAdminUserRole Error:', error);
@@ -197,7 +194,7 @@ export async function listModerationEvents(filters?: {
   page?: number;
   pageSize?: number;
 }) {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
 
   const page = filters?.page ?? 1;
   const pageSize = filters?.pageSize ?? 20;
@@ -227,7 +224,7 @@ export async function listModerationEvents(filters?: {
 }
 
 export async function moderateEventStatus(eventId: string, action: 'approve' | 'reject' | 'suspend') {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
 
   const nextStatus = action === 'approve' ? 'published' : action === 'reject' ? 'cancelled' : 'suspended';
 
@@ -246,12 +243,12 @@ export async function moderateEventStatus(eventId: string, action: 'approve' | '
 }
 
 export async function getSystemSettings(): Promise<SystemSettings> {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
   return getSettings();
 }
 
 export async function updateSystemSettings(changes: Partial<SystemSettings>): Promise<{ success: boolean; settings: SystemSettings; error?: string }> {
-  const user = await validateRole(['admin']);
+  const user = await requirePermission('manage_platform');
   const current = await getSettings();
   const parsed = settingsSchema.safeParse({ ...current, ...changes });
   if (!parsed.success) return { success: false, settings: current, error: parsed.error.issues[0].message };
@@ -269,7 +266,7 @@ export async function updateSystemSettings(changes: Partial<SystemSettings>): Pr
 
 /** Blocks someone from using the app and unpublishes their events, or lets them back in when `reason` is null. */
 export async function setUserBan(userId: string, reason: string | null): Promise<{ success: boolean; error?: string }> {
-  const admin = await validateRole(['admin']);
+  const admin = await requirePermission('manage_platform');
   if (userId === admin.id) return { success: false, error: 'You cannot ban yourself' };
 
   return db.transaction(async (tx) => {

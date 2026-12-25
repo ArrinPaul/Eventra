@@ -1,9 +1,10 @@
 'use server';
 
+import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
 import { tickets, events, users, certificateTemplates } from '@/lib/db/schema';
 import { eq, and, count, desc, isNull, sql } from 'drizzle-orm';
-import { validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { certificatePersonalizedMessageFlow } from '@/lib/ai';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
@@ -22,7 +23,7 @@ export async function upsertCertificateTemplate(data: {
   html?: string;
   isDefault?: boolean;
 }) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
 
   if (data.eventId) {
     await validateEventOwnership(data.eventId);
@@ -38,11 +39,11 @@ export async function upsertCertificateTemplate(data: {
     if (existing.eventId) {
       await validateEventOwnership(existing.eventId);
     } else {
-      await validateRole(['admin']);
+      await requirePermission('manage_platform');
     }
   } else if (!data.eventId) {
     // Global (default) templates are platform-wide.
-    await validateRole(['admin']);
+    await requirePermission('manage_platform');
   }
 
   try {
@@ -54,7 +55,7 @@ export async function upsertCertificateTemplate(data: {
           description: data.description,
           layout: data.layout,
           html: data.html,
-          isDefault: user.role === 'admin' && !!data.isDefault,
+          isDefault: can(user.role, 'manage_platform') && !!data.isDefault,
           updatedAt: new Date(),
         })
         .where(eq(certificateTemplates.id, data.id))
@@ -71,7 +72,7 @@ export async function upsertCertificateTemplate(data: {
           description: data.description,
           layout: data.layout,
           html: data.html,
-          isDefault: user.role === 'admin' && !!data.isDefault,
+          isDefault: can(user.role, 'manage_platform') && !!data.isDefault,
         })
         .returning();
       
@@ -91,7 +92,7 @@ export async function getCertificateTemplates(eventId?: string) {
   if (eventId) {
     await validateEventOwnership(eventId);
   } else {
-    await validateRole(['organizer', 'admin']);
+    await requirePermission('run_events');
   }
 
   try {

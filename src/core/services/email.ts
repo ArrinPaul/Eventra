@@ -1,8 +1,16 @@
+import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import { escapeHtml as esc } from '@/core/utils/utils';
 
 const resendApiKey = process.env.RESEND_API_KEY;
 export const resend = resendApiKey ? new Resend(resendApiKey) : null;
+
+// A Gmail account with an app password reaches everyone for free, without a domain.
+// shortcut: Gmail stops at about 500 emails a day. Move to Resend with a domain when events get bigger.
+const { GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
+const gmail = GMAIL_USER && GMAIL_APP_PASSWORD
+  ? nodemailer.createTransport({ service: 'gmail', pool: true, auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s/g, '') } })
+  : null;
 
 // Resend's shared address only delivers to the owner of the Resend account. Set EMAIL_FROM to an
 // address on a domain verified in Resend to reach everyone.
@@ -15,8 +23,17 @@ export interface EmailPayload {
 }
 
 export async function sendEmail({ to, subject, html }: EmailPayload) {
+  if (gmail) {
+    try {
+      const data = await gmail.sendMail({ from: { name: 'Eventra', address: GMAIL_USER! }, to, subject, html });
+      return { data, success: true };
+    } catch (error) {
+      console.error('Gmail error:', error);
+      return { error: 'The email was not sent', success: false };
+    }
+  }
   if (!resend) {
-    console.warn('Resend API key is missing. Email dispatch skipped.');
+    console.warn('No email service is set up. Email dispatch skipped.');
     return { error: 'Email service not configured', success: false };
   }
 
@@ -42,6 +59,14 @@ export async function sendEmail({ to, subject, html }: EmailPayload) {
 
 /** Sends one email per person, 100 per request, which is Resend's limit. */
 export async function sendBulkEmail(emails: EmailPayload[]): Promise<{ sent: number; failed: number }> {
+  if (gmail) {
+    let sent = 0;
+    // Five at a time: Gmail refuses many connections at once.
+    for (let i = 0; i < emails.length; i += 5) {
+      sent += (await Promise.all(emails.slice(i, i + 5).map(sendEmail))).filter((result) => result.success).length;
+    }
+    return { sent, failed: emails.length - sent };
+  }
   if (!resend) {
     console.warn('Resend API key is missing. Bulk email skipped.');
     return { sent: 0, failed: emails.length };
@@ -101,6 +126,19 @@ function layout({ title, body, button }: { title: string; body: string; button?:
         </div>
       </div>
     </div>`;
+}
+
+export function constructAuthEmail(kind: 'confirm' | 'reset', url: string) {
+  const reset = kind === 'reset';
+  return {
+    subject: reset ? 'Choose a new password for Eventra' : 'Confirm your email for Eventra',
+    html: layout({
+      title: reset ? 'Choose a new password' : 'Confirm your email',
+      body: paragraph(reset ? 'Someone asked for a new password for this address. The link works for one hour.' : 'One click, and your account is ready. The link works for one day.')
+        + paragraph(`If this was not you, do not click it. ${reset ? 'Your password stays the same.' : 'The account cannot be used until the address is confirmed.'}`),
+      button: { label: reset ? 'Choose a password' : 'Confirm my email', url },
+    }),
+  };
 }
 
 export function constructCertificateEmail(userName: string, eventTitle: string) {

@@ -9,14 +9,14 @@ import { Button } from '@/components/ui/button';
 import { DEFAULT_CERTIFICATE_HTML } from '@/core/utils/certificate-generator';
 import { BulkDistributionClient } from '@/features/certificates/bulk-distribution-client';
 import { CertificateTemplateBuilder } from '@/features/certificates/certificate-template-builder';
-import { validateRole } from '@/lib/auth-utils';
+import { requirePermission } from '@/lib/auth-utils';
 
 export const metadata: Metadata = { title: 'Certificates' };
 
 const back = { href: '/organizer/certificates', label: 'Certificates' };
 
 export default async function OrganizerCertificatesPage({ searchParams }: { searchParams: Promise<{ design?: string; send?: string }> }) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
   const { design, send } = await searchParams;
   const events = await getManagedEvents();
   const event = events.find((e) => e.id === (design ?? send));

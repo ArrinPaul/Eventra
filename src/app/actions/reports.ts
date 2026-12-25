@@ -5,12 +5,12 @@ import { reports, events } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { generateEventReport } from './ai-reports';
 
 export async function generateAndSaveReport(eventId: string, highlights?: string[]) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   if (!user) return { success: false, error: 'Unauthorized' };
 
   try {

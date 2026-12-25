@@ -19,8 +19,8 @@ vi.mock('@/lib/db', () => {
 });
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'u1' }) }));
-vi.mock('@/lib/auth-utils', () => ({ validateRole: async () => ({ id: 'u1', role: 'attendee' }), validateEventOwnership: vi.fn(), canViewEvent: async () => true }));
+vi.mock('@/lib/auth', () => ({ auth: async () => ({ userId: 'u1' }) }));
+vi.mock('@/lib/auth-utils', () => ({ requireAuth: async () => ({ id: 'u1', role: 'attendee' }), validateEventOwnership: vi.fn(), canViewEvent: async () => true }));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: vi.fn() }));
 vi.mock('@/lib/activity-log', () => ({ logActivity: vi.fn() }));
 vi.mock('@/lib/gamification/awards', () => ({ awardXP: vi.fn(), rewardReferral: vi.fn() }));

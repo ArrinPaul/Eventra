@@ -6,12 +6,12 @@ import { EventModeration } from '@/features/admin/event-moderation';
 import { EventScraperTool } from '@/features/admin/event-scraper-tool';
 import { SystemSettings } from '@/features/admin/system-settings';
 import { UserManagement } from '@/features/admin/user-management';
-import { requireRoleOrRedirect } from '@/lib/auth-utils';
+import { requirePermissionOrRedirect } from '@/lib/auth-utils';
 
 export const metadata: Metadata = { title: 'Admin' };
 
 export default async function AdminPage() {
-  await requireRoleOrRedirect(['admin']);
+  await requirePermissionOrRedirect('manage_platform');
   return (
     <>
       <PageHeader title="Admin" description="People, events and settings for all of Eventra" />

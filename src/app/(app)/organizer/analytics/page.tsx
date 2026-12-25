@@ -3,13 +3,13 @@ import { getOrganizerRegistrationDashboard } from '@/app/actions/analytics';
 import { PageHeader } from '@/components/layout/page-header';
 import { BarList, DayChart, Panel, Stat, StatRow } from '@/components/shared/charts';
 import { ExportButton } from '@/components/shared/export-button';
-import { requireRoleOrRedirect } from '@/lib/auth-utils';
+import { requirePermissionOrRedirect } from '@/lib/auth-utils';
 
 export const metadata: Metadata = { title: 'Analytics' };
 export const dynamic = 'force-dynamic';
 
 export default async function OrganizerAnalyticsPage() {
-  await requireRoleOrRedirect(['organizer', 'admin']);
+  await requirePermissionOrRedirect('run_events');
   const stats = await getOrganizerRegistrationDashboard();
   const recent = stats.daily.reduce((sum, d) => sum + d.count, 0);
 

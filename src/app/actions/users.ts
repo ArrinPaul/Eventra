@@ -6,8 +6,8 @@ import { and, eq, desc, not, inArray, ilike, or } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
-import { syncUserToClerk } from '@/lib/clerk-sync';
 import { requireAuth } from '@/lib/auth-utils';
+import { can } from '@/lib/permissions';
 import { preferencesSchema, wants, type Preferences } from '@/lib/preferences';
 
 
@@ -108,7 +108,7 @@ export async function updateUserDetails(id: string, data: any) {
     const caller = await db.query.users.findFirst({
       where: eq(users.id, userId),
     });
-    if (caller && caller.role === 'admin') {
+    if (can(caller?.role, 'manage_platform')) {
       isAuthorized = true;
     }
   }
@@ -123,40 +123,18 @@ export async function updateUserDetails(id: string, data: any) {
   }
 
   try {
-    // If user might not exist, we need their email for the initial insert
-    let email = '';
     const existingUser = await db.query.users.findFirst({
       where: eq(users.id, id),
-      columns: { email: true, role: true, onboardingCompleted: true }
+      columns: { role: true, onboardingCompleted: true },
     });
-
-    if (existingUser) {
-      email = existingUser.email;
-    } else {
-      const { currentUser } = await import('@clerk/nextjs/server');
-      const clerkUser = await currentUser();
-      email = clerkUser?.emailAddresses[0]?.emailAddress || '';
-    }
+    if (!existingUser) return { success: false, error: 'User not found', user: null };
 
     // The role is chosen once, during signup. Later only an admin can change it.
     const { role, ...profile } = validated.data;
-    const mayChooseRole = userId === id && !existingUser?.onboardingCompleted && (existingUser?.role ?? 'attendee') === 'attendee';
+    const mayChooseRole = userId === id && !existingUser.onboardingCompleted && existingUser.role === 'attendee';
     const changes = { ...profile, ...(role && mayChooseRole ? { role } : {}), updatedAt: new Date() };
 
-    const [updated] = await db
-      .insert(users)
-      .values({
-        id: id,
-        email: email,
-        ...changes,
-      })
-      .onConflictDoUpdate({
-        target: users.id,
-        set: changes,
-      })
-      .returning();
-
-    if (updated && validated.data.onboardingCompleted) await syncUserToClerk(updated);
+    const [updated] = await db.update(users).set(changes).where(eq(users.id, id)).returning();
 
     return { success: true, user: updated };
   } catch (error) {

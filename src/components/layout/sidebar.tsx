@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { UserButton } from '@clerk/nextjs';
 import {
   Award, BarChart3, Bell, Building2, CalendarDays, CalendarRange, Contact, Download, House, LayoutDashboard,
   LogOut, Menu, MessageCircle, MessageSquareText, Moon, Newspaper, QrCode, Search, Settings, ShieldCheck, Sparkles,
   Star, Sun, Ticket, Trophy, UserPlus, UsersRound, type LucideIcon,
 } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/logo';
@@ -144,7 +144,7 @@ function SidebarContent({ features, onNavigate }: { features?: Partial<Record<Fe
         <ThemeButton />
         {isAuthenticated ? (
           <div className="flex items-center gap-2 px-2 pt-2">
-            <UserButton appearance={{ elements: { userButtonAvatarBox: 'h-7 w-7' } }} />
+            <Avatar className="h-7 w-7"><AvatarImage src={user?.image ?? undefined} alt="" /><AvatarFallback>{(user?.name || '?')[0].toUpperCase()}</AvatarFallback></Avatar>
             <Link href="/profile" onClick={onNavigate} className="min-w-0 flex-1 rounded-sm">
               <span className="block truncate text-caption font-medium text-notion-ink">{user?.name || 'Your profile'}</span>
               <span className="block truncate text-xs capitalize text-notion-ink-muted">{user?.role}</span>

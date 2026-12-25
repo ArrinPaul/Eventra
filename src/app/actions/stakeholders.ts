@@ -5,7 +5,7 @@ import { stakeholders, events, users } from '@/lib/db/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 
 export async function createStakeholder(data: {

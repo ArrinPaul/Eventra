@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getPreferences } from '@/app/actions/users';
+import { AccountSecurity } from '@/features/auth/account-security';
+import { requireAuth } from '@/lib/auth-utils';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import UserPreferencesPanel from '@/features/preferences/user-preferences-panel';
@@ -8,17 +10,18 @@ import UserPreferencesPanel from '@/features/preferences/user-preferences-panel'
 export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
+  const [preferences, user] = await Promise.all([getPreferences(), requireAuth()]);
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Settings" />
-      <UserPreferencesPanel initial={await getPreferences()} />
+      <UserPreferencesPanel initial={preferences} />
       <section className="mt-10">
         <h2 className="mb-3 text-h3 text-notion-ink">Your account</h2>
         <div className="divide-y divide-border rounded-xl border border-border bg-card">
           <Row title="Profile" text="Name, bio and interests"><Link href="/profile">Open</Link></Row>
           <Row title="Your data" text="Download your tickets and events"><Link href="/export">Open</Link></Row>
+          <AccountSecurity email={user.email} />
         </div>
-        <p className="mt-3 text-caption text-notion-ink-muted">To change your email or password, or to delete your account, click your picture at the bottom of the menu.</p>
       </section>
     </div>
   );

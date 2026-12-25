@@ -4,12 +4,12 @@ import { getManagedEvents } from '@/app/actions/events';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { ManagedEvents } from '@/features/dashboard/managed-events';
-import { requireRoleOrRedirect } from '@/lib/auth-utils';
+import { requirePermissionOrRedirect } from '@/lib/auth-utils';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
 export default async function OrganizerPage() {
-  await requireRoleOrRedirect(['organizer', 'admin']);
+  await requirePermissionOrRedirect('run_events');
   const events = await getManagedEvents();
   return (
     <>

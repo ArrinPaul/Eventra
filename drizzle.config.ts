@@ -30,6 +30,10 @@ export default defineConfig({
   schemaFilter: ['public'],
   tablesFilter: [
     'users',
+    'auth_sessions',
+    'auth_accounts',
+    'auth_verifications',
+    'auth_rate_limits',
     'events',
     'ticket_tiers',
     'tickets',
