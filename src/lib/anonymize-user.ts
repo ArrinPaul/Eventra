@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { events, follows, notifications, users } from '@/lib/db/schema';
+import { authAccounts, authSessions, events, follows, notifications, users } from '@/lib/db/schema';
 import { LIVE_STATUSES } from '@/lib/event-options';
 
 /**
@@ -15,6 +15,7 @@ export async function anonymizeUser(id: string) {
       .set({
         name: 'Deleted user',
         email: `deleted-${id}@deleted.invalid`,
+        emailVerified: false,
         role: 'attendee',
         image: null, bio: null, skills: null, interests: null, college: null, degree: null, year: null, company: null,
         designation: null, country: null, gender: null, bloodGroup: null, organizationName: null, website: null,
@@ -22,6 +23,8 @@ export async function anonymizeUser(id: string) {
         updatedAt: new Date(),
       })
       .where(eq(users.id, id));
+    await tx.delete(authSessions).where(eq(authSessions.userId, id));
+    await tx.delete(authAccounts).where(eq(authAccounts.userId, id));
     await tx.delete(notifications).where(eq(notifications.userId, id));
     await tx.delete(follows).where(or(eq(follows.followerId, id), eq(follows.followingId, id)));
     await tx

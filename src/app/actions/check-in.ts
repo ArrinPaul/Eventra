@@ -1,5 +1,6 @@
 'use server';
 
+import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
 import { tickets, events, eventStaff, users } from '@/lib/db/schema';
 import { eq, and, arrayContains, desc, inArray, sql, or } from 'drizzle-orm';
@@ -45,7 +46,7 @@ export async function getScannerEvents() {
       .from(events)
       .leftJoin(tickets, and(eq(tickets.eventId, events.id), eq(tickets.status, 'checked-in')))
       .where(
-        user.role === 'admin'
+        can(user.role, 'manage_platform')
           ? undefined
           : or(eq(events.organizerId, user.id), arrayContains(events.coOrganizerIds, [user.id]), inArray(events.id, staffed))
       )

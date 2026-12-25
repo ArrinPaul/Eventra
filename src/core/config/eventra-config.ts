@@ -114,7 +114,6 @@ export const EVENTRA_CONFIG = {
 
   // Security Configuration
   security: {
-    jwtSecret: process.env.JWT_SECRET,
     encryptionKey: process.env.ENCRYPTION_KEY,
     sessionTimeout: 24 * 60 * 60 * 1000, // 24 hours
     auditLogging: true,
@@ -185,22 +184,6 @@ export type SubscriptionPlan = keyof typeof EVENTRA_CONFIG.plans;
 export type AIProvider = keyof typeof EVENTRA_CONFIG.ai.providers;
 
 // Helper functions
-export const getRolePermissions = (role: string) => {
-  const roleHierarchy = {
-    admin: ['admin', 'organizer', 'moderator', 'speaker', 'attendee'],
-    organizer: ['organizer', 'moderator', 'speaker', 'attendee'],
-    moderator: ['moderator', 'speaker', 'attendee'],
-    speaker: ['speaker', 'attendee'],
-    attendee: ['attendee'],
-    vendor: ['vendor', 'attendee'],
-    volunteer: ['volunteer', 'attendee'],
-    sponsor: ['sponsor', 'attendee'],
-    media: ['media', 'attendee'],
-  };
-  
-  return roleHierarchy[role as keyof typeof roleHierarchy] || ['attendee'];
-};
-
 export const canAccessFeature = (userPlan: string, feature: string): boolean => {
   const plan = EVENTRA_CONFIG.plans[userPlan.toUpperCase() as SubscriptionPlan];
   if (!plan) return false;

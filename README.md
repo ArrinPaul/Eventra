@@ -14,7 +14,7 @@ _Plan, sell tickets, check people in, and understand how it went, with AI where 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Drizzle](https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?logo=postgresql&logoColor=white)
-![Clerk](https://img.shields.io/badge/Clerk-auth-6C47FF?logo=clerk&logoColor=white)
+![Better Auth](https://img.shields.io/badge/Better_Auth-sign--in-C8351C)
 ![Gemini](https://img.shields.io/badge/Gemini-Genkit-8E75B2?logo=googlegemini&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white)
@@ -79,19 +79,18 @@ The project is under active development. See [Project status](#project-status) f
 
 ```mermaid
 flowchart LR
-    B[Browser<br/>React 19 · TanStack Query] --> MW[Clerk middleware<br/>route protection]
+    B[Browser<br/>React 19 · TanStack Query] --> MW[Middleware<br/>session check]
     MW --> SC[Server Components +<br/>Server Actions]
-    MW --> API[Route Handlers<br/>webhooks · cron · AI · health]
+    MW --> API[Route Handlers<br/>sign-in · cron · AI · health]
     SC --> DB[(PostgreSQL + pgvector<br/>Drizzle ORM)]
     API --> DB
     SC --> AI[Genkit + Gemini]
-    SC --> RS[Resend email]
-    CL[Clerk] -.->|user sync webhook| API
+    SC --> RS[Email<br/>Gmail or Resend]
     B --> SB[Vercel Blob<br/>uploads]
 ```
 
 - **Server Actions** (`src/app/actions/`, 54 modules) hold most business logic. They validate input with Zod, check the caller's role and write through Drizzle.
-- **Route Handlers** (`src/app/api/`, 23 routes) cover the Clerk webhook, the lifecycle cron, AI chat and prediction, ticket verification, exports and health checks.
+- **Route Handlers** (`src/app/api/`, 23 routes) cover sign-in, the lifecycle cron, AI chat and prediction, ticket verification, exports and health checks.
 - **Feature folders** (`src/features/`) hold the UI for each domain, and `src/core/` holds shared services such as email, crypto and certificate generation.
 - **Rate limiting** is stored in the database, so it works across serverless instances.
 - The algorithms are explained in [METHODOLOGY.md](./METHODOLOGY.md).
@@ -191,7 +190,7 @@ Each event can have its own map: the organizer uploads an image (a floor plan or
 
 Access is checked at two levels.
 
-**Platform role** (`users.role`, default `attendee`): `admin`, `organizer`, `attendee`, `student`, `professional`, `speaker` and `vendor`. The `/admin` pages require `admin` in the Clerk session, and server actions check the allowed roles for the operation.
+**Platform role** (`users.role`, default `attendee`): `admin`, `organizer`, `attendee`, `student`, `professional`, `speaker` and `vendor`. `src/lib/permissions.ts` is the only place that turns a role into rights: `admin` can manage the platform and run events, `organizer` can run events, and the other roles have no extra rights. People choose student, professional or organizer once, when they join. After that only an admin can change a role. The role is read from the database on every request, so a change or a ban works at once.
 
 **Event role** (`event_staff`): staff are added per event with a role (`volunteer`, `speaker`, `moderator` or `admin`) and a list of granular permissions.
 
@@ -199,21 +198,24 @@ Access is checked at two levels.
 | :--- | :--- |
 | Platform admin | Everything |
 | Event organizer and co-organizers | Everything for their event |
-| Event staff with role `admin` or `moderator` | Management access |
+| Event staff with role `admin` | Everything except deleting the event and choosing its team |
+| Event staff with role `moderator` | Managing the event, plus the permissions listed on their staff record |
 | Other staff | Only the permissions listed on their staff record |
 | Everyone else | Public event pages and their own tickets |
 
-Helpers in `src/lib/auth-utils.ts` enforce this: `requireAuth`, `validateRole`, `requireEventAccess`, `requireEventPermission`, `validateEventOwnership`, `validateStaffPermission`, `canAccessEventManagement` and `hasEventPermission`. If a signed-in Clerk user has no row in the database yet, it is created on first request with the `attendee` role.
+Helpers in `src/lib/auth-utils.ts` enforce this: `requireAuth`, `requirePermission`, `requirePermissionOrRedirect` (pages), `validateEventOwnership`, `requireEventOwner`, `validateStaffPermission` and `canAccessEventManagement`.
+
+The first admin is made from the command line, after signing up: `npm run make-admin -- you@example.com`.
 
 ## Tech stack
 
 | Layer | Technology |
 | :--- | :--- |
 | Framework | Next.js 15 (App Router, Turbopack), React 19, TypeScript 5 |
-| Auth | Clerk, with roles stored in session metadata and the `users` table |
+| Auth | [Better Auth](https://better-auth.com) (Google, email and password), sessions and roles in our own database |
 | Database | PostgreSQL (Neon) with the `pgvector` extension, Drizzle ORM and drizzle-kit |
 | AI | Google Gemini 1.5 Flash through Genkit, `text-embedding-004` embeddings (768 dimensions) |
-| Messaging | Resend (email), Web Push |
+| Messaging | Gmail or Resend (email), Web Push |
 | UI | Tailwind CSS, Radix UI, shadcn/ui, Framer Motion, Recharts, Leaflet |
 | Data and forms | TanStack Query, React Hook Form, Zod, rrule, date-fns |
 | Documents | jsPDF and html2canvas (certificates), JSZip, PapaParse (exports), qrcode.react and html5-qrcode (tickets) |
@@ -221,7 +223,7 @@ Helpers in `src/lib/auth-utils.ts` enforce this: `requireAuth`, `validateRole`, 
 
 ## Quickstart
 
-Prerequisites: Node.js 20 or newer (CI uses 22), a PostgreSQL database that supports `pgvector` (a free [Neon](https://neon.com) project works), and a [Clerk](https://clerk.com) application.
+Prerequisites: Node.js 20 or newer (CI uses 22), a PostgreSQL database that supports `pgvector` (a free [Neon](https://neon.com) project works).
 
 ```bash
 git clone https://github.com/ArrinPaul/Eventra.git
@@ -229,7 +231,7 @@ cd Eventra
 npm install
 
 cp .env.example .env.local
-# fill in Clerk, database, Blob and secret values (see Configuration)
+# fill in database, sign-in, email, Blob and secret values (see Configuration)
 
 npm run env:check          # validates your .env.local
 ```
@@ -242,7 +244,7 @@ node scripts/run-seed-badges.mjs   # optional: seed the default badges
 npm run dev                # http://localhost:9002
 ```
 
-Create a Clerk webhook (`/api/webhooks/clerk`) pointing at your app and put its signing secret in `CLERK_WEBHOOK_SECRET`. The webhook keeps the `users` table in sync with Clerk. If it is missing, the app still creates a basic `attendee` row on a user's first request, but profile updates from Clerk will not arrive.
+While developing, confirmation and reset links are also printed in the terminal, so email does not have to be set up.
 
 ## Configuration
 
@@ -253,7 +255,7 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 | Variable | Purpose |
 | :--- | :--- |
 | `DATABASE_URL` | PostgreSQL connection string. On Neon use the pooled one, without `&channel_binding=require`. TLS is required. |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk authentication |
+| `BETTER_AUTH_SECRET` | At least 32 characters. Signs the session cookies. |
 | `NEXT_PUBLIC_DOMAIN`, `NEXT_PUBLIC_APP_URL` | App host and URL (default `localhost:9002`) |
 
 **Required in production** (the app refuses to start or answers `500` without them)
@@ -261,16 +263,15 @@ Copy `.env.example` to `.env.local` and never commit it. Values are validated by
 | Variable | Purpose |
 | :--- | :--- |
 | `QR_SECRET` | At least 16 characters. Signs ticket QR codes. |
-| `CLERK_WEBHOOK_SECRET` | Verifies Clerk user-sync webhooks |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` (or `RESEND_API_KEY`, `EMAIL_FROM`) | Sends the links that confirm an address or reset a password |
 | `CRON_SECRET` | Authorizes `/api/cron/lifecycle` |
-| `JWT_SECRET` (or `AUTH_SECRET` or `SESSION_SECRET`) | At least 16 characters, used by the session helper |
 
 **Optional** (the matching feature is skipped when unset)
 
 | Variable | Enables |
 | :--- | :--- |
 | `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | All AI features and embeddings |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google". Redirect address: `<app URL>/api/auth/callback/google` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push messages. Create the keys with `npx web-push generate-vapid-keys`. |
 | `BLOB_READ_WRITE_TOKEN` | File uploads, from a public Vercel Blob store |
 | `DATABASE_URL_UNPOOLED` | Direct connection for `npm run db:migrate` (falls back to `DATABASE_URL`) |
@@ -335,7 +336,7 @@ erDiagram
 
 | Path | Purpose |
 | :--- | :--- |
-| `webhooks/clerk` | Signature-verified webhook for user sync |
+| `auth/*` | Sign-in, sign-up, email confirmation, password reset and sessions |
 | `cron/lifecycle` | Automated event lifecycle sync, secured by `CRON_SECRET` |
 | `tickets/verify` | Check-in verification by entry code |
 | `ai/chat`, `predict`, `tasks/generate`, `reports` | AI chat, prediction, task and report generation |
@@ -350,9 +351,8 @@ erDiagram
 
 Implemented in the code today:
 
-- **Authentication.** Clerk middleware protects every route except a short public list. `/admin` also requires the `admin` role in session metadata.
+- **Authentication.** The middleware looks up the session in the database for every route except a short public list. Passwords are stored as scrypt hashes, addresses must be confirmed, and tries are limited per address.
 - **Authorization.** Server actions check roles and event ownership or staff permissions before writing.
-- **Webhooks.** Clerk webhooks are verified with Svix signatures. In production a missing secret is a startup error.
 - **Tickets.** QR payloads are signed with HMAC-SHA256 and compared in constant time. Production refuses to run without `QR_SECRET`.
 - **Race conditions.** Event capacity uses a single conditional `UPDATE`, so concurrent registrations cannot oversell. That update also locks the event row, so one person cannot get two tickets by registering twice at once.
 - **Rate limiting.** A database-backed counter limits sensitive actions, for example 5 registrations per minute and 30 verification attempts per minute.
@@ -414,7 +414,7 @@ Eventra/
 │   ├── components/       Shared UI, layout and shadcn/ui primitives
 │   ├── lib/              Database and schema, AI (Genkit), rate limiting, env validation, GPS
 │   ├── hooks/, types/
-│   └── middleware.ts     Clerk route protection
+│   └── middleware.ts     Session check for every route
 ├── drizzle/              Generated SQL migrations
 ├── scripts/              Env checks, seeding, smoke tests, diagnostics
 ├── public/               PWA manifest, service worker, README images
@@ -426,11 +426,11 @@ Eventra/
 
 ## Deployment
 
-Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL database with `pgvector`, and Clerk. The repo has no platform-specific deployment config.
+Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL database with `pgvector`. The repo has no platform-specific deployment config.
 
 1. Set every production variable from [Configuration](#configuration).
 2. Run `npm run env:check:staging` to validate values and connectivity.
-3. Run `npm run db:push` against the production database.
+3. Run `npm run db:migrate` against the production database.
 4. Run `npm run build`, deploy, and check that `/api/health` returns `200`.
 5. **Schedule the lifecycle job.** `.github/workflows/scheduled-jobs.yml` calls it twice an hour. Add two repository secrets on GitHub: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as on the host). Without them events never become active or completed, and no reminders or feedback emails are sent.
 6. **Turn on backups.** `.github/workflows/backup.yml` saves an encrypted copy of the database every Monday and keeps it for 60 days. Add two repository secrets: `DATABASE_URL_UNPOOLED` and `BACKUP_PASSPHRASE` (long and random). Keep the passphrase somewhere outside GitHub as well, because a backup cannot be opened without it. To restore, download the artifact and run:
@@ -439,13 +439,13 @@ Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL databa
    gpg --decrypt eventra.dump.gpg > eventra.dump
    pg_restore --no-owner --dbname "$EMPTY_DATABASE_URL" eventra.dump
    ```
-7. Register the Clerk webhook URL with your production domain.
+7. For Google sign-in, add `https://<your site>/api/auth/callback/google` as a redirect address in the Google Cloud console.
 
 ## Project status
 
 Types, lint, the tests and a production build run on every pull request. These parts are unfinished or unproven:
 
-- **Outside services** (Clerk, Neon, Vercel Blob, Resend, Gemini and web push) are not covered by the automated tests. Check them by hand with real credentials.
+- **Outside services** (Google sign-in, Gmail, Neon, Vercel Blob, Resend, Gemini and web push) are not covered by the automated tests. Check them by hand with real credentials.
 - **The scheduled job and the backup job** have not run against a live site yet. Run each one once by hand from the GitHub Actions tab after setup, and try restoring a backup.
 - **There is no "archived" state.** Events end at `completed`.
 - **Housekeeping.** Two generated test files, `.smoke-last-run.json` and `.phase3-manual-verify.md`, are still in the repo root.
@@ -455,9 +455,9 @@ Types, lint, the tests and a production build run on every pull request. These p
 | Symptom | Likely cause | Fix |
 | :--- | :--- | :--- |
 | App fails at start with "Invalid server environment variables" | A required variable is missing or too short | Run `npm run env:check` and fix what it lists. |
-| Production start throws about `QR_SECRET`, `CRON_SECRET` or webhook secrets | They are required when `NODE_ENV=production` | Set them.  |
+| Production start throws about `QR_SECRET`, `BETTER_AUTH_SECRET` or `CRON_SECRET` | They are required when `NODE_ENV=production` | Set them.  |
 | `db:migrate` fails on the `vector` extension | The database user may not create extensions | Run `create extension if not exists vector;` as a database admin. |
-| Name, photo or role changes in Clerk do not appear in the app | The Clerk webhook is not reaching the app | Point a Clerk webhook at `/api/webhooks/clerk` and set `CLERK_WEBHOOK_SECRET`. |
+| Nobody gets confirmation emails | `GMAIL_APP_PASSWORD` is missing or wrong, or the daily limit of about 500 is reached | Make a new app password. The server log shows the reason. |
 | AI features return nothing | No `GOOGLE_API_KEY` or `GEMINI_API_KEY`, a timeout (15 s) or quota | Set the key. Check the server log for the `[AI:...]` warning. |
 | Events never become active or completed | Nothing calls the lifecycle cron | Set the `APP_URL` and `CRON_SECRET` secrets on GitHub and check the "Scheduled jobs" workflow. |
 | Image upload fails | File is not an image, over 10 MB, or `BLOB_READ_WRITE_TOKEN` is missing | Check the file, then connect a public Vercel Blob store to the project. |

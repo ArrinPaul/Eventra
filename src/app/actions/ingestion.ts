@@ -2,14 +2,14 @@
 
 import { db } from '@/lib/db';
 import { ingestionSources } from '@/lib/db/schema';
-import { validateRole } from '@/lib/auth-utils';
+import { requirePermission } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 
 /**
  * Seed initial ingestion sources
  */
 export async function seedIngestionSources() {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
 
   const sources = [
     { name: 'Unstop', url: 'https://unstop.com/find-events', category: 'Hackathons & Competitions' },
@@ -40,7 +40,7 @@ export async function seedIngestionSources() {
  * Get all ingestion sources
  */
 export async function getIngestionSources() {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
   try {
     return await db.select().from(ingestionSources).orderBy(ingestionSources.createdAt);
   } catch (error) {

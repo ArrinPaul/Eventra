@@ -2,17 +2,12 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 
 const session = vi.hoisted(() => ({ userId: null as string | null }));
-const updateUserMetadata = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/db', async () => (await import('@/test/db')).createTestDb());
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('@clerk/nextjs/server', () => ({
-  auth: async () => ({ userId: session.userId }),
-  currentUser: async () => null,
-  clerkClient: async () => ({ users: { updateUserMetadata } }),
-}));
+vi.mock('@/lib/better-auth', () => ({ authServer: { api: { getSession: async () => (session.userId ? { user: { id: session.userId } } : null) } } }));
 vi.mock('@/lib/ai', () => ({ generateEmbedding: async () => [] }));
 vi.mock('@/lib/gamification/awards', () => ({ awardXP: async () => {}, rewardReferral: async () => {} }));
 vi.mock('@/lib/activity-log', () => ({ logActivity: async () => {} }));
@@ -102,12 +97,10 @@ describe('organizer role', () => {
     await db.update(users).set({ onboardingCompleted: false }).where(eq(users.id, 'new'));
 
     expect(await finish('organizer')).toMatchObject({ success: true, user: { role: 'organizer' } });
-    expect(updateUserMetadata).toHaveBeenLastCalledWith('new', { publicMetadata: { role: 'organizer', onboardingCompleted: true } });
 
     const event = await makeEvent({ organizerId: 'new' });
     await as('bob', () => registerForEvent(event.id));
     expect(await as('admin', () => updateAdminUserRole('new', 'attendee'))).toMatchObject({ success: true });
-    expect(updateUserMetadata).toHaveBeenLastCalledWith('new', { publicMetadata: { role: 'attendee', onboardingCompleted: true } });
     expect(await statusOf(event.id)).toBe('draft');
     expect(await as('bob', () => getRegistrationStatus(event.id))).toMatchObject({ status: 'confirmed' });
 

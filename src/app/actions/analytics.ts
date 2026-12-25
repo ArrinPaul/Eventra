@@ -1,6 +1,6 @@
 'use server';
 
-import { validateRole } from '@/lib/auth-utils';
+import { requirePermission } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
 import { events, tickets, users, chatMessages, userBadges, eventFeedback } from '@/lib/db/schema';
 import { and, desc, eq, gte, lt, ne, sql, or, arrayContains } from 'drizzle-orm';
@@ -35,7 +35,7 @@ export interface PlatformAnalytics {
 }
 
 export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
 
   try {
     const now = new Date();
@@ -120,7 +120,7 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
 }
 
 export async function getAIAnalyticsInsights(data: any) { 
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
   
   try {
     const prompt = `
@@ -147,7 +147,7 @@ export interface OrganizerRegistrationDashboard {
 }
 
 export async function getOrganizerRegistrationDashboard(): Promise<OrganizerRegistrationDashboard> {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
 
   const now = Date.now();
   const currentStart = new Date(now - 30 * 24 * 60 * 60 * 1000);

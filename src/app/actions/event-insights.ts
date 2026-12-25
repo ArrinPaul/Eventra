@@ -1,6 +1,6 @@
 'use server';
 
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership } from '@/lib/auth-utils';
 import { db } from '@/lib/db';
 import { events, eventFeedback, tickets } from '@/lib/db/schema';
 import { eq, and, ne, sql } from 'drizzle-orm';

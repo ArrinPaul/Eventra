@@ -1,5 +1,6 @@
 'use server';
 
+import { can } from '@/lib/permissions';
 import { randomBytes } from 'crypto';
 import { db } from '@/lib/db';
 import { activityFeed, tickets, events, users } from '@/lib/db/schema';
@@ -7,7 +8,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { wants } from '@/lib/preferences';
 import { WEBHOOK_EVENTS } from '@/lib/webhooks';
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notify';
@@ -56,7 +57,7 @@ export async function createAnnouncement(input: {
   type: AnnouncementType;
   expiresHours: number;
 }) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   await validateEventOwnership(input.eventId);
 
   try {
@@ -127,7 +128,7 @@ export async function updateAnnouncement(input: {
   type: AnnouncementType;
   expiresHours: number;
 }) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
 
   try {
     const existing = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, input.id) });
@@ -154,7 +155,7 @@ export async function updateAnnouncement(input: {
 }
 
 export async function deactivateAnnouncement(id: string) {
-  await validateRole(['organizer', 'admin']);
+  await requirePermission('run_events');
 
   try {
     const existing = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
@@ -187,12 +188,12 @@ function randomSecret(): string {
 }
 
 export async function listWebhooks(eventId?: string): Promise<WebhookItem[]> {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
 
   try {
     const conditions = [eq(activityFeed.type, 'organizer_webhook')];
 
-    if (user.role !== 'admin') {
+    if (!can(user.role, 'manage_platform')) {
       if (eventId) {
         await validateEventOwnership(eventId);
         conditions.push(eq(activityFeed.targetId, eventId));
@@ -231,7 +232,7 @@ const webhookSchema = z.object({
 });
 
 export async function createWebhook(input: { eventId?: string; url: string; events: string[] }): Promise<{ success: boolean; id: string | null; error?: string }> {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   const parsed = webhookSchema.safeParse(input);
   if (!parsed.success) return { success: false, id: null, error: parsed.error.issues[0].message };
   if (input.eventId) await validateEventOwnership(input.eventId);
@@ -257,13 +258,13 @@ export async function createWebhook(input: { eventId?: string; url: string; even
 }
 
 export async function deleteWebhook(id: string) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
 
   try {
     const existing = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
     if (!existing || existing.type !== 'organizer_webhook') return { success: false };
 
-    let isAuthorized = user.role === 'admin';
+    let isAuthorized = can(user.role, 'manage_platform');
     if (!isAuthorized) {
       if (existing.targetId) {
         await validateEventOwnership(existing.targetId);

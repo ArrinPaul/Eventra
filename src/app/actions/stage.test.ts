@@ -5,7 +5,7 @@ const session = vi.hoisted(() => ({ userId: null as string | null }));
 vi.mock('@/lib/db', async () => (await import('@/test/db')).createTestDb());
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: session.userId }), currentUser: async () => null }));
+vi.mock('@/lib/better-auth', () => ({ authServer: { api: { getSession: async () => (session.userId ? { user: { id: session.userId } } : null) } } }));
 
 import * as dbModule from '@/lib/db';
 import { events, stageMessages, stagePresence, tickets, users } from '@/lib/db/schema';

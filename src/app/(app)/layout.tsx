@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
-import { SignOutButton } from '@clerk/nextjs';
 import { AppShell } from '@/components/layout/app-shell';
-import { Button } from '@/components/ui/button';
+import { SignOutButton } from '@/components/shared/sign-out-button';
 import { getViewer } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 
@@ -15,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <h1 className="text-h1 font-semibold">Your account is blocked</h1>
         {viewer.banReason && <p>Reason: {viewer.banReason}</p>}
         {supportEmail && <p className="text-muted-foreground">If this is a mistake, write to {supportEmail}.</p>}
-        <SignOutButton><Button variant="outline" className="w-fit">Sign out</Button></SignOutButton>
+        <SignOutButton />
       </main>
     );
   }

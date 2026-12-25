@@ -6,7 +6,7 @@ import { eq, desc, sql, ilike, and } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
-import { validateEventOwnership, validateRole } from '@/lib/auth-utils';
+import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 
 function slugify(text: string): string {
   return text
@@ -157,7 +157,7 @@ export async function removeTagFromEvent(eventId: string, tagId: string) {
 
 export async function deleteTag(tagId: string) {
   try {
-    await validateRole(['admin']);
+    await requirePermission('manage_platform');
   } catch {
     return { success: false, error: 'Unauthorized' };
   }

@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { ai } from '@/lib/ai';
-import { validateRole } from '@/lib/auth-utils';
+import { requirePermission } from '@/lib/auth-utils';
 import { sql } from 'drizzle-orm';
 
 export type ServiceStatus = 'operational' | 'degraded' | 'down' | 'unconfigured';
@@ -26,7 +26,7 @@ export type SystemHealth = {
 };
 
 export async function getSystemHealth(): Promise<SystemHealth> {
-  await validateRole(['admin']);
+  await requirePermission('manage_platform');
 
   const health: SystemHealth = {
     database: { status: 'down', latency: 0 },

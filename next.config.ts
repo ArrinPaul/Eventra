@@ -86,13 +86,13 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               // 'unsafe-inline'/'unsafe-eval' are what Next's dev bootstrap and
               // hydration payload require; tighten with a nonce before enforcing.
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://challenges.cloudflare.com",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               "img-src 'self' data: blob: https:",
               "media-src 'self' data: blob:",
-              "connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://clerk-telemetry.com https://vercel.com https://www.googleapis.com",
-              "frame-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com",
+              "connect-src 'self' https://vercel.com https://www.googleapis.com",
+              "frame-src 'self'",
               "worker-src 'self' blob:",
               "object-src 'none'",
               "base-uri 'self'",

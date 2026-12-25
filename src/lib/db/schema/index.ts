@@ -1,4 +1,4 @@
-import { type AnyPgColumn, pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, bigserial, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, bigint, bigserial, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import type { StageMessage } from '@/lib/stage';
 
@@ -15,7 +15,7 @@ export const users = pgTable('users', {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   name: text("name"),
   email: text("email").notNull(),
-  emailVerified: timestamp("emailVerified", { mode: "date" }),
+  emailVerified: boolean("emailVerified").default(false).notNull(),
   image: text("image"),
   role: text('role').default('attendee').notNull(),
   onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
@@ -46,8 +46,62 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (table) => ({
-  emailIdx: index('users_email_idx').on(table.email),
+  emailIdx: uniqueIndex('users_email_idx').on(table.email),
 }));
+
+// --- Sign-in. Better Auth reads and writes these four tables, see lib/better-auth.ts. ---
+
+export const authSessions = pgTable('auth_sessions', {
+  id: text('id').primaryKey(),
+  token: text('token').notNull().unique(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => ({
+  userIdx: index('auth_sessions_user_idx').on(table.userId),
+})).enableRLS();
+
+/** One row per way to sign in: a password (hashed) or Google. */
+export const authAccounts = pgTable('auth_accounts', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  providerId: text('provider_id').notNull(),
+  accountId: text('account_id').notNull(),
+  password: text('password'),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at'),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+  scope: text('scope'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => ({
+  userIdx: index('auth_accounts_user_idx').on(table.userId),
+  providerIdx: uniqueIndex('auth_accounts_provider_idx').on(table.providerId, table.accountId),
+})).enableRLS();
+
+export const authVerifications = pgTable('auth_verifications', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => ({
+  identifierIdx: index('auth_verifications_identifier_idx').on(table.identifier),
+})).enableRLS();
+
+export const authRateLimits = pgTable('auth_rate_limits', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+}).enableRLS();
+
 // --- Eventra Core Features ---
 
 export const events = pgTable('events', {

@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { events, tickets, users, waitlist } from '@/lib/db/schema';
 import { eq, desc, and, or, ilike, inArray, sql, getTableColumns, asc, gte, arrayContains } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { canViewEvent, requireEventOwner, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { canViewEvent, requireEventOwner, validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { auth } from '@/lib/auth';
 import { generateEmbedding } from '@/lib/ai';
 import { RRule } from 'rrule';
@@ -175,7 +175,7 @@ import { slugify } from '@/core/utils/slugify';
  * Create a new event
  */
 export async function createEvent(rawInput: any): Promise<ActionResponse<any>> {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   
   const validated = eventSchema.safeParse(rawInput);
   if (!validated.success) {
@@ -447,7 +447,7 @@ async function updateEventEmbedding(eventId: string) {
 
 /** Every event the signed-in organizer runs, alone or with others, in any state. Newest first. */
 export async function getManagedEvents() {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   return db
     .select(eventColumns)
     .from(events)

@@ -3,34 +3,6 @@ import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { cn } from '@/core/utils/utils';
 
-/** Styles for the Clerk forms, so they follow our tokens in light and dark. */
-export const AUTH_APPEARANCE = {
-  variables: { borderRadius: '8px', fontFamily: 'inherit' },
-  elements: {
-    rootBox: 'w-full',
-    cardBox: 'w-full max-w-none rounded-xl border border-border bg-card shadow-none',
-    card: 'bg-card shadow-none',
-    footer: 'bg-none bg-card',
-    // The page says it already.
-    header: 'hidden',
-    socialButtonsBlockButton: 'h-10 border border-input bg-card text-foreground shadow-none hover:bg-muted',
-    socialButtonsBlockButtonText: 'text-body-sm font-medium text-foreground',
-    dividerLine: 'bg-border',
-    dividerText: 'text-caption text-muted-foreground',
-    formFieldLabel: 'text-body-sm font-medium text-foreground',
-    formFieldInput: 'h-10 border border-input bg-card text-body-sm text-foreground shadow-none',
-    formFieldInputShowPasswordButton: 'text-muted-foreground',
-    formFieldHintText: 'text-muted-foreground',
-    formButtonPrimary: 'h-10 bg-primary text-body-sm font-medium normal-case text-primary-foreground shadow-none hover:bg-primary/90 after:hidden',
-    footerActionText: 'text-body-sm text-muted-foreground',
-    footerActionLink: 'text-body-sm font-medium text-foreground underline underline-offset-4 hover:text-brand',
-    identityPreviewText: 'text-foreground',
-    identityPreviewEditButton: 'text-foreground',
-    formResendCodeLink: 'text-foreground underline',
-    otpCodeFieldInput: 'border border-input bg-card text-foreground',
-  },
-};
-
 function Home({ className }: { className: string }) {
   return <Link href="/" className={cn('w-fit items-center gap-2', className)}><Logo iconClassName="h-8 w-8" /><span className="font-poster text-[24px] uppercase leading-none text-notion-ink">Eventra</span></Link>;
 }

@@ -1,21 +1,21 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { auth, currentUser } from '@clerk/nextjs/server';
 import { Logo } from '@/components/brand/logo';
 import { OnboardingWizard } from '@/features/auth/onboarding-wizard';
+import { authServer } from '@/lib/better-auth';
 
 export const metadata: Metadata = { title: 'Your profile' };
 
 export default async function OnboardingPage() {
-  const { userId } = await auth();
-  if (!userId) redirect('/login');
-  const clerkUser = await currentUser();
-  if (clerkUser?.publicMetadata?.onboardingCompleted) redirect('/home');
+  const session = await authServer.api.getSession({ headers: await headers(), query: { disableRefresh: true } });
+  if (!session) redirect('/login');
+  if (session.user.onboardingCompleted) redirect('/home');
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-10 md:py-16">
       <Logo showText />
-      <OnboardingWizard name={clerkUser?.fullName ?? ''} />
+      <OnboardingWizard name={session.user.name} />
     </main>
   );
 }

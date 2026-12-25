@@ -1,11 +1,12 @@
 'use server';
 
+import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
 import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
 import { eq, and, desc, ne, sql, lt } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { validateRole, requireAuth } from '@/lib/auth-utils';
+import { requireAuth } from '@/lib/auth-utils';
 import { z } from 'zod';
 import { FEATURE_OFF, isEnabled } from '@/lib/settings';
 
@@ -56,7 +57,7 @@ async function canAccessCommunity(communityId: string) {
   if (!userId) return false;
   if (await getMembership(communityId, userId)) return true;
   const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { role: true } });
-  return user?.role === 'admin';
+  return can(user?.role, 'manage_platform');
 }
 
 async function canAccessPost(postId: string) {
@@ -71,7 +72,7 @@ async function canAccessPost(postId: string) {
  * Create a new community
  */
 export async function createCommunity(rawInput: any) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
   const validated = communitySchema.safeParse(rawInput);
   
   if (!validated.success) {
@@ -119,7 +120,7 @@ export async function createCommunity(rawInput: any) {
  * Join a community
  */
 export async function joinCommunity(communityId: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     const existing = await db
@@ -213,7 +214,7 @@ export async function respondToJoinRequest(communityId: string, requesterId: str
  * Create a post
  */
 export async function createPost(rawInput: any) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
   if (!(await isEnabled('feedEnabled'))) return { success: false, error: FEATURE_OFF };
   const validated = postSchema.safeParse(rawInput);
 
@@ -262,7 +263,7 @@ export async function createPost(rawInput: any) {
  * Like a post, or take the like back
  */
 export async function likePost(postId: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     if (!(await canAccessPost(postId))) return { success: false, error: 'Post not found' };
@@ -289,7 +290,7 @@ export async function likePost(postId: string) {
  * Create a comment
  */
 export async function createComment(rawInput: any) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
   if (!(await isEnabled('feedEnabled'))) return { success: false, error: FEATURE_OFF };
   const validated = commentSchema.safeParse(rawInput);
 
@@ -518,14 +519,14 @@ export async function getMyCommunityStatus(communityId: string): Promise<'member
 }
 
 export async function updatePost(postId: string, content: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     const existing = await db.query.posts.findFirst({ where: eq(posts.id, postId) });
     if (!existing) return { success: false, error: 'Post not found' };
 
     const isOwner = existing.authorId === user.id;
-    const isAdmin = (user as any).role === 'admin';
+    const isAdmin = can(user.role, 'manage_platform');
     if (!isOwner && !isAdmin) return { success: false, error: 'Unauthorized' };
 
     const [updated] = await db
@@ -543,14 +544,14 @@ export async function updatePost(postId: string, content: string) {
 }
 
 export async function deletePost(postId: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     const existing = await db.query.posts.findFirst({ where: eq(posts.id, postId) });
     if (!existing) return { success: false, error: 'Post not found' };
 
     const isOwner = existing.authorId === user.id;
-    const isAdmin = (user as any).role === 'admin';
+    const isAdmin = can(user.role, 'manage_platform');
     if (!isOwner && !isAdmin) return { success: false, error: 'Unauthorized' };
 
     await db.delete(posts).where(eq(posts.id, postId));
@@ -563,7 +564,7 @@ export async function deletePost(postId: string) {
 }
 
 export async function flagPost(postId: string, reason: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     await logActivity({

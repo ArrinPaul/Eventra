@@ -5,7 +5,6 @@ import { Toaster } from '@/components/ui/toaster';
 import { NotificationWatcher } from '@/features/notifications/notification-watcher';
 import { Anton, Archivo, IBM_Plex_Mono } from 'next/font/google';
 import { baseMetadata, viewport as seoViewport, generateOrganizationSchema } from '@/core/services/seo';
-import { ClerkProvider } from '@clerk/nextjs';
 
 const fontSans = Archivo({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const fontMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
@@ -28,14 +27,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const organizationSchema = generateOrganizationSchema();
-  const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-
-  if (!publishableKey) {
-    console.error('CRITICAL: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is missing from environment variables.');
-  }
 
   return (
-    <ClerkProvider publishableKey={publishableKey}>
       <html lang="en" suppressHydrationWarning className={`${fontSans.variable} ${fontMono.variable} ${fontPoster.variable}`}>
         <head>
           <script
@@ -51,6 +44,5 @@ export default function RootLayout({
           </Providers>
         </body>
       </html>
-    </ClerkProvider>
   );
 }

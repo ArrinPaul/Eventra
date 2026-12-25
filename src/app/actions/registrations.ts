@@ -1,12 +1,13 @@
 'use server';
 
+import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
 import { tickets, events, waitlist, ticketTiers, users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
 import { randomBytes } from 'crypto';
 import { eq, and, count, desc, lt, ne, or, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { canViewEvent, requireAuth, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { canViewEvent, requireAuth, validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { autoPromoteFromWaitlist, isQueued } from '@/lib/waitlist';
 import { LIVE_STATUSES } from '@/lib/event-options';
@@ -85,7 +86,7 @@ async function issueTicket(
  * Register a user for an event (Create a ticket or join waitlist)
  */
 export async function registerForEvent(eventId: string) {
-  const user = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const user = await requireAuth();
 
   try {
     // Rate limit: 5 registrations per minute per user
@@ -394,7 +395,7 @@ export async function cancelRegistration(ticketId: string) {
     });
 
     if (!ticket) return { success: false, error: 'Ticket not found' };
-    if (ticket.userId !== user.id && (user as any).role !== 'admin') {
+    if (ticket.userId !== user.id && !can(user.role, 'manage_platform')) {
       return { success: false, error: 'Unauthorized' };
     }
 
@@ -519,7 +520,7 @@ export async function getUserRegistrations() {
  * Bulk import attendees (guests) for an event
  */
 export async function importAttendees(eventId: string, guestList: { email: string, name?: string }[]) {
-  const user = await validateRole(['organizer', 'admin']);
+  const user = await requirePermission('run_events');
   await validateEventOwnership(eventId);
   
   try {

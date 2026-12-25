@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { events, tickets, users, ticketTiers } from '@/lib/db/schema';
 import { and, eq, desc, inArray } from 'drizzle-orm';
-import { requireAuth, validateRole, validateEventOwnership } from '@/lib/auth-utils';
+import { requireAuth, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { generateQrPayload } from '@/core/utils/crypto';
 import { BadgeAttendeeData } from '@/core/utils/badge-generator';

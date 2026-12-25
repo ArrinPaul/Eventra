@@ -1,6 +1,6 @@
 'use server';
 
-import { validateRole } from '@/lib/auth-utils';
+import { requireAuth } from '@/lib/auth-utils';
 import { aiModerationFlow } from '@/lib/ai';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
@@ -9,7 +9,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
  */
 export async function moderateContent(content: string) {
   // Guard: Authenticated
-  const moderator = await validateRole(['attendee', 'organizer', 'admin', 'professional', 'student', 'speaker', 'vendor']);
+  const moderator = await requireAuth();
   try {
     await enforceRateLimit({ userId: moderator.id, scope: 'ai:moderate', limit: 30 });
   } catch {

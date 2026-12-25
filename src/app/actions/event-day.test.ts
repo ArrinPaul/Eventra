@@ -9,11 +9,7 @@ vi.mock('@/lib/db', async () => (await import('@/test/db')).createTestDb());
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('@clerk/nextjs/server', () => ({
-  auth: async () => ({ userId: session.userId }),
-  currentUser: async () => null,
-  clerkClient: async () => ({ users: { updateUserMetadata: async () => {} } }),
-}));
+vi.mock('@/lib/better-auth', () => ({ authServer: { api: { getSession: async () => (session.userId ? { user: { id: session.userId } } : null) } } }));
 vi.mock('@/lib/ai', () => ({ certificatePersonalizedMessageFlow: ai.certificate }));
 vi.mock('@/core/services/email', () => ({
   sendBulkEmail,

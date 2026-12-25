@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { events } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
-import { validateRole } from '@/lib/auth-utils';
+import { requirePermission } from '@/lib/auth-utils';
 import { generateEmbedding } from '@/lib/ai';
 import { revalidatePath } from 'next/cache';
 import { slugify } from '@/core/utils/slugify';
@@ -14,7 +14,7 @@ import { fetchPublicPage } from '@/lib/public-url';
  * Extract Metadata from a URL (Proof of Concept Scraper)
  */
 export async function scrapeEventMetadata(url: string) {
-  const admin = await validateRole(['admin']);
+  const admin = await requirePermission('manage_platform');
   // This fetches a caller-supplied URL from the server, so keep it slow.
   // Throws rather than returning a result: the success path returns bare
   // metadata and the caller already handles thrown errors.
@@ -93,7 +93,7 @@ export async function ingestExternalEvent(data: {
   startDate: string;
   endDate: string;
 }) {
-  const user = await validateRole(['admin']);
+  const user = await requirePermission('manage_platform');
   
   try {
     const slug = `${slugify(data.title)}-${Math.random().toString(36).substring(2, 7)}`;

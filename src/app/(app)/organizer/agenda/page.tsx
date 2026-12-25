@@ -5,12 +5,12 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { EventPicker } from '@/components/shared/event-picker';
 import { AgendaManager } from '@/features/organizer/agenda-manager';
 import { nextEvent } from '@/core/utils/next-event';
-import { requireRoleOrRedirect } from '@/lib/auth-utils';
+import { requirePermissionOrRedirect } from '@/lib/auth-utils';
 
 export const metadata: Metadata = { title: 'Sessions' };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
-  await requireRoleOrRedirect(['organizer', 'admin']);
+  await requirePermissionOrRedirect('run_events');
   const { eventId } = await searchParams;
   const events = await getManagedEvents();
   const event = events.find((e) => e.id === eventId) ?? nextEvent(events);
