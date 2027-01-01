@@ -51,7 +51,7 @@ export function WaitlistManagerClient({ eventId, freeSeats }: { eventId: string;
             <div className="min-w-0 flex-1"><Person name={entry.user.name} image={entry.user.image} detail={entry.user.email} /></div>
             {entry.status === 'waiting'
               ? <Button size="sm" variant="outline" onClick={() => offer(entry.user.id)} disabled={busy !== null}>Offer a seat</Button>
-              : <Badge variant="secondary">{entry.status === 'promoted' ? 'Seat offered' : entry.status}</Badge>}
+              : <Badge variant="secondary">{['reserved', 'promoted'].includes(entry.status) ? 'Seat offered' : entry.status}</Badge>}
           </li>
         ))}
       </ul>

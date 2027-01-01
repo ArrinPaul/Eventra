@@ -25,7 +25,8 @@ export const test = base.extend<{ as: OpenAs }>({
       page.on('response', async (r) => {
         if (r.status() < 500 || !r.url().startsWith(baseURL!)) return;
         // A refusal with a reason for the person (src/lib/reason.ts) also travels as a 500.
-        if (!(await r.text().catch(() => '')).includes('"digest":"say:')) problems.push(`${r.status()} from ${r.request().method()} ${r.url()}`);
+        const body = await r.text().catch((e: Error) => `no body: ${e.message}`);
+        if (!body.includes('"digest":"say:')) problems.push(`${r.status()} from ${r.request().method()} ${r.url()} ${body.slice(0, 200)}`);
       });
       return page;
     });
