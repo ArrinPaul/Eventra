@@ -34,4 +34,4 @@ export async function setSwitch(page: Page, label: string, on: boolean) {
 
 /** The value next to a label in the admin's number boxes and status lists. */
 export const figure = (page: Page, label: string) =>
-  page.getByRole('term').filter({ hasText: label }).locator('xpath=following-sibling::dd[1]');
+  page.getByRole('term').filter({ hasText: new RegExp('^' + label) }).locator('xpath=following-sibling::dd[1]');

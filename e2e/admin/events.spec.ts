@@ -55,7 +55,7 @@ test('an admin puts a taken-down event back, and visitors see it again', async (
     await row.getByRole('button', { name: 'Put back', exact: true }).click();
     await expectToast(page, 'The event is back');
     expect(await status()).toBe('published');
-    await expect(row).toHaveCount(0);
+    await expect(row).toContainText('Published');
 
     await page.getByRole('combobox', { name: 'Which events' }).click();
     await page.getByRole('option', { name: 'All events', exact: true }).click();
