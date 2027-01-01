@@ -172,7 +172,7 @@ export async function generateFullEventReport(eventId: string) {
     const report = {
       title: `After Action Report: ${event.title}`,
       generatedAt: new Date().toISOString(),
-      executiveSummary: summary.summary,
+      executiveSummary: summary.summary || 'No summary was written.',
       kpis: {
         totalAttendees: event.registeredCount,
         capacityUtilization: event.capacity > 0 ? (event.registeredCount / event.capacity * 100).toFixed(1) : '0',
@@ -221,6 +221,8 @@ export async function generateEventSummary(eventId: string) {
         attendeeCount: event.registeredCount,
         feedback: feedbackComments,
       });
+
+      if (!summary) throw new Error('The AI wrote nothing');
 
       return {
         success: true, 
