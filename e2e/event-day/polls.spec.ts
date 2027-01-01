@@ -13,7 +13,7 @@ test('the organizer starts a poll, and it is there after a reload', async ({ as 
   const page = await as('org');
   await pollsTab(page);
   await page.getByRole('button', { name: 'New poll', exact: true }).click();
-  await page.getByLabel('Question').fill(question);
+  await page.getByPlaceholder('Which session should we repeat?').fill(question);
   await page.getByLabel('Answer 1').fill('Rust');
   await page.getByLabel('Answer 2').fill('Design');
   await page.getByRole('button', { name: 'Start poll', exact: true }).click();
@@ -29,7 +29,7 @@ test('a poll needs a question and two answers', async ({ as }) => {
   await page.getByRole('button', { name: 'New poll', exact: true }).click();
   await page.getByLabel('Answer 1').fill('Only one');
   await page.getByRole('button', { name: 'Start poll', exact: true }).click();
-  await expect(page.getByLabel('Question')).toHaveJSProperty('validity.valid', false);
+  await expect(page.getByPlaceholder('Which session should we repeat?')).toHaveJSProperty('validity.valid', false);
   await expect(page.getByLabel('Answer 2')).toHaveJSProperty('validity.valid', false);
 });
 
@@ -40,7 +40,7 @@ test('more answers can be added, and a new poll can be cancelled', async ({ as }
   await page.getByRole('button', { name: 'Add an answer', exact: true }).click();
   await expect(page.getByLabel('Answer 3')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByLabel('Question')).toHaveCount(0);
+  await expect(page.getByPlaceholder('Which session should we repeat?')).toHaveCount(0);
 });
 
 test('a guest votes, sees the result, and cannot vote twice', async ({ as }) => {
@@ -48,7 +48,7 @@ test('a guest votes, sees the result, and cannot vote twice', async ({ as }) => 
   const organizer = await as('org');
   await pollsTab(organizer);
   await organizer.getByRole('button', { name: 'New poll', exact: true }).click();
-  await organizer.getByLabel('Question').fill(question);
+  await organizer.getByPlaceholder('Which session should we repeat?').fill(question);
   await organizer.getByLabel('Answer 1').fill('Lunch');
   await organizer.getByLabel('Answer 2').fill('Coffee');
   await organizer.getByRole('button', { name: 'Start poll', exact: true }).click();
@@ -71,7 +71,7 @@ test('the organizer sees the results, closes the poll and reopens it', async ({ 
   await pollsTab(organizer);
   const question = `Tea or water ${Date.now()}?`;
   await organizer.getByRole('button', { name: 'New poll', exact: true }).click();
-  await organizer.getByLabel('Question').fill(question);
+  await organizer.getByPlaceholder('Which session should we repeat?').fill(question);
   await organizer.getByLabel('Answer 1').fill('Tea');
   await organizer.getByLabel('Answer 2').fill('Water');
   await organizer.getByRole('button', { name: 'Start poll', exact: true }).click();
@@ -90,7 +90,7 @@ test('the organizer deletes a poll', async ({ as }) => {
   await pollsTab(organizer);
   const question = `Delete me ${Date.now()}`;
   await organizer.getByRole('button', { name: 'New poll', exact: true }).click();
-  await organizer.getByLabel('Question').fill(question);
+  await organizer.getByPlaceholder('Which session should we repeat?').fill(question);
   await organizer.getByLabel('Answer 1').fill('Yes');
   await organizer.getByLabel('Answer 2').fill('No');
   await organizer.getByRole('button', { name: 'Start poll', exact: true }).click();
