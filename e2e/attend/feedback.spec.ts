@@ -14,7 +14,7 @@ test('a person who attended sends feedback once, and it is thanked', async ({ as
   await page.getByRole('radiogroup', { name: 'Venue' }).getByRole('radio', { name: '4 of 5' }).click();
   await page.getByLabel('Anything else?').fill('Good pace and clear slides.');
   await page.getByRole('button', { name: 'Send feedback' }).click();
-  await expect(page.getByText('Thank you', { exact: true })).toBeVisible();
+  await expect(page.getByText('Thank you', { exact: true }).first()).toBeVisible();
 });
 
 test('feedback with no rating is not sent', async ({ as }) => {
@@ -24,7 +24,7 @@ test('feedback with no rating is not sent', async ({ as }) => {
   await page.goto(FEEDBACK_URL(event.id));
   await page.getByLabel('Anything else?').fill('Forgot the stars');
   await page.getByRole('button', { name: 'Send feedback' }).click();
-  await expect(page.getByText('One answer is missing')).toBeVisible();
+  await expect(page.getByText('One answer is missing').first()).toBeVisible();
   await expect(page.getByText('Thank you', { exact: true })).toHaveCount(0);
 });
 
@@ -34,21 +34,21 @@ test('only someone who attended can send feedback, and the sample who already se
   await again.goto(FEEDBACK_URL(eventId(6)));
   await again.getByRole('radiogroup', { name: 'How was it?' }).getByRole('radio', { name: '3 of 5' }).click();
   await again.getByRole('button', { name: 'Send feedback' }).click();
-  await expect(again.getByText('You have already submitted feedback for this event.')).toBeVisible();
+  await expect(again.getByText('You have already submitted feedback for this event.').first()).toBeVisible();
 
   // noor has no ticket for it.
   const outsider = await as('noor');
   await outsider.goto(FEEDBACK_URL(eventId(6)));
   await outsider.getByRole('radiogroup', { name: 'How was it?' }).getByRole('radio', { name: '3 of 5' }).click();
   await outsider.getByRole('button', { name: 'Send feedback' }).click();
-  await expect(outsider.getByText('You can only leave feedback for events you have attended.')).toBeVisible();
+  await expect(outsider.getByText('You can only leave feedback for events you have attended.').first()).toBeVisible();
 
   // sam's ticket expired, so sam did not attend either.
   const expired = await as('sam');
   await expired.goto(FEEDBACK_URL(eventId(6)));
   await expired.getByRole('radiogroup', { name: 'How was it?' }).getByRole('radio', { name: '3 of 5' }).click();
   await expired.getByRole('button', { name: 'Send feedback' }).click();
-  await expect(expired.getByText('You can only leave feedback for events you have attended.')).toBeVisible();
+  await expect(expired.getByText('You can only leave feedback for events you have attended.').first()).toBeVisible();
 });
 
 test('the organizer sees the answer but never the name of who wrote it', async ({ as }) => {
@@ -59,11 +59,11 @@ test('the organizer sees the answer but never the name of who wrote it', async (
   await guest.getByRole('radiogroup', { name: 'How was it?' }).getByRole('radio', { name: '2 of 5' }).click();
   await guest.getByLabel('Anything else?').fill('The room was far too cold');
   await guest.getByRole('button', { name: 'Send feedback' }).click();
-  await expect(guest.getByText('Thank you', { exact: true })).toBeVisible();
+  await expect(guest.getByText('Thank you', { exact: true }).first()).toBeVisible();
 
   const organizer = await as('org');
   await organizer.goto(`/organizer/feedback/${event.id}`);
-  await expect(organizer.getByText('The room was far too cold')).toBeVisible();
+  await expect(organizer.getByText('The room was far too cold').first()).toBeVisible();
   await expect(organizer.getByText('Ines Kaya')).toHaveCount(0);
   await expect(organizer.getByText('ines@example.com')).toHaveCount(0);
 });

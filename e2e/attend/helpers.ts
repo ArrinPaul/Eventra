@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import type { Page } from '@playwright/test';
 import { sql } from '../seed';
 
 const H = 3_600_000, D = 24 * H;
@@ -27,3 +28,6 @@ export async function registeredCount(eventId: string): Promise<number> {
   const [row] = await sql<{ registered_count: number }[]>`select registered_count from events where id = ${eventId}`;
   return row.registered_count;
 }
+
+/** The card of one event on /tickets and /my-events, where people have several. */
+export const card = (page: Page, title: string) => page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) });

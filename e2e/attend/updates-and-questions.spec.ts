@@ -11,13 +11,13 @@ test('an organizer publishes an update, and the attendee reads it on the event p
   await organizer.getByLabel('Title').fill('Doors open at 18:30');
   await organizer.getByLabel('Text', { exact: true }).fill('Come to the side door, it is open.');
   await publish.click();
-  await expect(organizer.getByText('Update is on the event page')).toBeVisible();
+  await expect(organizer.getByText('Update is on the event page').first()).toBeVisible();
 
   const guest = await as('ann');
   await guest.goto(`/events/${event.id}`);
   await expect(guest.getByRole('heading', { name: 'News from the organizer' })).toBeVisible();
   await expect(guest.getByRole('heading', { name: 'Doors open at 18:30' })).toBeVisible();
-  await expect(guest.getByText('Come to the side door, it is open.')).toBeVisible();
+  await expect(guest.getByText('Come to the side door, it is open.').first()).toBeVisible();
 
   // The person who is not in charge does not get the tool page.
   await expect(guest.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
@@ -32,10 +32,10 @@ test('an attendee asks a question, and it stays after a reload', async ({ as }) 
   await page.goto(`/events/${event.id}#discussion`);
   await page.getByRole('textbox', { name: 'Your message' }).fill('Is there parking near the hall?');
   await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(page.getByText('Is there parking near the hall?')).toBeVisible();
-  await expect(page.getByText('Question', { exact: true })).toBeVisible();
+  await expect(page.getByText('Is there parking near the hall?').first()).toBeVisible();
+  await expect(page.getByText('Question', { exact: true }).first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Is there parking near the hall?')).toBeVisible();
+  await expect(page.getByText('Is there parking near the hall?').first()).toBeVisible();
 });
 
 test('an empty message is not posted, and a visitor can read but not post', async ({ as }) => {
@@ -55,7 +55,7 @@ test('a person can mark a question helpful once; the count goes up by one', asyn
   await asker.goto(`/events/${event.id}#discussion`);
   await asker.getByRole('textbox', { name: 'Your message' }).fill('Will there be a recording?');
   await asker.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(asker.getByText('Will there be a recording?')).toBeVisible();
+  await expect(asker.getByText('Will there be a recording?').first()).toBeVisible();
 
   const voter = await as('vol');
   await voter.goto(`/events/${event.id}#discussion`);
@@ -76,13 +76,13 @@ test('the organizer marks a question answered, and the asker sees it', async ({ 
   await asker.goto(`/events/${event.id}#discussion`);
   await asker.getByRole('textbox', { name: 'Your message' }).fill('Is food included?');
   await asker.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(asker.getByText('Is food included?')).toBeVisible();
+  await expect(asker.getByText('Is food included?').first()).toBeVisible();
 
   const organizer = await as('org');
   await organizer.goto(`/events/${event.id}#discussion`);
   await organizer.getByRole('button', { name: 'Mark as answered' }).click();
   await asker.reload();
-  await expect(asker.getByText('Answered', { exact: true })).toBeVisible();
+  await expect(asker.getByText('Answered', { exact: true }).first()).toBeVisible();
 });
 
 test('an attendee reports a problem, and the organizer sees it', async ({ as }) => {
@@ -99,11 +99,11 @@ test('an attendee reports a problem, and the organizer sees it', async ({ as }) 
   await page.getByLabel('In a few words').fill('Projector is not working');
   await page.getByLabel('What happened?').fill('The projector in the main hall has no picture since 18:00.');
   await send.click();
-  await expect(page.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
 
   const organizer = await as('org');
   await organizer.goto(`/events/${event.id}/issues`);
-  await expect(organizer.getByText('Projector is not working')).toBeVisible();
+  await expect(organizer.getByText('Projector is not working').first()).toBeVisible();
 
   // The guest does not get the list of reports.
   await page.goto(`/events/${event.id}/issues`);

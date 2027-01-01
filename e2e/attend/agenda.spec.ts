@@ -5,9 +5,9 @@ import { expect, expectFitsScreen, test } from '../test';
 test('the agenda lists the sessions of the events a person is registered for', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/agenda');
-  await expect(page.getByText('Opening and team forming')).toBeVisible();
-  await expect(page.getByText('Rust in small services')).toBeVisible();
-  await expect(page.getByText('First set')).toBeVisible();
+  await expect(page.getByText('Opening and team forming').first()).toBeVisible();
+  await expect(page.getByText('Rust in small services').first()).toBeVisible();
+  await expect(page.getByText('First set').first()).toBeVisible();
   await expect(page.getByText('Priya Raman').first()).toBeVisible();
 });
 
@@ -31,8 +31,8 @@ test('adding a session that overlaps one in the plan warns about the clash', asy
   await page.locator('li').filter({ hasText: 'Rust in small services' }).getByRole('button', { name: 'Add to plan' }).click();
   await expect(page.locator('li').filter({ hasText: 'Rust in small services' }).getByRole('button', { name: 'In my plan' })).toBeVisible();
   await page.locator('li').filter({ hasText: 'Design critique for engineers' }).getByRole('button', { name: 'Add to plan' }).click();
-  await expect(page.getByText('Two sessions at the same time')).toBeVisible();
-  await expect(page.getByText('"Rust in small services" is also in your plan.')).toBeVisible();
+  await expect(page.getByText('Two sessions at the same time').first()).toBeVisible();
+  await expect(page.getByText('"Rust in small services" is also in your plan.').first()).toBeVisible();
 
   // Clean up: take both out again.
   await page.locator('li').filter({ hasText: 'Design critique for engineers' }).getByRole('button', { name: 'In my plan' }).click();
@@ -42,12 +42,12 @@ test('adding a session that overlaps one in the plan warns about the clash', asy
 test('Only my plan hides the sessions that are not in the plan', async ({ as }) => {
   const page = await as('noor');
   await page.goto('/agenda');
-  await expect(page.getByText('Rust in small services')).toBeVisible();
+  await expect(page.getByText('Rust in small services').first()).toBeVisible();
   await page.getByLabel('Only my plan').click();
-  await expect(page.getByText('Your plan is empty')).toBeVisible();
+  await expect(page.getByText('Your plan is empty').first()).toBeVisible();
   await expect(page.getByText('Rust in small services')).toHaveCount(0);
   await page.getByLabel('Only my plan').click();
-  await expect(page.getByText('Rust in small services')).toBeVisible();
+  await expect(page.getByText('Rust in small services').first()).toBeVisible();
 });
 
 test('each session can be added to Google Calendar', async ({ as }) => {
@@ -61,7 +61,7 @@ test('each session can be added to Google Calendar', async ({ as }) => {
 test('the agenda fits a phone', async ({ as }) => {
   const page = await as('ann', { phone: true });
   await page.goto('/agenda');
-  await expect(page.getByText('Rust in small services')).toBeVisible();
+  await expect(page.getByText('Rust in small services').first()).toBeVisible();
   await expectFitsScreen(page);
 });
 

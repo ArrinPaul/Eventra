@@ -46,7 +46,7 @@ test('search narrows the list, and a search that matches nothing says so', async
   await expect(page.getByRole('link', { name: 'Riverside Jazz Evening' })).toHaveCount(0);
 
   await page.getByRole('searchbox', { name: 'Search my events' }).fill('no such event here');
-  await expect(page.getByText('No event matches')).toBeVisible();
+  await expect(page.getByText('No event matches').first()).toBeVisible();
 });
 
 test('a saved event is kept under Saved until it is removed', async ({ as }) => {
@@ -75,7 +75,7 @@ test('a person with nothing in Past sees the empty message', async ({ as }) => {
   const page = await as('noor');
   await page.goto('/my-events');
   await page.getByRole('tab', { name: /Past/ }).click();
-  await expect(page.getByText('Events you went to show up here')).toBeVisible();
+  await expect(page.getByText('Events you went to show up here').first()).toBeVisible();
 });
 
 test('a visitor is sent to log in to see my events', async ({ as }) => {

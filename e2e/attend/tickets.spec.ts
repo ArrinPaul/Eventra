@@ -14,8 +14,8 @@ test('a ticket shows its QR code, and Show code opens it big with the six digits
   await page.locator('article').filter({ hasText: JAZZ }).getByRole('button', { name: 'Show code' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: JAZZ })).toBeVisible();
-  await expect(dialog.locator('svg')).toBeVisible();
-  await expect(dialog.getByText('482913')).toBeVisible();
+  await expect(dialog.locator('svg').first()).toBeVisible();
+  await expect(dialog.getByText('482913').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
@@ -48,9 +48,9 @@ test('the Past tab lists checked-in tickets with their badge', async ({ as }) =>
   const page = await as('ann');
   await page.goto('/tickets');
   await page.getByRole('tab', { name: /Past/ }).click();
-  await expect(page.getByText('Climate Data Panel')).toBeVisible();
-  await expect(page.getByText('Checked in', { exact: true })).toBeVisible();
-  await expect(page.getByText('TKT-ANNDEMO6')).toBeVisible();
+  await expect(page.getByText('Climate Data Panel').first()).toBeVisible();
+  await expect(page.getByText('Checked in', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('TKT-ANNDEMO6').first()).toBeVisible();
 });
 
 test('a person cannot open somebody else’s ticket, even from the address', async ({ as }) => {

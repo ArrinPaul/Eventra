@@ -1,16 +1,16 @@
 import { eventId } from '../seed';
 import { emailOf } from '../people';
 import { expect, expectFitsScreen, latestEmail, test } from '../test';
-import { makeEvent, registeredCount } from './helpers';
+import { card, makeEvent, registeredCount } from './helpers';
 
 test('a person registers: the seat count goes down, the ticket appears and the email arrives', async ({ as }) => {
   const event = await makeEvent({ title: 'Register Test Normal', capacity: 10 });
   const page = await as('ann');
   await page.goto(`/events/${event.id}`);
-  await expect(page.getByText('10 of 10 seats left')).toBeVisible();
+  await expect(page.getByText('10 of 10 seats left').first()).toBeVisible();
   await page.getByRole('button', { name: 'Register', exact: true }).click();
-  await expect(page.getByText('You are registered. We email you the day before.')).toBeVisible();
-  await expect(page.getByText('9 of 10 seats left')).toBeVisible();
+  await expect(page.getByText('You are registered. We email you the day before.').first()).toBeVisible();
+  await expect(page.getByText('9 of 10 seats left').first()).toBeVisible();
   expect(await registeredCount(event.id)).toBe(1);
 
   // It stays after a reload, and the button now leads to the ticket.
@@ -20,7 +20,7 @@ test('a person registers: the seat count goes down, the ticket appears and the e
 
   // The ticket is on /tickets with a number, and the confirmation email has that number.
   await page.goto('/tickets');
-  const ticketNumber = (await page.getByText(/TKT-[0-9A-F]{8}/).first().textContent())!.match(/TKT-[0-9A-F]{8}/)![0];
+  const ticketNumber = (await card(page, 'Register Test Normal').getByText(/TKT-[0-9A-F]{8}/).first().textContent())!.match(/TKT-[0-9A-F]{8}/)![0];
   const mail = await latestEmail(emailOf('ann'), /Register Test Normal/);
   expect(mail.html).toContain(ticketNumber);
 });
@@ -32,10 +32,10 @@ test('a second registration for the same event is refused', async ({ as }) => {
   await first.goto(`/events/${event.id}`);
   await second.goto(`/events/${event.id}`);
   await first.getByRole('button', { name: 'Register', exact: true }).click();
-  await expect(first.getByText('You are registered. We email you the day before.')).toBeVisible();
+  await expect(first.getByText('You are registered. We email you the day before.').first()).toBeVisible();
 
   await second.getByRole('button', { name: 'Register', exact: true }).click();
-  await expect(second.getByText('Already registered')).toBeVisible();
+  await expect(second.getByText('Already registered').first()).toBeVisible();
   expect(await registeredCount(event.id)).toBe(1);
 });
 

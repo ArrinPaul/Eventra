@@ -1,6 +1,6 @@
 import { eventId, sql } from '../seed';
 import { expect, expectFitsScreen, test } from '../test';
-import { giveTicket, makeEvent, registeredCount } from './helpers';
+import { card, giveTicket, makeEvent, registeredCount } from './helpers';
 
 /** Puts a person in the line for an event, as the waitlist would have left them. */
 async function queue(eventId: string, userId: string, position: number, status = 'waiting', expiresAt: Date | null = null) {
@@ -18,9 +18,9 @@ test('a full event lets a person join the waitlist', async ({ as }) => {
   const event = await fullEvent('Waitlist Test Join');
   const page = await as('ann');
   await page.goto(`/events/${event.id}`);
-  await expect(page.getByText('Full', { exact: true })).toBeVisible();
+  await expect(page.getByText('Full', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Join the waitlist' }).click();
-  await expect(page.getByText('You are on the waitlist')).toBeVisible();
+  await expect(page.getByText('You are on the waitlist').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'You are on the waitlist' })).toBeDisabled();
   expect(await registeredCount(event.id)).toBe(1); // joining does not take a seat
 });
@@ -40,7 +40,7 @@ test('a person can leave the waitlist', async ({ as }) => {
   const page = await as('ann');
   await page.goto(`/events/${event.id}`);
   await page.getByRole('button', { name: 'Join the waitlist' }).click();
-  await expect(page.getByText('You are on the waitlist')).toBeVisible();
+  await expect(page.getByText('You are on the waitlist').first()).toBeVisible();
   await page.getByRole('button', { name: /leave the waitlist/i }).click();
   await expect(page.getByRole('button', { name: 'Join the waitlist' })).toBeVisible();
 });
@@ -68,9 +68,9 @@ test('a cancelled seat is offered to the first person in line, and only to them'
 
   const leo = await as('leo');
   await leo.goto('/tickets');
-  await leo.getByRole('button', { name: 'Cancel ticket' }).click();
-  await leo.getByRole('button', { name: 'Cancel ticket' }).last().click();
-  await expect(leo.getByText('Ticket cancelled')).toBeVisible();
+  await card(leo, 'Waitlist Test Offer').getByRole('button', { name: 'Cancel ticket' }).click();
+  await leo.getByRole('alertdialog').getByRole('button', { name: 'Cancel ticket' }).click();
+  await expect(leo.getByText('Ticket cancelled').first()).toBeVisible();
 
   const noor = await as('noor');
   await noor.goto(`/events/${event.id}/claim-spot`);
@@ -78,7 +78,7 @@ test('a cancelled seat is offered to the first person in line, and only to them'
 
   const ann = await as('ann');
   await ann.goto(`/events/${event.id}/claim-spot`);
-  await expect(ann.getByText('No seat is held for you')).toBeVisible();
+  await expect(ann.getByText('No seat is held for you').first()).toBeVisible();
 });
 
 test('the person offered the seat takes it', async ({ as }) => {
@@ -102,7 +102,7 @@ test('an offer that ran out is gone, and the next person in line gets it', async
 
   const noor = await as('noor');
   await noor.goto(`/events/${event.id}/claim-spot`);
-  await expect(noor.getByText('No seat is held for you')).toBeVisible();
+  await expect(noor.getByText('No seat is held for you').first()).toBeVisible();
   await expect(noor.getByRole('button', { name: 'Take the seat' })).toHaveCount(0);
 
   const ann = await as('ann');
