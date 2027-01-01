@@ -71,6 +71,7 @@ test('the links on the log-in form go where they say', async ({ as }) => {
 });
 
 test('signing out ends the session', async ({ as }) => {
+  // HARNESS: the fixture also reports ERR_SSL_PROTOCOL_ERROR and a failed RSC prefetch of /settings (both outside this folder); see run 1.
   const page = await as(null);
   await logIn(page, 'ann@example.com', PASSWORD);
   await expect(page).toHaveURL(/\/home$/);

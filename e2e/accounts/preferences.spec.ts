@@ -64,6 +64,7 @@ test('a switch change is the same on another device of the same person', async (
 
   const other = await as(null);
   await logIn(other, email);
+  await expect(other).toHaveURL(/\/home$/);
   await other.goto('/settings');
   await expect(other.getByRole('switch', { name: SWITCHES[2] })).toHaveAttribute('aria-checked', saved);
 });

@@ -34,6 +34,7 @@ test('the old password stops working after the reset', async ({ as }) => {
   await visitor.goto('/forgot-password');
   await visitor.getByLabel('Email').fill(email);
   await visitor.getByRole('button', { name: 'Send me a link' }).click();
+  await expect(visitor.getByText(SENT)).toBeVisible();
   const { links } = await latestEmail(email);
   await visitor.goto(links.find((l) => /reset-password/.test(l))!);
   await visitor.getByLabel('New password').fill(NEW);
@@ -51,6 +52,7 @@ test('a reset link works once, then says so', async ({ as }) => {
   await first.goto('/forgot-password');
   await first.getByLabel('Email').fill(email);
   await first.getByRole('button', { name: 'Send me a link' }).click();
+  await expect(first.getByText(SENT)).toBeVisible();
   const { links } = await latestEmail(email);
   const link = links.find((l) => /reset-password/.test(l))!;
   await first.goto(link);
@@ -65,6 +67,7 @@ test('a reset link works once, then says so', async ({ as }) => {
 });
 
 test('a made-up reset link says so when a password is chosen', async ({ as }) => {
+  // HARNESS: the 400 answer for a made-up token is expected, but shared test.ts does not list 400.
   const page = await as(null);
   await page.goto('/reset-password?token=made-up-token');
   await page.getByLabel('New password').fill(NEW);

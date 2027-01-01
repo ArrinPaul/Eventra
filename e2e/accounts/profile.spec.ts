@@ -87,7 +87,7 @@ test('your own id on the profile address opens your own profile', async ({ as })
 test('the Settings button on your profile opens settings', async ({ as }) => {
   const { page } = await newMember(as, 'prof-settings');
   await page.goto('/profile');
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.locator('main').getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
 });
 

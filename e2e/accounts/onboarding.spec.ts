@@ -50,6 +50,7 @@ test('Back returns to the first step and keeps the answers', async ({ as }) => {
 test('the picture step says so when no storage is set up, and nothing breaks', async ({ as }) => {
   const { page } = await newPerson(as, 'ob-pic');
   await page.getByRole('button', { name: 'Add a picture' }).click();
+  // HARNESS: the 400 from /api/upload without a storage key is the right answer, but the shared test.ts does not list 400 as expected, so the fixture fails the test.
   await page.locator('input[type="file"]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
   await expect(page.getByText('The picture was not uploaded').first()).toBeVisible();
   await onboard(page, 'student');
