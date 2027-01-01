@@ -20,6 +20,7 @@ export default async function SettingsPage() {
         <div className="divide-y divide-border rounded-xl border border-border bg-card">
           <Row title="Profile" text="Name, bio and interests"><Link href="/profile">Open</Link></Row>
           <Row title="Your data" text="Download your tickets and events"><Link href="/export">Open</Link></Row>
+          <Row title="Terms and privacy" text="What you agreed to, and how we use your data"><Link href="/legal/privacy">Open</Link></Row>
           <AccountSecurity email={user.email} />
         </div>
       </section>

@@ -11,7 +11,7 @@ test('a visitor signs up, confirms the address and gets in', async ({ as }) => {
   await expect(page.getByText(/check your (email|inbox)/i).first()).toBeVisible();
   const { links } = await latestEmail(email);
   await page.goto(links.find((l) => l.includes('/api/auth/verify-email'))!);
-  await expect(page).toHaveURL(/onboarding|home/);
+  await expect(page).toHaveURL(/agree/);
 });
 
 test('a short password is refused', async ({ as }) => {

@@ -126,6 +126,7 @@ export function RegisterForm({ next, google }: { next: string; google: boolean }
         <Problem text={problem} />
         <Submit busy={busy}>Sign up</Submit>
       </form>
+      <p className="text-caption text-notion-ink-secondary">After this we ask you to agree to the <Link href="/legal/terms" className={link}>terms</Link> and <Link href="/legal/privacy" className={link}>privacy policy</Link>.</p>
       <p className="text-body-sm">Already have an account? <Link href={`/login?redirect_url=${encodeURIComponent(next)}`} className={link}>Log in</Link></p>
     </Card>
   );

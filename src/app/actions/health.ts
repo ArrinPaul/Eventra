@@ -30,7 +30,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
 
   const health: SystemHealth = {
     database: { status: 'down', latency: 0 },
-    ai: { status: 'unconfigured', model: 'gemini-1.5-flash' },
+    ai: { status: 'unconfigured', model: 'gemini-flash-latest' },
     email: { status: 'unconfigured', provider: 'Resend' },
     storage: { status: process.env.BLOB_READ_WRITE_TOKEN ? 'operational' : 'unconfigured' },
   };

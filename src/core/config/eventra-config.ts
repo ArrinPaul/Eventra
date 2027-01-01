@@ -66,8 +66,8 @@ export const EVENTRA_CONFIG = {
       },
       gemini: {
         enabled: true,
-        models: ['gemini-1.5-flash', 'gemini-1.5-pro'],
-        defaultModel: 'gemini-1.5-flash',
+        models: ['gemini-flash-latest'],
+        defaultModel: 'gemini-flash-latest',
       },
     },
     features: {

@@ -7,6 +7,7 @@ import { can } from '@/lib/permissions';
 const PUBLIC = [
   /^\/$/,
   /^\/(explore|login|register|forgot-password|reset-password|offline|maintenance)$/,
+  /^\/legal\//,
   /^\/events\/[^/]+$/, // the server hides drafts and private events
   /^\/certificates\/verify(\/|$)/,
   /^\/api\/auth\//,

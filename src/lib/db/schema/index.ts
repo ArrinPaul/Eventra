@@ -42,6 +42,8 @@ export const users = pgTable('users', {
   referredBy: text('referred_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
   referralRewardedAt: timestamp('referral_rewarded_at'),
   notificationPreferences: jsonb('notification_preferences'),
+  termsVersion: text('terms_version'), // see src/lib/legal.ts
+  termsAcceptedAt: timestamp('terms_accepted_at'),
   embedding: vector('embedding'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
