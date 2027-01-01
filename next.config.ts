@@ -98,7 +98,8 @@ const nextConfig: NextConfig = {
               "base-uri 'self'",
               "form-action 'self'",
               "frame-ancestors 'none'",
-              ...(cspEnforce ? ['upgrade-insecure-requests'] : []),
+              // Not for a local http address, such as the browser tests use: nothing answers on https there.
+              ...(cspEnforce && !process.env.NEXT_PUBLIC_APP_URL?.startsWith('http://') ? ['upgrade-insecure-requests'] : []),
             ].join('; '),
           },
           { key: 'X-Content-Type-Options', value: 'nosniff' },

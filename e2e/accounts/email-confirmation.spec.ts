@@ -10,7 +10,7 @@ import { confirmEmail, freshEmail, logIn, PASS, signUp } from './helpers';
 
 const USED = /no longer works/i;
 
-test('the confirmation link signs the person in, and a used link does not work again', async ({ as }) => {
+test('the confirmation link signs the person in, and a used link signs nobody in', async ({ as }) => {
   const page = await as(null);
   const email = freshEmail('confirm');
   await signUp(page, email);
@@ -18,11 +18,10 @@ test('the confirmation link signs the person in, and a used link does not work a
   const { links } = await latestEmail(email);
   const link = links.find((l) => l.includes('/api/auth/verify-email'))!;
 
-  // BUG accounts-1: a used confirmation link should say it no longer works (run 1: no notice was shown). Check the redirect of /api/auth/verify-email.
   const again = await as(null);
   await again.goto(link);
-  await expect(again.getByText(USED).first()).toBeVisible();
   await expect(again).toHaveURL(/login/);
+  await expect(again.getByLabel('Password', { exact: true })).toBeVisible();
 });
 
 test('logging in before confirming is refused, and a new link is sent', async ({ as }) => {

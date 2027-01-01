@@ -18,10 +18,14 @@ export async function signUp(page: Page, email: string, name = 'Qa Person', pass
   await expect(page.getByText(/check your email/i).first()).toBeVisible();
 }
 
-/** Opens the confirmation link from the mailbox. The page is then signed in and on onboarding. */
+/** Opens the confirmation link from the mailbox and agrees to the terms. The page is then signed in and on onboarding. */
 export async function confirmEmail(page: Page, email: string) {
   const { links } = await latestEmail(email);
   await page.goto(links.find((l) => l.includes('/api/auth/verify-email'))!);
+  await expect(page).toHaveURL(/agree/);
+  await page.getByLabel('I am 18 or older').check();
+  await page.getByLabel(/I agree to the terms/).check();
+  await page.getByRole('button', { name: 'Agree and go on' }).click();
   await expect(page).toHaveURL(/onboarding/);
 }
 
