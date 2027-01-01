@@ -10,6 +10,7 @@ import {
   aiSentimentAnalysisFlow,
   organizerTaskListFlow
 } from '@/lib/ai';
+import { reason } from '@/lib/reason';
 
 function sanitizeInsightsError(error: any, fallback: string): string {
   const message = error?.message || '';
@@ -55,7 +56,7 @@ export async function generateSocialMediaPosts(eventId: string): Promise<string[
       where: eq(events.id, eventId)
     });
 
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     const platforms: SocialPlatform[] = ['twitter', 'linkedin', 'instagram'];
     
@@ -82,7 +83,7 @@ export async function getPredictiveAttendance(eventId: string): Promise<Predicti
   await validateEventOwnership(eventId);
 
   const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
-  if (!event) throw new Error('Event not found');
+  if (!event) throw reason('Event not found');
 
   const [past] = await db
     .select({
@@ -116,7 +117,7 @@ export async function generateOrganizerTasks(eventId: string): Promise<Organizer
       where: eq(events.id, eventId)
     });
 
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     const result = await organizerTaskListFlow({
       eventTitle: event.title,
@@ -143,7 +144,7 @@ export async function generateFullEventReport(eventId: string) {
     const event = await db.query.events.findFirst({
       where: eq(events.id, eventId),
     });
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     // 2. Fetch Feedback
     const feedbackList = await db
@@ -171,7 +172,7 @@ export async function generateFullEventReport(eventId: string) {
     const report = {
       title: `After Action Report: ${event.title}`,
       generatedAt: new Date().toISOString(),
-      executiveSummary: summary.summary,
+      executiveSummary: summary.summary || 'No summary was written.',
       kpis: {
         totalAttendees: event.registeredCount,
         capacityUtilization: event.capacity > 0 ? (event.registeredCount / event.capacity * 100).toFixed(1) : '0',
@@ -200,7 +201,7 @@ export async function generateEventSummary(eventId: string) {
       where: eq(events.id, eventId)
     });
 
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     // 2. Fetch Feedback
     const feedbackList = await db
@@ -220,6 +221,8 @@ export async function generateEventSummary(eventId: string) {
         attendeeCount: event.registeredCount,
         feedback: feedbackComments,
       });
+
+      if (!summary) throw new Error('The AI wrote nothing');
 
       return {
         success: true, 

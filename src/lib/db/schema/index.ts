@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, pgTable, text, timestamp, integer, boolean, uuid, jsonb, decimal, bigint, bigserial, primaryKey, customType, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import type { StageMessage } from '@/lib/stage';
@@ -42,6 +43,8 @@ export const users = pgTable('users', {
   referredBy: text('referred_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
   referralRewardedAt: timestamp('referral_rewarded_at'),
   notificationPreferences: jsonb('notification_preferences'),
+  termsVersion: text('terms_version'), // see src/lib/legal.ts
+  termsAcceptedAt: timestamp('terms_accepted_at'),
   embedding: vector('embedding'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -304,6 +307,20 @@ export const notifications = pgTable('notifications', {
 // Note: notifications are modeled as a simple users -> many(notifications) edge in `usersRelations`.
 // We intentionally avoid a dedicated `notificationsRelations` block right now because current access
 // patterns are user-centric list/read/delete operations and do not require reverse graph traversals.
+
+/** Posts, events and people that someone reported to the admins. Not the written event reports, which are `reports`. */
+export const contentReports = pgTable('content_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reporterId: text('reporter_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  kind: text('kind').notNull(), // 'post', 'event' or 'person'
+  targetId: text('target_id').notNull(),
+  text: text('text').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  closedAt: timestamp('closed_at'),
+  closedBy: text('closed_by').references(() => users.id, { onDelete: 'set null' }),
+}, (table) => ({
+  onceIdx: uniqueIndex('content_reports_once_idx').on(table.reporterId, table.kind, table.targetId).where(sql`${table.closedAt} is null`),
+})).enableRLS();
 
 export const pushSubscriptions = pgTable('push_subscriptions', {
   endpoint: text('endpoint').primaryKey(),

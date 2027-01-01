@@ -1,16 +1,16 @@
 'use server';
 
-import { can } from '@/lib/permissions';
-import { aiReportGenerationFlow } from '@/lib/ai';
+import { aiReportGenerationFlow, isAiConfigured } from '@/lib/ai';
 import { db } from '@/lib/db';
 import { events, tickets, eventFeedback } from '@/lib/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
+import { validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 export async function generateEventReport(eventId: string, highlights?: string[]) {
-  const user = await requirePermission('run_events');
+  const user = await validateEventOwnership(eventId);
+  if (!isAiConfigured()) return { success: false, error: 'AI is not set up on this site.' };
   // Report generation is an LLM call; keep it well under the general budget.
   try {
     await enforceRateLimit({ userId: user.id, scope: 'ai:event-report', limit: 5 });
@@ -25,10 +25,6 @@ export async function generateEventReport(eventId: string, highlights?: string[]
 
     if (!event) {
       return { success: false, error: 'Event not found' };
-    }
-
-    if (event.organizerId !== user.id && !can(user.role, 'manage_platform')) {
-      return { success: false, error: 'Unauthorized' };
     }
 
     const [feedbackResult] = await db

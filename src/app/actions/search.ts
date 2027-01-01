@@ -1,8 +1,9 @@
 'use server';
 
 import { db } from '@/lib/db';
+import { contains } from '@/lib/db/contains';
 import { events, users, communities, tickets } from '@/lib/db/schema';
-import { ilike, or, and, eq, inArray, sql, desc } from 'drizzle-orm';
+import { or, and, eq, inArray, sql, desc } from 'drizzle-orm';
 import { wants } from '@/lib/preferences';
 import { LIVE_STATUSES } from '@/lib/event-options';
 import { auth } from '@/lib/auth';
@@ -11,8 +12,6 @@ export async function globalSearch(query: string) {
   const { userId } = await auth();
   if (!userId) return { events: [], users: [], communities: [] };
   if (!query || query.length < 2) return { events: [], users: [], communities: [] };
-
-  const searchTerm = `%${query}%`;
 
   try {
     const [eventResults, userResults, communityResults] = await Promise.all([
@@ -30,8 +29,8 @@ export async function globalSearch(query: string) {
           inArray(events.status, LIVE_STATUSES),
           eq(events.visibility, 'public'),
           or(
-            ilike(events.title, searchTerm),
-            ilike(events.description, searchTerm)
+            contains(events.title, query),
+            contains(events.description, query)
           )
         )
       )
@@ -48,10 +47,7 @@ export async function globalSearch(query: string) {
       .where(
         and(
           wants('publicProfile'),
-          or(
-            ilike(users.name, searchTerm),
-            ilike(users.email, searchTerm)
-          )
+          contains(users.name, query)
         )
       )
       .limit(5),
@@ -64,7 +60,7 @@ export async function globalSearch(query: string) {
         memberCount: communities.memberCount,
       })
       .from(communities)
-      .where(ilike(communities.name, searchTerm))
+      .where(contains(communities.name, query))
       .limit(5),
     ]);
 

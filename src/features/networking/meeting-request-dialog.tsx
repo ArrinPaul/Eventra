@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/hooks/use-refresh';
 import { addDays, format } from 'date-fns';
 import { requestMeeting } from '@/app/actions/meetings';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 
 export function MeetingRequestDialog({ person }: { person: { id: string; name: string | null } }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -37,7 +37,7 @@ export function MeetingRequestDialog({ person }: { person: { id: string; name: s
     if (result?.success) {
       setOpen(false);
       toast({ title: 'Request sent', description: `You will hear when ${person.name ?? 'they'} answered.` });
-      router.refresh();
+      refresh();
     } else {
       toast({ title: 'The request was not sent', description: result?.error, variant: 'destructive' });
     }

@@ -7,8 +7,10 @@ import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
+import { notify } from '@/lib/notify';
 import { wants } from '@/lib/preferences';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
+import { reason } from '@/lib/reason';
 
 export async function createEventUpdate(data: {
   eventId: string;
@@ -42,21 +44,21 @@ export async function createEventUpdate(data: {
       emailStats: { sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, failed: 0 },
     });
 
+    const going = and(eq(tickets.eventId, data.eventId), inArray(tickets.status, ['confirmed', 'checked-in']));
+    const guests = await db.select({ userId: tickets.userId }).from(tickets).where(going);
+    await notify(guests.map(({ userId }) => ({ userId, title: data.title, message: data.content.slice(0, 200), type: 'info', link: `/events/${data.eventId}` })));
+
     if (data.sendEmail) {
       const attendees = await db
         .select({ name: users.name, email: users.email })
         .from(tickets)
         .innerJoin(users, eq(tickets.userId, users.id))
-        .where(and(
-          eq(tickets.eventId, data.eventId),
-          inArray(tickets.status, ['confirmed', 'checked-in']),
-          wants('email')
-        ));
+        .where(and(going, wants('email')));
 
       const { sent, failed } = await sendBulkEmail(
         attendees.map(({ name, email }) => ({
           to: email,
-          ...constructAnnouncementEmail(name || 'Attendee', event.title, data.content, data.type || 'general'),
+          ...constructAnnouncementEmail(name || 'Attendee', event.title, `${data.title}\n\n${data.content}`, data.type || 'general'),
         }))
       );
       logger.info(`Sent ${sent} update emails for ${event.title}, ${failed} failed`);
@@ -82,7 +84,7 @@ export async function getEventUpdates(eventId: string) {
     return result;
   } catch (error) {
     logger.error('Failed to fetch event updates', error);
-    throw new Error('Could not load the updates');
+    throw reason('Could not load the updates');
   }
 }
 

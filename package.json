@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack -p 9002",
     "build": "next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then npm run db:migrate; fi && next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
@@ -15,6 +16,7 @@
     "test:verify": "node scripts/verify-smoke-checklist.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
@@ -72,6 +74,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@electric-sql/pglite-pgvector": "^0.2.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",
     "@types/papaparse": "^5.5.2",

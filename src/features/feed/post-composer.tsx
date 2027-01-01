@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useStorage } from '@/lib/storage';
+import { reasonOf } from '@/lib/reason';
 
 export function PostComposer({ communities, onPosted }: { communities: { id: string; name: string }[]; onPosted: () => void }) {
   const { toast } = useToast();
@@ -27,7 +28,7 @@ export function PostComposer({ communities, onPosted }: { communities: { id: str
       setImage(null);
       onPosted();
     } catch (error) {
-      toast({ title: 'The post was not added', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'The post was not added', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setBusy(false);
     }

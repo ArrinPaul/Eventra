@@ -7,8 +7,11 @@ export const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 // A Gmail account with an app password reaches everyone for free, without a domain.
 // shortcut: Gmail stops at about 500 emails a day. Move to Resend with a domain when events get bigger.
-const { GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
-const gmail = GMAIL_USER && GMAIL_APP_PASSWORD
+// SMTP_URL is for the fake mailbox of the browser tests, or any other mail server.
+const { GMAIL_USER, GMAIL_APP_PASSWORD, SMTP_URL } = process.env;
+const smtp = SMTP_URL
+  ? nodemailer.createTransport(SMTP_URL)
+  : GMAIL_USER && GMAIL_APP_PASSWORD
   ? nodemailer.createTransport({ service: 'gmail', pool: true, auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s/g, '') } })
   : null;
 
@@ -23,12 +26,12 @@ export interface EmailPayload {
 }
 
 export async function sendEmail({ to, subject, html }: EmailPayload) {
-  if (gmail) {
+  if (smtp) {
     try {
-      const data = await gmail.sendMail({ from: { name: 'Eventra', address: GMAIL_USER! }, to, subject, html });
+      const data = await smtp.sendMail({ from: GMAIL_USER ? { name: 'Eventra', address: GMAIL_USER } : FROM, to, subject, html });
       return { data, success: true };
     } catch (error) {
-      console.error('Gmail error:', error);
+      console.error('Mail error:', error);
       return { error: 'The email was not sent', success: false };
     }
   }
@@ -59,7 +62,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload) {
 
 /** Sends one email per person, 100 per request, which is Resend's limit. */
 export async function sendBulkEmail(emails: EmailPayload[]): Promise<{ sent: number; failed: number }> {
-  if (gmail) {
+  if (smtp) {
     let sent = 0;
     // Five at a time: Gmail refuses many connections at once.
     for (let i = 0; i < emails.length; i += 5) {

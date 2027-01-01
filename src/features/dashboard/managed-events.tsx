@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/hooks/use-refresh';
 import { format } from 'date-fns';
 import { MoreHorizontal } from 'lucide-react';
 import { cloneEvent, deleteEvent, type getManagedEvents } from '@/app/actions/events';
@@ -27,6 +28,7 @@ const EMPTY = { next: 'Nothing coming up', drafts: 'No drafts', past: 'No past e
 
 export function ManagedEvents({ events }: { events: ManagedEvent[] }) {
   const router = useRouter();
+  const refresh = useRefresh();
   const { toast } = useToast();
   const [group, setGroup] = useState<keyof typeof GROUPS>('next');
   const [deleting, setDeleting] = useState<ManagedEvent | null>(null);
@@ -40,7 +42,7 @@ export function ManagedEvents({ events }: { events: ManagedEvent[] }) {
     const result = await deleteEvent(event.id).catch(() => null);
     if (!result?.success) return toast({ title: 'The event was not deleted', description: result?.error, variant: 'destructive' });
     toast({ title: result.cancelled ? 'Event cancelled. Guests were told.' : 'Event deleted' });
-    router.refresh();
+    refresh();
   };
 
   if (events.length === 0) return <EmptyState title="No events yet" description="Create your first one. You can keep it as a draft until it is ready." actionLabel="Create an event" actionHref="/events/create" />;

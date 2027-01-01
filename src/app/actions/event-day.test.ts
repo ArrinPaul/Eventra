@@ -21,7 +21,8 @@ vi.mock('@/core/services/email', () => ({
 }));
 
 import * as dbModule from '@/lib/db';
-import { events, networkingMeetings, notifications, stageMessages, tickets, users } from '@/lib/db/schema';
+import { events, networkingMeetings, notifications, pushSubscriptions, stageMessages, tickets, users } from '@/lib/db/schema';
+import { closeContentReport, listContentReports, reportContent } from './content-reports';
 import { anonymizeUser } from '@/lib/anonymize-user';
 import { runEventLifecycleSync } from '@/lib/event-lifecycle';
 import { awardXP } from '@/lib/gamification/awards';
@@ -31,7 +32,7 @@ import { bulkIssueCertificates } from './certificates';
 import { addEventStaff } from './collab';
 import { createPost, likePost } from './communities';
 import { createEventUpdate } from './event-updates';
-import { deleteEvent } from './events';
+import { deleteEvent, updateEvent } from './events';
 import { enterReferralCode, getReferral } from './referrals';
 import { requestMeeting, respondToMeeting, cancelMeeting } from './meetings';
 import { getNetworkingSnapshot, respondToConnectionRequest, sendConnectionRequest } from './networking';
@@ -108,6 +109,8 @@ describe('check-in', () => {
 
   it('shows co-organizers their event, and strangers nothing', async () => {
     const event = await makeEvent({ coOrganizerIds: ['cat'] });
+    expect(await as('cat', () => updateEvent(event.id, { coOrganizerIds: ['cat', 'bob'] }))).toMatchObject({ success: false });
+    expect(await as('cat', () => updateEvent(event.id, { capacity: 20 }))).toMatchObject({ success: true });
     expect(await as('cat', () => getScannerEvents())).toMatchObject([{ id: event.id }]);
     expect(await as('bob', () => getScannerEvents())).toEqual([]);
   });
@@ -184,11 +187,13 @@ describe('deleting', () => {
     await db.insert(users).values({ id: 'gone', email: 'gone@x.test', name: 'Gone', phone: '1', role: 'organizer' });
     const event = await makeEvent({ organizerId: 'gone' });
     await db.insert(notifications).values({ userId: 'gone', title: 't', message: 'm', type: 'info' });
+    await db.insert(pushSubscriptions).values({ userId: 'gone', endpoint: 'https://push.test/gone', p256dh: 'a', auth: 'b' });
     await anonymizeUser('gone');
     expect(await db.query.users.findFirst({ where: eq(users.id, 'gone') })).toMatchObject({ name: 'Deleted user', phone: null, role: 'attendee' });
     expect((await db.query.users.findFirst({ where: eq(users.id, 'gone') }))!.email).not.toContain('x.test');
     expect(await eventStatus(event.id)).toBe('draft');
     expect(await db.select().from(notifications).where(eq(notifications.userId, 'gone'))).toEqual([]);
+    expect(await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, 'gone'))).toEqual([]);
   });
 });
 
@@ -223,5 +228,19 @@ describe('people', () => {
     const before = (await db.query.users.findFirst({ where: eq(users.id, 'cat') }))!.xp;
     await Promise.all([awardXP('cat', 10, 'a'), awardXP('cat', 10, 'b')]);
     expect((await db.query.users.findFirst({ where: eq(users.id, 'cat') }))!.xp).toBe(before + 20);
+  });
+
+  it('keeps one open report per person and thing, and only admins see it', async () => {
+    const event = await makeEvent();
+    for (let i = 0; i < 2; i++) expect(await as('ann', () => reportContent('event', event.id, 'This is a scam'))).toMatchObject({ success: true });
+    expect(await as('ann', () => reportContent('post', event.id, 'Not a post'))).toMatchObject({ success: false });
+    await expect(as('ann', () => listContentReports())).rejects.toThrow('Unauthorized');
+
+    await db.insert(users).values({ id: 'boss', email: 'boss@x.test', name: 'Boss', role: 'admin' }).onConflictDoNothing();
+    const [report, ...more] = await as('boss', () => listContentReports());
+    expect(more).toEqual([]);
+    expect(report).toMatchObject({ kind: 'event', targetId: event.id, label: event.title, text: 'This is a scam' });
+    await as('boss', () => closeContentReport(report.id));
+    expect(await as('boss', () => listContentReports())).toEqual([]);
   });
 });

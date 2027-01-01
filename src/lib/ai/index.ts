@@ -1,12 +1,13 @@
 import { genkit } from 'genkit';
-import { googleAI, textEmbedding004 } from '@genkit-ai/googleai';
+import { googleAI } from '@genkit-ai/googleai';
 import { z } from 'zod';
 
 export const ai = genkit({
   plugins: [
     googleAI(),
   ],
-  model: 'googleai/gemini-1.5-flash',
+  // Google's name for its current fast model, because fixed versions are switched off after about a year.
+  model: googleAI.model('gemini-flash-latest'),
 });
 
 const AI_TIMEOUT_MS = 15000;
@@ -86,7 +87,8 @@ async function safeEmbed(input: Parameters<typeof ai.embed>[0]) {
  */
 export async function generateEmbedding(text: string) {
   const result = await safeEmbed({
-    embedder: textEmbedding004,
+    embedder: googleAI.embedder('gemini-embedding-001'),
+    options: { outputDimensionality: 768 }, // the size of the database column
     content: text,
   });
   return result;
@@ -162,7 +164,8 @@ export const eventSummarizerFlow = ai.defineFlow(
     `;
 
     const result = await safeGenerate('eventSummarizerFlow', { prompt });
-    return { summary: result?.text || "Summary generation failed due to temporary AI limits." };
+    // Empty when there is no AI: a made-up sentence must not pass as a summary.
+    return { summary: result?.text ?? '' };
   }
 );
 
@@ -833,12 +836,7 @@ export const aiReportGenerationFlow = ai.defineFlow(
       },
     });
 
-    return (result?.output as any) || {
-      executiveSummary: 'Report generation is temporarily unavailable.',
-      performanceAnalysis: '',
-      feedbackAnalysis: '',
-      keyAchievements: '',
-      recommendations: '',
-    };
+    if (!result?.output) throw new Error('The AI wrote nothing'); // never save an empty report
+    return result.output as any;
   }
 );

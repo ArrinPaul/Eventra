@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/hooks/use-refresh';
 import type { getUserMeetings } from '@/app/actions/meetings';
 import { removeConnection, respondToConnectionRequest, sendConnectionRequest, type getNetworkingSnapshot, type NetworkUser } from '@/app/actions/networking';
 import { PageHeader } from '@/components/layout/page-header';
@@ -44,7 +44,7 @@ const List = ({ title, children }: { title: string; children: React.ReactNode })
 );
 
 export default function NetworkingClient({ userId, snapshot, suggestions, meetings }: NetworkingClientProps) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [busy, start] = useTransition();
@@ -53,7 +53,7 @@ export default function NetworkingClient({ userId, snapshot, suggestions, meetin
   const run = (action: Promise<{ success: boolean; error?: string }>, failed: string) => start(async () => {
     const result = await action.catch(() => ({ success: false, error: undefined }));
     if (!result.success) toast({ title: failed, description: result.error, variant: 'destructive' });
-    router.refresh();
+    refresh();
   });
 
   const known = new Set([userId, ...[...friends, ...received, ...sent].map((c) => c.otherUser.id)]);

@@ -1,25 +1,27 @@
 'use client';
 
-import { useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { usePolling } from '@/hooks/use-polling';
 import { getNotifications } from '@/app/actions/notifications';
 
+// Outside the component, so leaving the app pages and coming back shows nothing twice.
+let seenUntil = 0;
+
 /**
  * Global component that watches for new notifications and shows a toast
  * and handles browser push notifications.
- * Email logic has been moved to server-side actions for better reliability.
+ * `since` is the server's time when the page was made: a person's own clock can be wrong.
  */
-export function NotificationWatcher() {
+export function NotificationWatcher({ since }: { since: number }) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const seenUntilRef = useRef(Date.now());
 
   usePolling(async () => {
-    const fresh = (await getNotifications(5)).filter((n) => new Date(n.createdAt).getTime() > seenUntilRef.current);
+    seenUntil = Math.max(seenUntil, since);
+    const fresh = (await getNotifications(5)).filter((n) => new Date(n.createdAt).getTime() > seenUntil);
     if (fresh.length === 0) return;
-    seenUntilRef.current = Math.max(...fresh.map((n) => new Date(n.createdAt).getTime()));
+    seenUntil = Math.max(...fresh.map((n) => new Date(n.createdAt).getTime()));
 
     for (const n of fresh.reverse()) {
       toast({ title: n.title, description: n.message });

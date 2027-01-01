@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 type Entry = Awaited<ReturnType<typeof getWaitlistForEvent>>[number];
 
@@ -31,7 +32,7 @@ export function WaitlistManagerClient({ eventId, freeSeats }: { eventId: string;
       toast({ title: 'Seat offered', description: 'They have 24 hours to take it.' });
       load();
     } catch (error: any) {
-      toast({ title: 'The seat was not offered', description: error.message, variant: 'destructive' });
+      toast({ title: 'The seat was not offered', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(null);
   };
@@ -50,7 +51,7 @@ export function WaitlistManagerClient({ eventId, freeSeats }: { eventId: string;
             <div className="min-w-0 flex-1"><Person name={entry.user.name} image={entry.user.image} detail={entry.user.email} /></div>
             {entry.status === 'waiting'
               ? <Button size="sm" variant="outline" onClick={() => offer(entry.user.id)} disabled={busy !== null}>Offer a seat</Button>
-              : <Badge variant="secondary">{entry.status === 'promoted' ? 'Seat offered' : entry.status}</Badge>}
+              : <Badge variant="secondary">{['reserved', 'promoted'].includes(entry.status) ? 'Seat offered' : entry.status}</Badge>}
           </li>
         ))}
       </ul>

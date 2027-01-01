@@ -2,9 +2,10 @@
 
 import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
+import { contains } from '@/lib/db/contains';
 import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
-import { eq, and, desc, ne, sql, lt } from 'drizzle-orm';
+import { eq, and, desc, ne, sql, lt, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/auth-utils';
 import { z } from 'zod';
@@ -161,12 +162,33 @@ export async function joinCommunity(communityId: string) {
 
     await awardXP(user.id, 10, 'Joining a community').catch(console.error);
 
-    revalidatePath(`/community/${communityId}`);
     return { success: true };
   } catch (error) {
     console.error('joinCommunity Error:', error);
     return { success: false, error: 'Failed to join community' };
   }
+}
+
+/** Leaves a community, or takes back a request to join. Whoever runs it can also remove another member. */
+export async function removeMember(communityId: string, memberId: string): Promise<{ success: boolean; error?: string }> {
+  const user = await requireAuth();
+  const [me, member] = await Promise.all([
+    getMembership(communityId, user.id),
+    db.query.communityMembers.findFirst({ where: and(eq(communityMembers.communityId, communityId), eq(communityMembers.userId, memberId)) }),
+  ]);
+  if (memberId !== user.id && me?.role !== 'admin') return { success: false, error: 'Only the person who runs it can do this' };
+  if (!member) return { success: false, error: 'They are not a member' };
+  if (member.role === 'admin') return { success: false, error: 'The person who runs the community has to stay' };
+
+  await db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(communityMembers)
+      .where(and(eq(communityMembers.communityId, communityId), eq(communityMembers.userId, memberId)))
+      .returning({ role: communityMembers.role });
+    if (!gone || gone.role === 'pending') return;
+    await tx.update(communities).set({ memberCount: sql`greatest(${communities.memberCount} - 1, 0)` }).where(eq(communities.id, communityId));
+  });
+  return { success: true };
 }
 
 /**
@@ -206,7 +228,6 @@ export async function respondToJoinRequest(communityId: string, requesterId: str
     return true;
   });
 
-  revalidatePath(`/community/${communityId}`);
   return handled ? { success: true } : { success: false, error: 'Request not found' };
 }
 
@@ -419,7 +440,7 @@ export type CommunityListItem = {
 export async function getCommunities(search?: string): Promise<CommunityListItem[]> {
   try {
     const whereCondition = search
-      ? sql`${communities.name} ILIKE ${`%${search}%`} OR ${communities.description} ILIKE ${`%${search}%`}`
+      ? or(contains(communities.name, search), contains(communities.description, search))
       : undefined;
 
     const rows = await db
@@ -560,24 +581,5 @@ export async function deletePost(postId: string) {
   } catch (error) {
     console.error('deletePost Error:', error);
     return { success: false, error: 'Failed to delete post' };
-  }
-}
-
-export async function flagPost(postId: string, reason: string) {
-  const user = await requireAuth();
-
-  try {
-    await logActivity({
-      userId: user.id,
-      actorId: user.id,
-      type: 'comment',
-      targetId: postId,
-      content: `FLAGGED:${reason}`,
-      metadata: { reason },
-    });
-    return { success: true };
-  } catch (error) {
-    console.error('flagPost Error:', error);
-    return { success: false, error: 'Failed to flag post' };
   }
 }

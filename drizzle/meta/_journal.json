@@ -92,6 +92,20 @@
       "when": 1798196747006,
       "tag": "0012_own_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798815146058,
+      "tag": "0013_terms_agreement",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798834613263,
+      "tag": "0014_content_reports",
+      "breakpoints": true
     }
   ]
 }

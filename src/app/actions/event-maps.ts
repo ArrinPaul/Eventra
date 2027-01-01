@@ -78,6 +78,8 @@ export async function saveEventMap(eventId: string, data: {
     if (data.nodes.length > 0) {
       await tx.insert(eventMapNodes).values(
         data.nodes.map(node => ({
+          // The ways point at these ids, so a place keeps its id from save to save.
+          id: node.id,
           mapId,
           name: node.name,
           description: node.description || null,

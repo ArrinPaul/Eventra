@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { Toaster } from '@/components/ui/toaster';
-import { NotificationWatcher } from '@/features/notifications/notification-watcher';
 import { Anton, Archivo, IBM_Plex_Mono } from 'next/font/google';
 import { baseMetadata, viewport as seoViewport, generateOrganizationSchema } from '@/core/services/seo';
 
@@ -39,7 +38,6 @@ export default function RootLayout({
         <body className="font-sans antialiased bg-background text-foreground">
           <Providers>
             {children}
-            <NotificationWatcher />
             <Toaster />
           </Providers>
         </body>

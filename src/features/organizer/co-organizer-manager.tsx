@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 export function CoOrganizerManager({ eventId }: { eventId: string }) {
   const { toast } = useToast();
@@ -40,7 +41,7 @@ export function CoOrganizerManager({ eventId }: { eventId: string }) {
       toast({ title: done });
       await load();
     } catch (error: any) {
-      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(false);
   };

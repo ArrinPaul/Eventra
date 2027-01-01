@@ -8,6 +8,7 @@ import { Heart } from 'lucide-react';
 import { generateEventSummary } from '@/app/actions/event-insights';
 import { cloneEvent } from '@/app/actions/events';
 import { getRegistrationStatus, registerForEvent } from '@/app/actions/registrations';
+import { getMyWaitlistStatus, leaveWaitlist } from '@/app/actions/waitlist';
 import { isEventSaved, toggleSavedEvent } from '@/app/actions/saved-events';
 import { getEventSponsors } from '@/app/actions/sponsors';
 import { PageHeader } from '@/components/layout/page-header';
@@ -15,6 +16,7 @@ import { AddToCalendarButton } from '@/components/shared/add-to-calendar-button'
 import { EventCover } from '@/components/shared/event-cover';
 import { SocialShareButton } from '@/components/shared/social-share-button';
 import { Badge } from '@/components/ui/badge';
+import { ReportButton } from '@/components/shared/report-button';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -45,7 +47,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
   const [tab, setTab] = useState('about');
   /** Null until we know. */
   const [registered, setRegistered] = useState<boolean | null>(null);
-  const [waiting, setWaiting] = useState(false);
+  const [waiting, setWaiting] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState<'register' | 'clone' | 'summary' | null>(null);
   const [showChatbot, setShowChatbot] = useState(false);
@@ -61,6 +63,8 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     if (!user?.id) return;
     isEventSaved(eventId).then(setSaved).catch(() => {});
     getRegistrationStatus(eventId).then((ticket) => setRegistered(Boolean(ticket)), () => setRegistered(false));
+    // Someone may have joined while this was on its way.
+    getMyWaitlistStatus(eventId).then((status) => setWaiting((now) => now ?? status)).catch(() => {});
   }, [eventId, user?.id]);
 
   const toLogin = () => router.push(`/login?redirect_url=/events/${eventId}`);
@@ -73,12 +77,21 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     if (!result?.success) {
       toast({ title: 'You were not registered', description: result?.error ?? 'Try again in a moment.', variant: 'destructive' });
     } else if ('position' in result) {
-      setWaiting(true);
+      setWaiting('waiting');
       toast({ title: 'You are on the waitlist', description: 'We will tell you when a seat opens up.' });
     } else {
       setRegistered(true);
       setEvent((old: any) => ({ ...old, registeredCount: old.registeredCount + 1 }));
       toast({ title: 'You are registered', description: 'Your ticket is under Tickets.' });
+    }
+  };
+
+  const leaveLine = async () => {
+    try {
+      await leaveWaitlist(eventId);
+      setWaiting(null);
+    } catch {
+      toast({ title: 'You are still on the waitlist', description: 'Try again in a moment.', variant: 'destructive' });
     }
   };
 
@@ -150,7 +163,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
               )}
               <EventNews eventId={eventId} />
               <EventReactions eventId={eventId} />
-              {user && !canManage && <p className="text-caption text-notion-ink-muted">Something wrong? <Link href={`/events/${eventId}/issues`} className="underline underline-offset-4 hover:text-notion-ink">Tell the organizer</Link></p>}
+              {user && !canManage && <p className="text-caption text-notion-ink-muted">Something wrong? <Link href={`/events/${eventId}/issues`} className="underline underline-offset-4 hover:text-notion-ink">Tell the organizer</Link>, or <ReportButton kind="event" targetId={eventId} variant="link" className="h-auto p-0 text-caption underline">report it to Eventra</ReportButton></p>}
             </TabsContent>
             <TabsContent value="agenda"><MultiTrackAgenda eventId={eventId} eventTitle={event.title} /></TabsContent>
             <TabsContent value="discussion"><EventDiscussionBoard eventId={eventId} canManage={canManage} /></TabsContent>
@@ -197,11 +210,14 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
                   <Button asChild size="lg" className="w-full"><a href={event.externalUrl} target="_blank" rel="noopener noreferrer">Register on their site</a></Button>
                 ) : registered ? (
                   <Button asChild size="lg" className="w-full"><Link href={`/tickets?event=${eventId}`}>Show your ticket</Link></Button>
+                ) : waiting === 'reserved' && !closed ? (
+                  <Button asChild size="lg" className="w-full"><Link href={`/events/${eventId}/claim-spot`}>Take your seat</Link></Button>
                 ) : (
-                  <Button size="lg" className="w-full" onClick={register} disabled={busy === 'register' || (!!user && registered === null) || waiting || closed || (full && !event.waitlistEnabled)}>
+                  <Button size="lg" className="w-full" onClick={register} disabled={busy === 'register' || (!!user && registered === null) || !!waiting || closed || (full && !event.waitlistEnabled)}>
                     {busy === 'register' ? 'Registering' : closed ? 'Registration is closed' : waiting ? 'You are on the waitlist' : full ? (event.waitlistEnabled ? 'Join the waitlist' : 'Full') : 'Register'}
                   </Button>
                 )}
+                {waiting && !registered && !closed && <Button size="sm" variant="ghost" className="mt-2 w-full" onClick={leaveLine}>Leave the waitlist</Button>}
                 {registered && !closed && <p className="mt-2 text-caption text-notion-ink-muted">You are registered. We email you the day before.</p>}
               </div>
               <div className="mt-3 flex gap-2">
