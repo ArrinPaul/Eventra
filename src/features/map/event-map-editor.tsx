@@ -223,7 +223,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
           <p className="text-caption text-notion-ink-muted">{connectFrom ? 'Now click the second place.' : HELP[mode]}</p>
         </div>
         <div className="overflow-auto rounded-xl border border-border bg-white">
-          <svg ref={svgRef} viewBox={`0 0 ${imageWidth} ${imageHeight}`} className={`block w-full min-w-[560px] ${mode === 'place' ? 'cursor-crosshair' : ''}`} onClick={handleSvgClick}>
+          <svg ref={svgRef} role="group" aria-label="Venue map" viewBox={`0 0 ${imageWidth} ${imageHeight}`} className={`block w-full min-w-[560px] ${mode === 'place' ? 'cursor-crosshair' : ''}`} onClick={handleSvgClick}>
             <image href={imageUrl} width={imageWidth} height={imageHeight} />
             {edges.map((edge, i) => {
               const from = nodes.find((n) => n.id === edge.from);

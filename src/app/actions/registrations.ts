@@ -283,7 +283,7 @@ export async function processWaitlistReservations(eventId: string) {
       .where(and(
         eq(waitlist.eventId, eventId),
         eq(waitlist.status, 'reserved'),
-        sql`${waitlist.expiresAt} < ${now}`
+        lt(waitlist.expiresAt, now)
       ));
 
     if (expiredEntries.length === 0) return { processed: 0 };
