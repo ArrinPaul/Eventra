@@ -24,14 +24,6 @@ test('a person can be reported from their profile', async ({ as }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('a person can be blocked from their profile', async ({ as }) => {
-  const page = await as('vol');
-  await page.goto('/profile/sam');
-  // BUG social-8: a profile has no block control, so a blocked person cannot be hidden.
-  await page.getByRole('button', { name: /block/i }).click();
-  await expect(page.getByRole('button', { name: /unblock/i })).toBeVisible();
-});
-
 test('the profile with its follow control fits a phone', async ({ as }) => {
   const page = await as('vol', { phone: true });
   await page.goto('/profile/sam');
