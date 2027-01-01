@@ -129,7 +129,7 @@ jobs:
       fail-fast: false
       matrix:
         # A qa/<group> branch runs its own group only.
-        group: ${{ fromJSON(startsWith(github.ref, 'refs/heads/qa/') && format('["{0}"]', github.ref_name) || '["accounts", "discover", "attend", "organize", "event-day", "social", "admin"]') }}
+        group: ${{ fromJSON(startsWith(github.ref, 'refs/heads/qa/') && format('["{0}"]', github.ref_name) || '["accounts", "discover", "attend", "organize", "event-day", "social", "admin", "legal"]') }}
     services:
       postgres:
         image: pgvector/pgvector:pg17

@@ -1,6 +1,7 @@
 import { hashPassword } from 'better-auth/crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { TERMS_VERSION } from '../src/lib/legal';
 import * as s from '../src/lib/db/schema';
 import { emailOf, PASSWORD, PEOPLE, type Person } from './people';
 
@@ -19,7 +20,7 @@ export async function seed() {
   if ((await db.select({ id: s.users.id }).from(s.users).limit(1)).length) return;
   const password = await hashPassword(PASSWORD);
   const people = Object.entries(PEOPLE) as [Person, (typeof PEOPLE)[Person]][];
-  await db.insert(s.users).values(people.map(([id, p], i) => ({ id, name: p.name, role: p.role, email: emailOf(id), emailVerified: true, country: ['India', 'Portugal', 'Kenya'][i % 3], interests: 'Design, Music, Rust', bio: 'Works on small community events.', onboardingCompleted: true, points: 640 - i * 60, xp: 640 - i * 60, level: 3 })));
+  await db.insert(s.users).values(people.map(([id, p], i) => ({ id, name: p.name, role: p.role, email: emailOf(id), emailVerified: true, country: ['India', 'Portugal', 'Kenya'][i % 3], interests: 'Design, Music, Rust', bio: 'Works on small community events.', onboardingCompleted: true, termsVersion: TERMS_VERSION, termsAcceptedAt: new Date(), points: 640 - i * 60, xp: 640 - i * 60, level: 3 })));
   await db.insert(s.authAccounts).values(people.map(([id]) => ({ id: `password-${id}`, userId: id, providerId: 'credential', accountId: id, password })));
   const now = Date.now();
   const at = (days: number, hour: number) => { const d = new Date(now + days * D); d.setHours(hour, 0, 0, 0); return d; };
