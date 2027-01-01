@@ -5,6 +5,7 @@ import { generateSocialMediaPosts } from '@/app/actions/event-insights';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 const NETWORKS = ['X', 'LinkedIn', 'Instagram'];
 
@@ -18,7 +19,7 @@ export function SocialPostGenerator({ eventId }: { eventId: string }) {
     try {
       setPosts((await generateSocialMediaPosts(eventId)).slice(0, NETWORKS.length));
     } catch (error: any) {
-      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(false);
   };

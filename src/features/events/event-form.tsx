@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { EVENT_CATEGORIES } from '@/lib/event-options';
 import { useStorage } from '@/lib/storage';
 import type { EventraEvent } from '@/types';
+import { reasonOf } from '@/lib/reason';
 
 const formSchema = z.object({
   title: z.string().trim().min(3, 'Use at least 3 characters').max(100, 'Use at most 100 characters'),
@@ -95,7 +96,7 @@ export function EventForm({ event }: { event: EventraEvent | null }) {
     try {
       setImageUrl(await uploadFile(file));
     } catch (err) {
-      toast({ title: 'Image upload failed', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
+      toast({ title: 'Image upload failed', description: reasonOf(err), variant: 'destructive' });
     } finally {
       setUploading(false);
     }
@@ -147,7 +148,7 @@ export function EventForm({ event }: { event: EventraEvent | null }) {
       toast({ title: event ? 'Changes saved' : status === 'draft' ? 'Draft saved' : 'Event published' });
       router.push(`/events/${result.data.id}`);
     } catch (err) {
-      toast({ title: 'The event was not saved', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
+      toast({ title: 'The event was not saved', description: reasonOf(err), variant: 'destructive' });
     }
   };
 

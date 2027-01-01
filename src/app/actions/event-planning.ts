@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { events } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { eventPlannerFlow, smartSchedulerFlow, organizerTaskListFlow } from '@/lib/ai';
+import { reason } from '@/lib/reason';
 
 /**
  * Use AI to suggest event description and agenda
@@ -42,7 +43,7 @@ export async function generateOrganizerTaskList(eventId: string) {
       where: eq(events.id, eventId)
     });
 
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     const result = await organizerTaskListFlow({
       eventTitle: event.title,

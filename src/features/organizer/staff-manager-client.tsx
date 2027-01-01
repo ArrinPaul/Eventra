@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 type Member = Awaited<ReturnType<typeof getEventStaff>>[number];
 
@@ -48,7 +49,7 @@ export function StaffManagerClient({ eventId }: { eventId: string }) {
       load();
       return true;
     } catch (error: any) {
-      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: reasonOf(error), variant: 'destructive' });
       return false;
     } finally {
       setBusy(false);

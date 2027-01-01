@@ -19,6 +19,7 @@ import { NODE_CATEGORY_CONFIG } from './node-icon-map';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { X } from 'lucide-react';
+import { reasonOf } from '@/lib/reason';
 
 type EditorMode = 'place' | 'connect' | 'select';
 const HELP: Record<EditorMode, string> = {
@@ -97,7 +98,7 @@ export function EventMapEditor({ eventId, existingMap }: EventMapEditorProps) {
       };
       img.src = url;
     } catch (err) {
-      toast({ title: 'The picture was not uploaded', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
+      toast({ title: 'The picture was not uploaded', description: reasonOf(err), variant: 'destructive' });
     } finally {
       e.target.value = '';
     }

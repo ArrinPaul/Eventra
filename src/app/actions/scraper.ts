@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache';
 import { slugify } from '@/core/utils/slugify';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { fetchPublicPage } from '@/lib/public-url';
+import { reason } from '@/lib/reason';
 
 /**
  * Extract Metadata from a URL (Proof of Concept Scraper)
@@ -77,7 +78,7 @@ export async function scrapeEventMetadata(url: string) {
     };
   } catch (error) {
     console.error('Scraper Error:', error);
-    throw new Error('Failed to scrape URL');
+    throw reason('Failed to scrape URL');
   }
 }
 

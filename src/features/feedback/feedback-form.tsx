@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/core/utils/utils';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 export interface FeedbackQuestion {
   id: string;
@@ -61,7 +62,7 @@ export function FeedbackForm({ eventId, questions }: { eventId: string; question
       setState('sent');
     } catch (error) {
       setState('open');
-      toast({ title: 'Your feedback was not sent', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'Your feedback was not sent', description: reasonOf(error), variant: 'destructive' });
     }
   };
 
