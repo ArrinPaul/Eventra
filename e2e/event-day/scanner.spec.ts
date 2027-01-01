@@ -9,7 +9,7 @@ const typeCode = async (page: Page, code: string) => {
   await page.getByLabel('Or type the code on the ticket').fill(code);
   await page.getByRole('button', { name: 'Check in', exact: true }).click();
 };
-const result = (page: Page) => page.getByRole('alert');
+const result = (page: Page) => page.getByRole('alert').filter({ has: page.getByText(/^(Come in|Stop)$/) });
 
 test('a ticket number typed in checks the guest in, and the database agrees', async ({ as }) => {
   const ev = await runningEvent(['ann']);
@@ -98,7 +98,8 @@ test('someone who is not staff sees no event to scan for', async ({ as }) => {
 test('a visitor who is not signed in sees no scanner', async ({ as }) => {
   const page = await as(null);
   await page.goto('/check-in-scanner');
-  await expect(page.getByText('No events to check in for')).toBeVisible();
+  await expect(page.getByLabel('Or type the code on the ticket')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Scan a ticket', exact: true })).toHaveCount(0);
 });
 
 test('the camera starts and stops', async ({ as }) => {

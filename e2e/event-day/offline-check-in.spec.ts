@@ -16,7 +16,7 @@ test('a guest checked in offline is saved exactly once when the device is back o
 
   await page.getByLabel('Or type the code on the ticket').fill(ev.tickets.ann.entryCode);
   await page.getByRole('button', { name: 'Check in', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Ana Duarte');
+  await expect(page.getByRole('alert').filter({ has: page.getByText(/^(Come in|Stop)$/) })).toContainText('Ana Duarte');
   await expect(page.getByText('1 check-ins are waiting to be sent.')).toBeVisible();
   expect((await ticketStatus(ev.tickets.ann.ticketNumber))?.status).toBe('confirmed');
 

@@ -57,13 +57,13 @@ test('a guest votes, sees the result, and cannot vote twice', async ({ as }) => 
   const guest = await as('ann');
   await pollsTab(guest);
   const box = card(guest, question);
-  await box.getByRole('button', { name: 'Coffee', exact: true }).click();
-  await expect(box.getByRole('button', { name: 'Coffee', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await box.getByRole('button', { name: /^Coffee/  }).click();
+  await expect(box.getByRole('button', { name: /^Coffee/  })).toHaveAttribute('aria-pressed', 'true');
   await expect(box.getByText('100%')).toBeVisible();
   await expect(box.getByText('1 vote', { exact: true })).toBeVisible();
-  await box.getByRole('button', { name: 'Lunch', exact: true }).click();
+  await box.getByRole('button', { name: /^Lunch/  }).click();
   await expect(box.getByText('1 vote', { exact: true })).toBeVisible();
-  await expect(box.getByRole('button', { name: 'Lunch', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(box.getByRole('button', { name: /^Lunch/  })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the organizer sees the results, closes the poll and reopens it', async ({ as }) => {
@@ -80,9 +80,9 @@ test('the organizer sees the results, closes the poll and reopens it', async ({ 
 
   await box.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(box.getByText('0 votes, closed')).toBeVisible();
-  await expect(box.getByRole('button', { name: 'Tea', exact: true })).toBeDisabled();
+  await expect(box.getByRole('button', { name: /^Tea/  })).toBeDisabled();
   await box.getByRole('button', { name: 'Open again', exact: true }).click();
-  await expect(box.getByRole('button', { name: 'Tea', exact: true })).toBeEnabled();
+  await expect(box.getByRole('button', { name: /^Tea/  })).toBeEnabled();
 });
 
 test('the organizer deletes a poll', async ({ as }) => {

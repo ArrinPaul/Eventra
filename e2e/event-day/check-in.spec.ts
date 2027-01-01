@@ -19,8 +19,8 @@ test('the entry code on a ticket checks the guest in', async ({ as }) => {
   await pick(page, ev.title);
   await page.getByLabel('Or type the code on the ticket').fill(ev.tickets.ines.entryCode);
   await page.getByRole('button', { name: 'Check in', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Ines Kaya');
-  await expect(page.getByRole('alert')).toContainText('Come in');
+  await expect(page.getByRole('alert').filter({ has: page.getByText(/^(Come in|Stop)$/) })).toContainText('Ines Kaya');
+  await expect(page.getByRole('alert').filter({ has: page.getByText(/^(Come in|Stop)$/) })).toContainText('Come in');
   expect((await ticketStatus(ev.tickets.ines.ticketNumber))?.status).toBe('checked-in');
 });
 
@@ -32,7 +32,7 @@ test('a wrong entry code is refused', async ({ as }) => {
   const wrong = ev.tickets.ines.entryCode === '000000' ? '111111' : '000000';
   await page.getByLabel('Or type the code on the ticket').fill(wrong);
   await page.getByRole('button', { name: 'Check in', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('No ticket with this code exists for this event');
+  await expect(page.getByRole('alert').filter({ has: page.getByText(/^(Come in|Stop)$/) })).toContainText('No ticket with this code exists for this event');
   expect((await ticketStatus(ev.tickets.ines.ticketNumber))?.status).toBe('confirmed');
 });
 
