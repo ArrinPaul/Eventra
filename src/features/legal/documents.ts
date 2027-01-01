@@ -93,6 +93,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
           rows: [
             ['Sign-in cookie', 'So you stay signed in', '30 days, or until you log out'],
             ['Short-lived cookie during Google sign-in', 'So nobody else can finish your sign-in', 'A few minutes'],
+            ['The "No internet" page', 'So the app can say what is wrong when you are offline', 'Until you clear the browser'],
             ['Guest list and waiting check-ins, only on the device of a person who scans tickets', 'So the door keeps working without internet', 'Until you clear the browser'],
           ],
         },
