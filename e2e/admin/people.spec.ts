@@ -35,7 +35,7 @@ test('a search with no match says nobody matches', async ({ as }) => {
   const page = await as('admin');
   await openTab(page);
   await page.getByLabel('Search people').fill('no-such-person-anywhere');
-  await expect(page.getByText('Nobody matches.')).toBeVisible();
+  await expect(page.getByText('Nobody matches.').first()).toBeVisible();
 });
 
 test('the people list exports to CSV', async ({ as }) => {

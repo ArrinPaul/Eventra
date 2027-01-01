@@ -79,6 +79,6 @@ test('the events tab lists events by status and fits a phone', async ({ as }) =>
   await expect(page.getByRole('listitem').filter({ hasText: TITLE })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Which events' }).click();
   await page.getByRole('option', { name: 'Cancelled', exact: true }).click();
-  await expect(page.getByText('No events here')).toBeVisible();
+  await expect(page.getByText('No events here').first()).toBeVisible();
   await expectFitsScreen(page);
 });

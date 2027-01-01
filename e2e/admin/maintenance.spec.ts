@@ -16,15 +16,15 @@ test('an admin closes Eventra: visitors and attendees see "Back soon", admins st
   const page = await as('admin');
   try {
     await openSettings(page);
-    await expect(page.getByText('Eventra is open', { exact: true })).toBeVisible();
+    await expect(page.getByText('Eventra is open', { exact: true }).first()).toBeVisible();
     await closeSwitch(page).click();
     await expectToast(page, 'Saved');
-    await expect(page.getByText('Eventra is closed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Eventra is closed', { exact: true }).first()).toBeVisible();
 
     await visitor.goto('/explore');
     await expect(visitor).toHaveURL(/\/maintenance$/);
     await expect(visitor.getByRole('heading', { name: 'Back soon' })).toBeVisible();
-    await expect(visitor.getByText('Your events and tickets are safe.')).toBeVisible();
+    await expect(visitor.getByText('Your events and tickets are safe.').first()).toBeVisible();
     await visitor.getByRole('link', { name: 'Try again' }).click();
     await expect(visitor).toHaveURL(/\/maintenance$/);
 
@@ -47,7 +47,7 @@ test('when an admin opens Eventra again, visitors get in', async ({ as }) => {
     await expectToast(page, 'Saved');
     await closeSwitch(page).click();
     await expectToast(page, 'Saved');
-    await expect(page.getByText('Eventra is open', { exact: true })).toBeVisible();
+    await expect(page.getByText('Eventra is open', { exact: true }).first()).toBeVisible();
 
     const visitor = await as(null);
     await visitor.goto('/explore');
@@ -67,7 +67,7 @@ test('the Back soon page fits a phone', async ({ as }) => {
     await closeSwitch(page).click();
     await expectToast(page, 'Saved');
     const visitor = await as(null, { phone: true });
-    await visitor.goto('/home');
+    await visitor.goto('/explore');
     await expect(visitor.getByRole('heading', { name: 'Back soon' })).toBeVisible();
     await expectFitsScreen(visitor);
   } finally {

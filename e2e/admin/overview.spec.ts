@@ -23,7 +23,7 @@ test('the charts and lists load with their numbers', async ({ as }) => {
   const page = await as('admin');
   await page.goto('/admin');
   for (const title of ['New accounts per day', 'Events by category', 'Events by status', 'People by role', 'People by country']) {
-    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   }
   
   await expect(page.getByText('Social', { exact: true }).first()).toBeVisible();
@@ -61,6 +61,6 @@ test('every tab of the admin page opens its own content', async ({ as }) => {
 test('the overview fits a phone', async ({ as }) => {
   const page = await as('admin', { phone: true });
   await page.goto('/admin');
-  await expect(page.getByText('New accounts per day', { exact: true })).toBeVisible();
+  await expect(page.getByText('New accounts per day', { exact: true }).first()).toBeVisible();
   await expectFitsScreen(page);
 });

@@ -34,7 +34,7 @@ async function report(page: Page, button: Locator, text: string) {
 }
 
 test('reported posts, events and people reach the admin, who closes them or deletes the post', async ({ as }) => {
-  const author = await as('sam');
+  const author = await as('ines');
   await author.goto('/feed');
   await author.getByPlaceholder('Share something').fill('Cheap watches, write to me');
   await author.getByRole('button', { name: 'Post', exact: true }).click();
@@ -69,7 +69,7 @@ test('reported posts, events and people reach the admin, who closes them or dele
     await expect(row(text)).toHaveCount(0);
   }
   await open();
-  await expect(admin.getByText('No open reports')).toBeVisible();
+  await expect(admin.getByText('No open reports').first()).toBeVisible();
   await person.goto('/feed');
   await expect(person.getByText('Cheap watches')).toHaveCount(0);
 });

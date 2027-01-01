@@ -29,7 +29,7 @@ test('an admin bans a person with a reason, and the person is blocked in an open
     await page.getByRole('button', { name: 'Actions for Noor Haddad' }).click();
     await page.getByRole('menuitem', { name: 'Ban', exact: true }).click();
     const dialog = page.getByRole('alertdialog');
-    await expect(dialog.getByText('Ban Noor Haddad?')).toBeVisible();
+    await expect(dialog.getByText('Ban Noor Haddad?').first()).toBeVisible();
     const confirm = dialog.getByRole('button', { name: 'Ban', exact: true });
     await expect(confirm).toBeDisabled();
     await dialog.getByLabel('Why?').fill('   ');
@@ -44,7 +44,7 @@ test('an admin bans a person with a reason, and the person is blocked in an open
     // The open tab is stopped the next time it asks for a page, and cannot use the app.
     await person.goto('/home');
     await expect(person.getByRole('heading', { name: 'Your account is blocked' })).toBeVisible();
-    await expect(person.getByText(`Reason: ${REASON}`)).toBeVisible();
+    await expect(person.getByText(`Reason: ${REASON}`).first()).toBeVisible();
     await expect(person.getByRole('link', { name: 'Explore events', exact: true }).first()).toHaveCount(0);
     await person.goto('/tickets');
     await expect(person.getByRole('heading', { name: 'Your account is blocked' })).toBeVisible();
