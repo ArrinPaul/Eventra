@@ -19,6 +19,13 @@ async function clickPlan(page: Page, x: number, y: number) {
   await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
 }
 
+/** Waits for the save, so that a reload does not cut it off. */
+async function saveMap(page: Page) {
+  await page.getByRole('button', { name: 'Save map' }).click();
+  await expect(page.getByRole('button', { name: 'Save map' })).toBeEnabled();
+  await expect(page.getByText('Map saved').first()).toBeVisible();
+}
+
 async function addPlace(page: Page, name: string, x: number, y: number) {
   await page.getByRole('tab', { name: 'Add places' }).click();
   await clickPlan(page, x, y);
@@ -33,7 +40,7 @@ test('an organizer places rooms on the map, saves it, and they are there after a
   await addPlace(page, 'Main Hall', 0.3, 0.3);
   await addPlace(page, 'Foyer', 0.7, 0.5);
   await expect(page.getByText('Main Hall').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Save map' }).click();
+  await saveMap(page);
   await page.reload();
   await expect(page.locator('li').filter({ hasText: 'Main Hall' })).toBeVisible();
   await expect(page.locator('li').filter({ hasText: 'Foyer' })).toBeVisible();
@@ -53,12 +60,12 @@ test('a place can be renamed, and the new name is kept', async ({ as }) => {
   const page = await as('org');
   await page.goto(`${path}/map/edit`);
   await addPlace(page, 'Old Room', 0.4, 0.4);
-  await page.getByRole('button', { name: 'Save map' }).click();
+  await saveMap(page);
   await page.getByRole('tab', { name: 'Change names' }).click();
   await clickPlan(page, 0.4, 0.4);
   await page.getByLabel('Name').fill('New Room');
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Save map' }).click();
+  await saveMap(page);
   await page.reload();
   await expect(page.locator('li').filter({ hasText: 'New Room' })).toBeVisible();
   await expect(page.locator('li').filter({ hasText: 'Old Room' })).toHaveCount(0);
@@ -74,7 +81,7 @@ test('a way is drawn between two places and it is saved', async ({ as }) => {
   await clickPlan(page, 0.2, 0.6);
   await clickPlan(page, 0.8, 0.6);
   await expect(page.getByText('Ways').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Save map' }).click();
+  await saveMap(page);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Remove Hall A', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Venue map' }).locator('line')).toHaveCount(1);
@@ -86,7 +93,7 @@ test('a place can be removed', async ({ as }) => {
   await page.goto(`${path}/map/edit`);
   await addPlace(page, 'Temporary Tent', 0.5, 0.2);
   await page.getByRole('button', { name: 'Remove Temporary Tent' }).click();
-  await page.getByRole('button', { name: 'Save map' }).click();
+  await saveMap(page);
   await page.reload();
   await expect(page.locator('li').filter({ hasText: 'Temporary Tent' })).toHaveCount(0);
 });
@@ -96,7 +103,7 @@ test('a guest opens the finished map and sees the rooms', async ({ as }) => {
   const page = await as('org');
   await page.goto(`${path}/map/edit`);
   await addPlace(page, 'Guest Room', 0.6, 0.3);
-  await page.getByRole('button', { name: 'Save map' }).click();
+  await saveMap(page);
   const guest = await as('ann');
   await guest.goto(`${path}/map`);
   await expect(guest.getByText('Guest Room').first()).toBeVisible();

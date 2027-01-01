@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { agendaSessions, agendaBookmarks, events, tickets } from '@/lib/db/schema';
-import { eq, and, asc, gt, ne } from 'drizzle-orm';
+import { eq, and, asc, gt, lt, ne } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth, requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
@@ -21,6 +21,23 @@ export interface CreateAgendaSessionInput {
   sessionType?: 'keynote' | 'talk' | 'workshop' | 'panel' | 'networking' | 'break';
 }
 
+/** Why this time cannot be used: another session of the same track runs then. */
+async function clash(eventId: string, track: string, start: Date, end: Date, exceptId?: string) {
+  if (end <= start) return 'The session must end after it starts.';
+  const [other] = await db
+    .select({ title: agendaSessions.title })
+    .from(agendaSessions)
+    .where(and(
+      eq(agendaSessions.eventId, eventId),
+      eq(agendaSessions.track, track),
+      lt(agendaSessions.startTime, end),
+      gt(agendaSessions.endTime, start),
+      exceptId ? ne(agendaSessions.id, exceptId) : undefined,
+    ))
+    .limit(1);
+  return other ? `"${other.title}" is already on ${track} at that time. Pick another time or track.` : null;
+}
+
 /**
  * Create a new Agenda Session
  */
@@ -29,11 +46,15 @@ export async function createAgendaSession(input: CreateAgendaSessionInput) {
     const user = await requireAuth();
     await validateEventOwnership(input.eventId);
 
+    const track = input.track?.trim() || 'Main Stage';
+    const problem = await clash(input.eventId, track, new Date(input.startTime), new Date(input.endTime));
+    if (problem) return { success: false, error: problem };
+
     const [created] = await db.insert(agendaSessions).values({
       eventId: input.eventId as any,
       title: input.title.trim(),
       description: input.description?.trim() || null,
-      track: input.track?.trim() || 'Main Stage',
+      track,
       startTime: new Date(input.startTime),
       endTime: new Date(input.endTime),
       speakerName: input.speakerName?.trim() || null,
@@ -68,6 +89,15 @@ export async function updateAgendaSession(sessionId: string, input: Partial<Crea
     }
 
     await validateEventOwnership(existing.eventId);
+
+    const problem = await clash(
+      existing.eventId,
+      input.track?.trim() || existing.track || 'Main Stage',
+      input.startTime ? new Date(input.startTime) : existing.startTime,
+      input.endTime ? new Date(input.endTime) : existing.endTime,
+      sessionId,
+    );
+    if (problem) return { success: false, error: problem };
 
     const [updated] = await db.update(agendaSessions).set({
       ...(input.title ? { title: input.title.trim() } : {}),

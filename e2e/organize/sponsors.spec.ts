@@ -64,6 +64,7 @@ test('a sponsor is shown on the event page to guests', async ({ as }) => {
   await expect(page.getByRole('heading', { name: company })).toBeVisible();
   const visitor = await as(null);
   await visitor.goto(path);
+  await visitor.getByRole('tab', { name: 'Sponsors' }).click();
   await expect(visitor.getByRole('heading', { name: company })).toBeVisible();
 });
 
@@ -77,6 +78,7 @@ test('a guest leaves their card at a booth and the organizer sees the contact', 
 
   const ann = await as('ann');
   await ann.goto(path);
+  await ann.getByRole('tab', { name: 'Sponsors' }).click();
   await ann.getByRole('button', { name: 'See more' }).click();
   await ann.getByRole('button', { name: 'Leave your card' }).click();
   await expect(ann.getByText('Card left').first()).toBeVisible();

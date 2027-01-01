@@ -43,6 +43,7 @@ test('a registered guest is told by email when the date of the event changes', a
   const page = await as('org');
   await page.goto(`${path}/edit`);
   await page.getByLabel('Start date').fill('2028-03-14');
+  await page.getByLabel('End date').fill('2028-03-14');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Changes saved').first()).toBeVisible();
   const mail = await latestEmail(emailOf('ann'), /changed|moved|update/i);

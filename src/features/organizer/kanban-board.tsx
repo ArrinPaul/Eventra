@@ -37,6 +37,7 @@ export function KanbanBoard({ eventId }: { eventId: string }) {
   const [writing, setWriting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  const [editing, setEditing] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -74,9 +75,20 @@ export function KanbanBoard({ eventId }: { eventId: string }) {
   };
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    save([...tasks!, { ...form, id: `task-${Date.now()}`, content: form.content.trim(), estimatedDuration: form.estimatedDuration || 'TBD', subtasks: [] }]);
+    const task = { ...form, content: form.content.trim(), estimatedDuration: form.estimatedDuration || 'TBD' };
+    if (editing) change(editing, (t) => ({ ...t, content: task.content, priority: task.priority, estimatedDuration: task.estimatedDuration }));
+    else save([...tasks!, { ...task, id: `task-${Date.now()}`, subtasks: [] }]);
+    close();
+  };
+  const close = () => {
     setAdding(false);
+    setEditing(null);
     setForm(EMPTY);
+  };
+  const edit = (task: Task) => {
+    setForm({ content: task.content, column: task.column, priority: task.priority, estimatedDuration: task.estimatedDuration === 'TBD' ? '' : task.estimatedDuration ?? '' });
+    setEditing(idOf(task));
+    setAdding(true);
   };
 
   if (failed) return <LoadError what="the tasks" onRetry={load} />;
@@ -111,8 +123,9 @@ export function KanbanBoard({ eventId }: { eventId: string }) {
                       <div className="flex items-start gap-2">
                         <p className="min-w-0 flex-1 break-words text-body-sm text-notion-ink">{task.content}</p>
                         <DropdownMenu>
-                          <DropdownMenuTrigger aria-label="Move or delete" className="rounded-sm p-0.5 text-notion-ink-muted hover:bg-muted hover:text-notion-ink"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                          <DropdownMenuTrigger aria-label="Edit, move or delete" className="rounded-sm p-0.5 text-notion-ink-muted hover:bg-muted hover:text-notion-ink"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => edit(task)}>Edit</DropdownMenuItem>
                             {COLUMNS.filter((c) => c.id !== column.id).map((c) => <DropdownMenuItem key={c.id} onSelect={() => move(id, c.id)}>Move to {c.label}</DropdownMenuItem>)}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="text-destructive" onSelect={() => save(tasks.filter((t) => idOf(t) !== id))}>Delete</DropdownMenuItem>
@@ -144,10 +157,10 @@ export function KanbanBoard({ eventId }: { eventId: string }) {
         })}
       </div>
 
-      <Dialog open={adding} onOpenChange={setAdding}>
+      <Dialog open={adding} onOpenChange={(open) => (open ? setAdding(true) : close())}>
         <DialogContent className="max-w-md">
           <form onSubmit={add} className="space-y-5">
-            <DialogHeader><DialogTitle>Add a task</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{editing ? 'Edit the task' : 'Add a task'}</DialogTitle></DialogHeader>
             <div className="space-y-1.5"><Label htmlFor="task">What has to be done?</Label><Textarea id="task" required maxLength={1000} rows={3} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
@@ -159,7 +172,7 @@ export function KanbanBoard({ eventId }: { eventId: string }) {
               </div>
               <div className="space-y-1.5"><Label htmlFor="duration">How long?</Label><Input id="duration" placeholder="2 days" value={form.estimatedDuration} onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })} /></div>
             </div>
-            <DialogFooter><Button type="submit" disabled={!form.content.trim()}>Add</Button></DialogFooter>
+            <DialogFooter><Button type="submit" disabled={!form.content.trim()}>{editing ? 'Save' : 'Add'}</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

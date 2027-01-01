@@ -1,9 +1,9 @@
 import { expect, expectFitsScreen, test } from '../test';
-import { sql } from '../seed';
+import { emailOf } from '../people';import { sql } from '../seed';
+import { emailOf } from '../people';
 import { addTicket, makeEvent } from './helpers';
 
 const csv = (name: string, body: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(body) });
-const guestMail = (tag: string) => `guest-${tag}-${Date.now()}@example.com`;
 
 test('an organizer adds a co-organizer by email, who can then edit the event', async ({ as }) => {
   const { path } = await makeEvent(`Co Team ${Date.now()}`);
@@ -14,13 +14,14 @@ test('an organizer adds a co-organizer by email, who can then edit the event', a
   await page.getByRole('button', { name: 'Add', exact: true }).nth(1).click();
   await expect(page.getByText('Ines Kaya can now run this event').first()).toBeVisible();
   await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
   await expect(page.getByText('ines@example.com').first()).toBeVisible();
   const ines = await as('ines');
   await ines.goto(`${path}/edit`);
   await expect(ines.getByLabel('Title')).toBeVisible();
 });
 
-test('a helper added as volunteer with no boxes ticked can see the event but not change it', async ({ as }) => {
+test('a helper added as volunteer with only the default box can see the event but not change it', async ({ as }) => {
   const { path } = await makeEvent(`Helper Team ${Date.now()}`);
   const page = await as('org');
   await page.goto(path.replace('/events/', '/organizer/collab/'));
@@ -29,6 +30,7 @@ test('a helper added as volunteer with no boxes ticked can see the event but not
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   await expect(page.getByText('Added to the team').first()).toBeVisible();
   await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
   await expect(page.getByText('Volunteer. Only what is ticked').first()).toBeVisible();
   const leo = await as('leo');
   await leo.goto(`${path}/edit`);
@@ -44,9 +46,16 @@ test('ticking Check people in gives a helper the check-in right, and it is kept 
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   await expect(page.getByText('Added to the team').first()).toBeVisible();
   await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
   await page.getByRole('checkbox', { name: 'Check people in' }).click();
-  await expect(page.getByText('Saved').first()).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Check people in' })).not.toBeChecked();
   await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Check people in' })).not.toBeChecked();
+  await page.getByRole('checkbox', { name: 'Check people in' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Check people in' })).toBeChecked();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
   await expect(page.getByRole('checkbox', { name: 'Check people in' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Approve photos' })).not.toBeChecked();
 });
@@ -66,10 +75,12 @@ test('a manager can change the event, and a helper can be removed again', async 
   await expect(sam.getByRole('button', { name: 'Save changes' })).toBeVisible();
 
   await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
   await page.getByRole('button', { name: 'Remove' }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Removed').first()).toBeVisible();
   await page.reload();
+  await page.getByRole('tab', { name: 'Team' }).click();
   await expect(page.getByText('Manager. Runs the event')).toHaveCount(0);
   await sam.goto(`${path}/edit`);
   await expect(sam.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
@@ -91,14 +102,14 @@ test('an unknown email and an existing one as a second helper are refused with a
 test('guests: a CSV list is added, the guests show in the table and export', async ({ as }) => {
   const { path } = await makeEvent(`Guest List ${Date.now()}`);
   const page = await as('org');
-  const [a, b] = [guestMail('a'), guestMail('b')];
+  const [a, b] = [emailOf('ines'), emailOf('leo')];
   await page.goto(path.replace('/events/', '/organizer/collab/'));
   await page.getByLabel('File').setInputFiles(csv('guests.csv', `name,email\nAlma Test,${a}\nBo Test,${b}\n`));
   await expect(page.getByText(`Alma Test, ${a}`).first()).toBeVisible();
   await page.getByRole('button', { name: 'Add 2 guests' }).click();
   await expect(page.getByText('2 guests added').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Alma Test').first()).toBeVisible();
+  await expect(page.getByText('Ines Kaya').first()).toBeVisible();
   await expect(page.getByText('2 guests').first()).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export' }).click();

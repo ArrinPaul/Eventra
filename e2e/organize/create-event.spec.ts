@@ -14,7 +14,7 @@ const fillBasics = async (page: import('@playwright/test').Page, title: string) 
 
 const pick = async (page: import('@playwright/test').Page, label: string, option: string) => {
   await page.getByLabel(label, { exact: true }).click();
-  await page.getByRole('option', { name: option }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
 };
 
 test('an organizer publishes an event and a visitor can open it', async ({ as }) => {

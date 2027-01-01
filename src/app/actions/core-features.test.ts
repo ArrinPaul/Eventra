@@ -174,6 +174,12 @@ describe('registration', () => {
     await as('org', () => updateEvent(event.id, { capacity: 5 }));
     expect(await db.query.waitlist.findFirst({ where: eq(waitlist.userId, 'bob') })).toMatchObject({ status: 'reserved' });
   });
+
+  it('refuses a capacity below the number already registered', async () => {
+    const event = await makeEvent({ capacity: 5 });
+    for (const who of ['ann', 'bob']) await as(who, () => registerForEvent(event.id));
+    expect(await as('org', () => updateEvent(event.id, { capacity: 1 }))).toMatchObject({ success: false });
+  });
 });
 
 describe('questions', () => {

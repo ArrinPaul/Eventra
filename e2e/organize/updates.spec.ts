@@ -10,7 +10,7 @@ test('an organizer publishes an update without email, and it shows on the event 
   await page.goto(updatesPage(path));
   const title = `Doors moved ${Date.now()}`;
   await page.getByLabel('Title').fill(title);
-  await page.getByLabel('Kind', { exact: true }).click();
+  await page.locator('#update-type').click();
   await page.getByRole('option', { name: 'New place' }).click();
   await page.getByLabel('Text').fill('Doors now open at the side entrance.');
   await page.getByLabel('Also email everyone who registered').click();

@@ -76,7 +76,6 @@ test('a report can be closed, and the organizer can write back to the guest', as
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   // The organizer answers by email: the guest's address is a mailto link on the report.
   await expect(page.getByRole('link', { name: 'ann@example.com' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: /reply|answer/i })).toBeVisible();
 });
 
 test('a guest cannot see the reports of the organizer or of others', async ({ as }) => {

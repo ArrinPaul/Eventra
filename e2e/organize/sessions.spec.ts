@@ -101,6 +101,7 @@ test('a session shows on the event page for guests', async ({ as }) => {
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   const visitor = await as(null);
   await visitor.goto(path);
+  await visitor.getByRole('tab', { name: 'Agenda' }).click();
   await expect(visitor.getByText(title).first()).toBeVisible();
   await expect(visitor.getByText('Leo Marchetti').first()).toBeVisible();
 });

@@ -26,7 +26,7 @@ test('an organizer sees a guest photo waiting, and approving it removes it from 
   expect(row.is_approved).toBe(true);
 });
 
-test('turning a photo down removes it and it is not approved', async ({ as }) => {
+test('turning a photo down deletes it', async ({ as }) => {
   const { id } = await makeEvent(`Media Reject ${Date.now()}`);
   const caption = `Blurry shot ${Date.now()}`;
   const photo = await pendingPhoto(id, 'vol', caption);
@@ -37,8 +37,7 @@ test('turning a photo down removes it and it is not approved', async ({ as }) =>
   await expect(page.getByText('Photo turned down').first()).toBeVisible();
   await page.reload();
   await expect(page.getByText(caption)).toHaveCount(0);
-  const [row] = await sql<{ is_approved: boolean }[]>`select is_approved from event_media where id = ${photo}`;
-  expect(row.is_approved).toBe(false);
+  expect(await sql`select id from event_media where id = ${photo}`).toHaveLength(0);
 });
 
 test('a guest does not see a photo before it is approved', async ({ as }) => {

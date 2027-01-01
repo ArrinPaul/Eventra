@@ -57,7 +57,7 @@ export async function createEventUpdate(data: {
       const { sent, failed } = await sendBulkEmail(
         attendees.map(({ name, email }) => ({
           to: email,
-          ...constructAnnouncementEmail(name || 'Attendee', event.title, data.content, data.type || 'general'),
+          ...constructAnnouncementEmail(name || 'Attendee', event.title, `${data.title}\n\n${data.content}`, data.type || 'general'),
         }))
       );
       logger.info(`Sent ${sent} update emails for ${event.title}, ${failed} failed`);

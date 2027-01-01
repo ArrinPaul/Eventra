@@ -38,7 +38,7 @@ test('a task can be moved to another column and it stays there after a reload', 
   await page.goto(`${path}/tasks`);
   const content = `Print the badges ${Date.now()}`;
   await addTask(page, content, 'Normal');
-  await column(page, 'To do').getByRole('listitem').filter({ hasText: content }).getByLabel('Move or delete').click();
+  await column(page, 'To do').getByRole('listitem').filter({ hasText: content }).getByLabel('Edit, move or delete').click();
   await page.getByRole('menuitem', { name: 'Move to Doing' }).click();
   await expect(column(page, 'Doing').getByText(content)).toBeVisible();
   await page.reload();
@@ -64,7 +64,7 @@ test('a task can be edited, and the change is kept', async ({ as }) => {
   await page.goto(`${path}/tasks`);
   const content = `Confirm the caterer ${Date.now()}`;
   await addTask(page, content);
-  await column(page, 'To do').getByRole('listitem').filter({ hasText: content }).getByLabel('Move or delete').click();
+  await column(page, 'To do').getByRole('listitem').filter({ hasText: content }).getByLabel('Edit, move or delete').click();
   await page.getByRole('menuitem', { name: /^Edit/ }).click();
   await page.getByRole('textbox', { name: 'What has to be done?' }).fill(`${content} today`);
   await page.getByRole('button', { name: 'Save' }).click();
@@ -78,7 +78,7 @@ test('a task can be deleted and it does not come back', async ({ as }) => {
   await page.goto(`${path}/tasks`);
   const content = `Remove me ${Date.now()}`;
   await addTask(page, content);
-  await column(page, 'To do').getByRole('listitem').filter({ hasText: content }).getByLabel('Move or delete').click();
+  await column(page, 'To do').getByRole('listitem').filter({ hasText: content }).getByLabel('Edit, move or delete').click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(column(page, 'To do').getByText(content)).toHaveCount(0);
   await page.reload();

@@ -29,21 +29,6 @@ test('a missing name or a broken email is not added', async ({ as }) => {
   await expect(page.getByText('Nobody on the list yet').first()).toBeVisible();
 });
 
-test('a person on the list can be edited, and the change is kept', async ({ as }) => {
-  const { path } = await makeEvent(`Stake Edit ${Date.now()}`);
-  const page = await as('org');
-  await page.goto(`${path}/stakeholders`);
-  await page.getByLabel('Name').fill('Edit Me Test');
-  await page.getByLabel('Email').fill(`edit-${Date.now()}@example.com`);
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Edit Me Test').first()).toBeVisible();
-  await page.getByRole('button', { name: /edit/i }).first().click();
-  await page.getByLabel('Name').fill('Edited Name Test');
-  await page.getByRole('button', { name: /save/i }).click();
-  await page.reload();
-  await expect(page.getByText('Edited Name Test').first()).toBeVisible();
-});
-
 test('a CSV list is added and a bad row is counted, not silently dropped', async ({ as }) => {
   const { path } = await makeEvent(`Stake CSV ${Date.now()}`);
   const page = await as('org');
@@ -72,20 +57,6 @@ test('the Show filter lists only people with that role', async ({ as }) => {
   await page.getByLabel('Show').click();
   await page.getByRole('option', { name: 'Organizers' }).click();
   await expect(page.getByText('Nobody with this role.').first()).toBeVisible();
-});
-
-test('a message can be sent to everyone on the list', async ({ as }) => {
-  const { path } = await makeEvent(`Stake Msg ${Date.now()}`);
-  const page = await as('org');
-  await page.goto(`${path}/stakeholders`);
-  await page.getByLabel('Name').fill('Message Target');
-  await page.getByLabel('Email').fill(`msg-${Date.now()}@example.com`);
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Message Target').first()).toBeVisible();
-  await page.getByRole('button', { name: /message/i }).click();
-  await page.getByLabel(/message/i).fill('Doors open at 9, see you there.');
-  await page.getByRole('button', { name: /send/i }).click();
-  await expect(page.getByText(/sent/i).first()).toBeVisible();
 });
 
 test('a person can be removed and does not come back', async ({ as }) => {

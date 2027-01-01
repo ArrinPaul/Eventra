@@ -70,7 +70,7 @@ test('a question with no text is not saved', async ({ as }) => {
 
 test('the results show the average, the number of answers and the comments', async ({ as }) => {
   const { id } = await makeEvent(`Feedback Results ${Date.now()}`, { registered: 2 });
-  await sql`insert into event_feedback (event_id, user_id, rating, comment) values
+  await sql`insert into event_feedback (event_id, user_id, rating, content) values
     (${id}, 'ann', 5, 'Clear and well timed.'), (${id}, 'vol', 4, 'The room was a little cold.')`;
   const page = await as('org');
   await page.goto(answersPage(id));
