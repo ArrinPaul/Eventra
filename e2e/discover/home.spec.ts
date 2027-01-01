@@ -10,7 +10,7 @@ test('an attendee sees their next event, and its buttons lead where they say', a
   const page = await as('ann');
   await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'Your next event' })).toBeVisible();
-  await expect(page.getByText(/tickets for \d+ upcoming events/)).toBeVisible();
+  await expect(page.getByText(/tickets for \d+ upcoming events/).first()).toBeVisible();
   await page.getByRole('link', { name: 'Open tickets' }).click();
   await expect(page).toHaveURL(/\/tickets/);
   await page.goBack();
@@ -58,7 +58,7 @@ test('an organizer with no tickets sees the empty state and a way to explore', a
   const page = await as('org');
   await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-  await expect(page.getByText('No tickets yet')).toBeVisible();
+  await expect(page.getByText('No tickets yet').first()).toBeVisible();
   await page.getByRole('link', { name: 'Explore events' }).last().click();
   await expect(page).toHaveURL(/\/explore/);
 });

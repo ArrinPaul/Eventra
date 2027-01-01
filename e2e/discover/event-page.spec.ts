@@ -10,16 +10,16 @@ test('the event page shows the details, and the seats left', async ({ as }) => {
   const page = await as(null);
   await page.goto(`/events/${JAZZ}`);
   await expect(page.getByRole('heading', { name: 'Riverside Jazz Evening' }).first()).toBeVisible();
-  await expect(page.getByText('36 of 120 seats left')).toBeVisible();
+  await expect(page.getByText('36 of 120 seats left').first()).toBeVisible();
   await expect(page.getByText('Quay House, Lisbon').first()).toBeVisible();
-  await expect(page.getByText('In person', { exact: true })).toBeVisible();
+  await expect(page.getByText('In person', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Social', { exact: true }).first()).toBeVisible();
 });
 
 test('every tab opens its part of the page', async ({ as }) => {
   const page = await as(null);
   await page.goto(`/events/${JAZZ}`);
-  await expect(page.getByText(/brings people together/)).toBeVisible();
+  await expect(page.getByText(/brings people together/).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Agenda' }).click();
   await expect(page.getByRole('tab', { name: 'Agenda' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('First set').first()).toBeVisible();
@@ -41,7 +41,7 @@ test('the sponsors tab lists the sponsors of an event that has them', async ({ a
   const page = await as(null);
   await page.goto(`/events/${HACKATHON}`);
   await page.getByRole('tab', { name: 'Sponsors' }).click();
-  await expect(page.getByText('Northwind Tools')).toBeVisible();
+  await expect(page.getByText('Northwind Tools').first()).toBeVisible();
 });
 
 test('a visitor who registers is sent to log in, and comes back to the event', async ({ as }) => {
@@ -56,12 +56,12 @@ test('a person registers, sees the ticket, and the seat is taken for everyone', 
   const ann = await as('ann');
   await ann.goto(`/events/${event.id}`);
   await ann.getByRole('button', { name: 'Register', exact: true }).click();
-  await expect(ann.getByText('You are registered')).toBeVisible();
+  await expect(ann.getByText('You are registered').first()).toBeVisible();
   await ann.reload();
   await expect(ann.getByRole('link', { name: 'Show your ticket' })).toBeVisible();
   const visitor = await as(null);
   await visitor.goto(`/events/${event.id}`);
-  await expect(visitor.getByText('49 of 50 seats left')).toBeVisible();
+  await expect(visitor.getByText('49 of 50 seats left').first()).toBeVisible();
 });
 
 test('a person who already holds a ticket sees it, not a register button', async ({ as }) => {
@@ -75,7 +75,7 @@ test('a full event offers the waitlist, and a person on it is told', async ({ as
   const event = await newEvent({ title: 'QA full with waitlist', capacity: 1, registeredCount: 1, waitlistEnabled: true });
   const page = await as('vol');
   await page.goto(`/events/${event.id}`);
-  await expect(page.getByText('Full', { exact: true })).toBeVisible();
+  await expect(page.getByText('Full', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Join the waitlist' }).click();
   await expect(page.getByText('You are on the waitlist').first()).toBeVisible();
   await page.reload();
@@ -153,7 +153,7 @@ test('an organizer can open the management links, and a summary without an AI ke
   await expect(page.getByRole('link', { name: 'Edit event' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Guests' })).toHaveAttribute('href', `/organizer/collab/${event.id}`);
   await page.getByRole('button', { name: 'Add a short summary' }).click();
-  await expect(page.getByText('No summary was written')).toBeVisible();
+  await expect(page.getByText('No summary was written').first()).toBeVisible();
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]+\/edit/);
 });
@@ -169,13 +169,13 @@ test('a draft event is not shown to others, and is shown to its organizer', asyn
   for (const who of [null, 'ann'] as const) {
     const page = await as(who);
     const response = await page.goto(`/events/${DRAFT}`);
-    await expect(page.getByText('Wrong door')).toBeVisible();
+    await expect(page.getByText('Wrong door').first()).toBeVisible();
     expect(response?.status()).toBe(404);
   }
   const org = await as('org');
   await org.goto(`/events/${DRAFT}`);
   await expect(org.getByRole('heading', { name: 'Alumni Career Fair' }).first()).toBeVisible();
-  await expect(org.getByText('Draft', { exact: true })).toBeVisible();
+  await expect(org.getByText('Draft', { exact: true }).first()).toBeVisible();
   await expect(org.getByRole('link', { name: 'Edit event' })).toBeVisible();
 });
 
@@ -184,7 +184,7 @@ test('a private event is closed to those without a ticket, and open to its ticke
   for (const who of [null, 'ann'] as const) {
     const page = await as(who);
     await page.goto(`/events/${event.id}`);
-    await expect(page.getByText('Wrong door')).toBeVisible();
+    await expect(page.getByText('Wrong door').first()).toBeVisible();
   }
   await ticketFor(event.id, 'vol');
   const holder = await as('vol');
@@ -199,7 +199,7 @@ test('an unknown event address gets the not-found page with a way back', async (
   const page = await as(null);
   const response = await page.goto('/events/00000000-0000-4000-8000-0000000000ff');
   expect(response?.status()).toBe(404);
-  await expect(page.getByText('Wrong door')).toBeVisible();
+  await expect(page.getByText('Wrong door').first()).toBeVisible();
   await page.getByRole('link', { name: 'Explore events' }).click();
   await expect(page).toHaveURL(/\/explore/);
 });
@@ -208,7 +208,7 @@ test('a malformed event address gets the not-found page', async ({ as }) => {
   const page = await as(null);
   const response = await page.goto('/events/not-an-id');
   expect(response?.status()).toBe(404);
-  await expect(page.getByText('Wrong door')).toBeVisible();
+  await expect(page.getByText('Wrong door').first()).toBeVisible();
 });
 
 test('the event page fits a phone', async ({ as }) => {

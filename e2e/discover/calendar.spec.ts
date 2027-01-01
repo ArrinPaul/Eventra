@@ -67,7 +67,7 @@ test('an empty day says so', async ({ as }) => {
   await page.goto('/calendar');
   for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('button', { name: /, 0 events$/ }).first().click();
-  await expect(page.getByText('Nothing on this day.')).toBeVisible();
+  await expect(page.getByText('Nothing on this day.').first()).toBeVisible();
 });
 
 test('the calendar fits a phone', async ({ as }) => {

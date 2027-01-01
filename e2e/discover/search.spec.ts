@@ -35,7 +35,7 @@ test('a search with no match says so', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/search');
   await box(page).fill('zzqx');
-  await expect(page.getByText('Nothing found for "zzqx"')).toBeVisible();
+  await expect(page.getByText('Nothing found for "zzqx"').first()).toBeVisible();
 });
 
 test('one letter is not searched', async ({ as }) => {
@@ -69,14 +69,14 @@ test('a private community is not listed to people outside it', async ({ as }) =>
   const page = await as('org');
   await page.goto('/search');
   await box(page).fill('Late Night Coders');
-  await expect(page.getByText('Nothing found for "Late Night Coders"')).toBeVisible();
+  await expect(page.getByText('Nothing found for "Late Night Coders"').first()).toBeVisible();
 });
 
 test('drafts are not found', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/search');
   await box(page).fill('Alumni Career Fair');
-  await expect(page.getByText('Nothing found for "Alumni Career Fair"')).toBeVisible();
+  await expect(page.getByText('Nothing found for "Alumni Career Fair"').first()).toBeVisible();
 });
 
 test('the search fits a phone', async ({ as }) => {

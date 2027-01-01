@@ -39,7 +39,7 @@ test('a search with no match shows the empty state, and Clear filters brings the
   const page = await as(null);
   await page.goto('/explore');
   await page.getByRole('searchbox', { name: 'Search events' }).fill('zzqx no such event');
-  await expect(page.getByText('No events match')).toBeVisible();
+  await expect(page.getByText('No events match').first()).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByRole('link', { name: new RegExp(JAZZ) })).toBeVisible();
 });
