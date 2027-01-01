@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useWebPush } from '@/hooks/use-web-push';
 import type { Preferences } from '@/lib/preferences';
+import { reasonOf } from '@/lib/reason';
 
 const ITEMS: { key: keyof Preferences; label: string; description: string }[] = [
   { key: 'email', label: 'Emails from organizers', description: 'Updates, announcements and feedback requests. Tickets and cancellations are always sent.' },
@@ -51,7 +52,7 @@ export default function UserPreferencesPanel({ initial }: { initial: Preferences
     try {
       await push.toggle();
     } catch (error) {
-      toast({ title: 'Nothing was changed', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'Nothing was changed', description: reasonOf(error), variant: 'destructive' });
     }
   };
 

@@ -4,6 +4,7 @@ import { events, eventStaff, tickets, users } from '@/lib/db/schema';
 import { can, eventRights, type AppPermission, type EventPermission } from '@/lib/permissions';
 import { eq, and, ne } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
+import { reason } from '@/lib/reason';
 
 const findUser = (id: string) => db.query.users.findFirst({ where: eq(users.id, id) });
 type AppUser = NonNullable<Awaited<ReturnType<typeof findUser>>>;
@@ -63,22 +64,22 @@ export async function requireEventView(eventId: string) {
     where: eq(events.id, eventId),
     columns: { id: true, status: true, visibility: true },
   });
-  if (!event || !(await canViewEvent(event))) throw new Error('Event not found');
+  if (!event || !(await canViewEvent(event))) throw reason('Event not found');
 }
 
 /** Signed in and not blocked. Throws otherwise. */
 export async function requireAuth() {
   const { userId } = await auth();
-  if (!userId) throw new Error('Unauthorized: Authentication required');
+  if (!userId) throw reason('Unauthorized: Authentication required');
   const user = await findUser(userId);
-  if (!user) throw new Error('Unauthorized: User profile not found');
+  if (!user) throw reason('Unauthorized: User profile not found');
   return user;
 }
 
 /** For server actions and routes. The rights of each role are in permissions.ts. */
 export async function requirePermission(permission: AppPermission) {
   const user = await requireAuth();
-  if (!can(user.role, permission)) throw new Error(`Unauthorized: Insufficient permissions (Role: ${user.role})`);
+  if (!can(user.role, permission)) throw reason(`Unauthorized: Insufficient permissions (Role: ${user.role})`);
   return user;
 }
 
@@ -93,8 +94,8 @@ export async function requirePermissionOrRedirect(permission: AppPermission, red
 async function requireEventRight(eventId: string, right: EventPermission, message: string) {
   const user = await requireAuth();
   const rights = await rightsIn(user, eventId);
-  if (!rights) throw new Error('Event not found');
-  if (!rights.has(right)) throw new Error(`Unauthorized: ${message}`);
+  if (!rights) throw reason('Event not found');
+  if (!rights.has(right)) throw reason(`Unauthorized: ${message}`);
   return user;
 }
 

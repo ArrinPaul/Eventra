@@ -133,7 +133,7 @@ export async function getEvents(filters?: {
   } catch (error) {
     console.error('getEvents Error:', error);
     // An empty list would tell people there are no events.
-    throw new Error('Events could not be loaded.');
+    throw reason('Events could not be loaded.');
   }
 }
 
@@ -170,6 +170,7 @@ export async function getEventById(id: string) {
 }
 
 import { slugify } from '@/core/utils/slugify';
+import { reason } from '@/lib/reason';
 
 /**
  * Create a new event

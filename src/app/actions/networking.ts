@@ -6,6 +6,7 @@ import { and, eq, ne, or, sql } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { createChatRoom, sendMessage } from './chat';
 import { wants } from '@/lib/preferences';
+import { reason } from '@/lib/reason';
 
 export type NetworkUser = {
   id: string;
@@ -24,7 +25,7 @@ export type NetworkConnection = {
 
 async function requireUserId(): Promise<string> {
   const { userId } = await auth();
-  if (!userId) throw new Error('Authentication required');
+  if (!userId) throw reason('Authentication required');
   return userId;
 }
 

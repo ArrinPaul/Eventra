@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { EVENT_CATEGORIES } from '@/lib/event-options';
+import { reasonOf } from '@/lib/reason';
 
 type Found = Awaited<ReturnType<typeof scrapeEventMetadata>>;
 
@@ -32,7 +33,7 @@ export function EventScraperTool() {
     try {
       setFound(await scrapeEventMetadata(url.trim()));
     } catch (error: any) {
-      toast({ title: 'That page could not be read', description: error.message, variant: 'destructive' });
+      toast({ title: 'That page could not be read', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(false);
   };

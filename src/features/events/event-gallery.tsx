@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useStorage } from '@/lib/storage';
+import { reasonOf } from '@/lib/reason';
 
 type Photo = Awaited<ReturnType<typeof getEventGallery>>[number];
 
@@ -55,7 +56,7 @@ export function EventGallery({ eventId, isRegistered, isStaff }: { eventId: stri
       setCaption('');
       load();
     } catch (error) {
-      toast({ title: 'The photos were not added', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'The photos were not added', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setUploading(false);
     }

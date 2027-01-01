@@ -12,6 +12,7 @@ import { validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notify';
+import { reason } from '@/lib/reason';
 
 export type AnnouncementType = 'info' | 'warning' | 'urgent';
 
@@ -62,7 +63,7 @@ export async function createAnnouncement(input: {
 
   try {
     const event = await db.query.events.findFirst({ where: eq(events.id, input.eventId) });
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     const expiresAt = Date.now() + Math.max(1, input.expiresHours) * 60 * 60 * 1000;
     
