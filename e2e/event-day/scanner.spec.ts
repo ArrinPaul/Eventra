@@ -1,3 +1,4 @@
+import { sql } from '../seed';
 import { expect, expectFitsScreen, test, type Page } from '../test';
 import { runningEvent, addTicket, ticketStatus } from './fixtures';
 
@@ -130,4 +131,10 @@ test('the scanner fits a phone', async ({ as }) => {
   await pick(page, ev.title);
   await expect(page.getByRole('button', { name: 'Scan a ticket', exact: true })).toBeVisible();
   await expectFitsScreen(page);
+});
+
+test('the volunteer staff row for a new event is stored with the scan permission', async () => {
+  const ev = await runningEvent(['ann']);
+  const [row] = await sql`select role, permissions from event_staff where event_id = ${ev.id} and user_id = 'vol'`;
+  expect(row?.permissions).toEqual(['scan_tickets']);
 });
