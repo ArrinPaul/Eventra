@@ -41,13 +41,13 @@ test('the guest list is saved on this device', async ({ as }) => {
   const page = await as('org');
   await page.goto('/check-in-scanner');
   await pick(page, ev.title);
-  await expect(page.getByText('Save the guest list on this device before the doors open.')).toBeVisible();
+  await expect(page.getByText('Save the guest list on this device before the doors open.').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save the list', exact: true }).click();
   await expectToast(page, 'List downloaded');
-  await expect(page.getByText('2 people are on this device.')).toBeVisible();
+  await expect(page.getByText('2 people are on this device.').first()).toBeVisible();
   await page.reload();
   await pick(page, ev.title);
-  await expect(page.getByText('2 people are on this device.')).toBeVisible();
+  await expect(page.getByText('2 people are on this device.').first()).toBeVisible();
 });
 
 test('closing check-in expires the tickets nobody used', async ({ as }) => {

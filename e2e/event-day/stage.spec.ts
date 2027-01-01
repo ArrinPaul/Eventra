@@ -42,7 +42,7 @@ test('an audience member raises and lowers a hand, and the host sees it', async 
   const host = await as('org');
   await host.goto(stageUrl);
   await expect(host.getByRole('heading', { name: 'Raised hands' })).toBeVisible({ timeout: 15_000 });
-  await expect(host.getByText('Ana Duarte', { exact: true })).toBeVisible();
+  await expect(host.getByText('Ana Duarte', { exact: true }).first()).toBeVisible();
 
   await audience.getByRole('button', { name: 'Lower hand', exact: true }).click();
   await expect(audience.getByRole('button', { name: 'Raise hand', exact: true })).toBeVisible();
@@ -58,20 +58,20 @@ test('a chat message from the host is seen by the audience, and the reply comes 
   const hello = `Doors are open ${Date.now()}`;
   await host.getByRole('textbox', { name: 'Message' }).fill(hello);
   await host.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(audience.getByText(hello)).toBeVisible({ timeout: 15_000 });
+  await expect(audience.getByText(hello).first()).toBeVisible({ timeout: 15_000 });
   await expect(audience.getByText('(host)').first()).toBeVisible();
 
   const reply = `Thanks, see you ${Date.now()}`;
   await audience.getByRole('textbox', { name: 'Message' }).fill(reply);
   await audience.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(host.getByText(reply)).toBeVisible({ timeout: 15_000 });
+  await expect(host.getByText(reply).first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('Send stays off until something is written', async ({ as }) => {
   const page = await as('ann');
   await page.goto(stageUrl);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-  await expect(page.getByText('No messages yet. Everyone here can read what you write.')).toBeVisible();
+  await expect(page.getByText('No messages yet. Everyone here can read what you write.').first()).toBeVisible();
 });
 
 test('every reaction button shows its reaction on the stage for the host', async ({ as }) => {

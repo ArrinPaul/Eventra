@@ -92,7 +92,7 @@ test('someone who is not staff sees no event to scan for', async ({ as }) => {
   await runningEvent(['ann']);
   const page = await as('rival');
   await page.goto('/check-in-scanner');
-  await expect(page.getByText('No events to check in for')).toBeVisible();
+  await expect(page.getByText('No events to check in for').first()).toBeVisible();
   await expect(page.getByLabel('Or type the code on the ticket')).toHaveCount(0);
 });
 

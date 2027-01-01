@@ -59,10 +59,10 @@ test('a guest votes, sees the result, and cannot vote twice', async ({ as }) => 
   const box = card(guest, question);
   await box.getByRole('button', { name: /^Coffee/  }).click();
   await expect(box.getByRole('button', { name: /^Coffee/  })).toHaveAttribute('aria-pressed', 'true');
-  await expect(box.getByText('100%')).toBeVisible();
-  await expect(box.getByText('1 vote', { exact: true })).toBeVisible();
+  await expect(box.getByText('100%').first()).toBeVisible();
+  await expect(box.getByText('1 vote', { exact: true }).first()).toBeVisible();
   await box.getByRole('button', { name: /^Lunch/  }).click();
-  await expect(box.getByText('1 vote', { exact: true })).toBeVisible();
+  await expect(box.getByText('1 vote', { exact: true }).first()).toBeVisible();
   await expect(box.getByRole('button', { name: /^Lunch/  })).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -76,10 +76,10 @@ test('the organizer sees the results, closes the poll and reopens it', async ({ 
   await organizer.getByLabel('Answer 2').fill('Water');
   await organizer.getByRole('button', { name: 'Start poll', exact: true }).click();
   const box = card(organizer, question);
-  await expect(box.getByText('0 votes')).toBeVisible();
+  await expect(box.getByText('0 votes').first()).toBeVisible();
 
   await box.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(box.getByText('0 votes, closed')).toBeVisible();
+  await expect(box.getByText('0 votes, closed').first()).toBeVisible();
   await expect(box.getByRole('button', { name: /^Tea/  })).toBeDisabled();
   await box.getByRole('button', { name: 'Open again', exact: true }).click();
   await expect(box.getByRole('button', { name: /^Tea/  })).toBeEnabled();
@@ -117,7 +117,7 @@ test('a question asked in the event is answered by the organizer', async ({ as }
   await guest.getByRole('textbox', { name: 'Your message' }).fill(text);
   await guest.getByRole('checkbox', { name: 'This is a question' }).check();
   await guest.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(guest.getByText(text)).toBeVisible();
+  await expect(guest.getByText(text).first()).toBeVisible();
   await expect(guest.getByText('Question', { exact: true }).first()).toBeVisible();
 
   const organizer = await as('org');

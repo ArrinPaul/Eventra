@@ -35,7 +35,7 @@ test('an attendee with no events to organize sees none yet and no button', async
   const page = await as('ann');
   await page.goto('/export');
   const row = page.getByRole('listitem').filter({ hasText: 'Events you organize' });
-  await expect(row.getByText('None yet')).toBeVisible();
+  await expect(row.getByText('None yet').first()).toBeVisible();
   await expect(row.getByRole('button', { name: 'Export', exact: true })).toHaveCount(0);
 });
 

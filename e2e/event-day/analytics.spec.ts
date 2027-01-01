@@ -21,8 +21,8 @@ test('the organizer numbers match the database', async ({ as }) => {
   await expect(figure(page, 'Registrations')).toHaveText(fmt(db.total));
   await expect(figure(page, 'Came to the event')).toHaveText(`${db.total ? Math.round((db.checked / db.total) * 100) : 0}%`);
   await expect(figure(page, 'Events')).toHaveText(String(db.events));
-  await expect(page.getByText('Registrations per day', { exact: true })).toBeVisible();
-  await expect(page.getByText('Registrations per event', { exact: true })).toBeVisible();
+  await expect(page.getByText('Registrations per day', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Registrations per event', { exact: true }).first()).toBeVisible();
 });
 
 test('the export button downloads the numbers per event as a spreadsheet', async ({ as }) => {
@@ -54,7 +54,7 @@ test('the export button also gives JSON', async ({ as }) => {
 test('the analytics page fits a phone', async ({ as }) => {
   const page = await as('org', { phone: true });
   await page.goto('/organizer/analytics');
-  await expect(page.getByText('Registrations per day', { exact: true })).toBeVisible();
+  await expect(page.getByText('Registrations per day', { exact: true }).first()).toBeVisible();
   await expectFitsScreen(page);
 });
 

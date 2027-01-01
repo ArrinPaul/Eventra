@@ -27,7 +27,7 @@ export async function runningEvent(people: string[], opts: { status?: Record<str
     await sql`insert into tickets (event_id, user_id, ticket_number, entry_code, status, price, qr_code)
       values (${ev.id}, ${person}, ${ticketNumber}, ${entryCode}, ${opts.status?.[person] ?? 'confirmed'}, '0', ${`${ticketNumber}:abc`})`;
   }
-  await sql`insert into event_staff (event_id, user_id, role, permissions) values (${ev.id}, 'vol', 'volunteer', ${'["scan_tickets"]'}::jsonb)`;
+  await sql`insert into event_staff (event_id, user_id, role, permissions) values (${ev.id}, 'vol', 'volunteer', ${sql.json(['scan_tickets'])})`;
   return { id: ev.id, title, tickets };
 }
 

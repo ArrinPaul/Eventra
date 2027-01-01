@@ -18,7 +18,7 @@ test('the organizer publishes an update and emails it, and the attendee gets it 
   await email.check();
   await organizer.getByRole('button', { name: 'Publish and email', exact: true }).click();
   await expectToast(organizer, 'Update sent by email');
-  await expect(organizer.getByText(title, { exact: true })).toBeVisible();
+  await expect(organizer.getByText(title, { exact: true }).first()).toBeVisible();
   await expect(organizer.getByText(/emailed/).first()).toBeVisible();
 
   const mail = await latestEmail(emailOf('ann'), /News about Campus Hackathon/);
@@ -47,9 +47,9 @@ test('an update without email is only on the event page', async ({ as }) => {
   await organizer.getByRole('checkbox', { name: 'Also email everyone who registered' }).uncheck();
   await organizer.getByRole('button', { name: /^Publish/ }).click();
   await expectToast(organizer, 'Update is on the event page');
-  await expect(organizer.getByText(title, { exact: true })).toBeVisible();
+  await expect(organizer.getByText(title, { exact: true }).first()).toBeVisible();
   await organizer.reload();
-  await expect(organizer.getByText(title, { exact: true })).toBeVisible();
+  await expect(organizer.getByText(title, { exact: true }).first()).toBeVisible();
 
   const guest = await as('sam');
   await guest.goto(`/events/${eventId(3)}`);
