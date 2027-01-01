@@ -282,6 +282,8 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
   }
 
   const data = validated.data;
+  // Choosing the team is for the organizer alone, not for the co-organizers.
+  if (data.coOrganizerIds) await requireEventOwner(id);
 
   try {
     const [current] = await db
