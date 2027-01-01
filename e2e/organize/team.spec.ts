@@ -1,5 +1,5 @@
 import { expect, expectFitsScreen, test } from '../test';
-import { emailOf } from '../people';import { sql } from '../seed';
+import { sql } from '../seed';
 import { emailOf } from '../people';
 import { addTicket, makeEvent } from './helpers';
 
