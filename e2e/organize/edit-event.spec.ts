@@ -9,7 +9,7 @@ test('an organizer changes the title of their event and everyone sees it', async
   const title = `After Edit ${Date.now()}`;
   await page.getByLabel('Title').fill(title);
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect(page.getByText('Changes saved').first()).toBeVisible();
   await page.goto(`${path}/edit`);
   await expect(page.getByLabel('Title')).toHaveValue(title);
   const visitor = await as(null);
@@ -23,7 +23,7 @@ test('an end before the start is refused when the event is edited', async ({ as 
   await page.goto(`${path}/edit`);
   await page.getByLabel('End date').fill('2020-01-01');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('The event must end after it starts')).toBeVisible();
+  await expect(page.getByText('The event must end after it starts').first()).toBeVisible();
 });
 
 test('capacity cannot go below the number already registered', async ({ as }) => {
@@ -32,7 +32,7 @@ test('capacity cannot go below the number already registered', async ({ as }) =>
   await page.goto(`${path}/edit`);
   await page.getByLabel('Capacity').fill('2');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('The event was not saved')).toBeVisible();
+  await expect(page.getByText('The event was not saved').first()).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Capacity')).toHaveValue('20');
 });
@@ -44,7 +44,7 @@ test('a registered guest is told by email when the date of the event changes', a
   await page.goto(`${path}/edit`);
   await page.getByLabel('Start date').fill('2028-03-14');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect(page.getByText('Changes saved').first()).toBeVisible();
   const mail = await latestEmail(emailOf('ann'), /changed|moved|update/i);
   expect(mail.subject).toMatch(/changed|moved|update/i);
 });
@@ -57,9 +57,9 @@ test('deleting an event with registrations cancels it and tells the attendee', a
   await page.goto('/organizer');
   await page.getByRole('button', { name: `More for ${title}` }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await expect(page.getByText(/1 people are registered/)).toBeVisible();
+  await expect(page.getByText(/1 people are registered/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('Event cancelled. Guests were told.')).toBeVisible();
+  await expect(page.getByText('Event cancelled. Guests were told.').first()).toBeVisible();
   const visitor = await as(null);
   await visitor.goto(`/events/${id}`);
   await expect(visitor.getByText('Cancelled').first()).toBeVisible();
@@ -75,9 +75,9 @@ test('deleting an event nobody registered for removes it', async ({ as }) => {
   await page.goto('/organizer');
   await page.getByRole('button', { name: `More for ${title}` }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await expect(page.getByText('This cannot be undone.')).toBeVisible();
+  await expect(page.getByText('This cannot be undone.').first()).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('Event deleted')).toBeVisible();
+  await expect(page.getByText('Event deleted').first()).toBeVisible();
   await page.goto('/organizer');
   await expect(page.getByText(title)).toHaveCount(0);
   const visitor = await as(null);

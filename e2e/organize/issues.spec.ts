@@ -12,13 +12,13 @@ test('a guest reports a problem and the organizer sees it under Open', async ({ 
   await ann.getByLabel('In a few words').fill(title);
   await ann.getByLabel('What happened?').fill('The line at the side door is very long.');
   await ann.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(ann.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(ann.getByText('Sent', { exact: true }).first()).toBeVisible();
 
   const page = await as('org');
   await page.goto(`${path}/issues`);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await expect(page.getByText('Something at the event')).toBeVisible();
-  await expect(page.getByText('From Ana Duarte')).toBeVisible();
+  await expect(page.getByText('Something at the event').first()).toBeVisible();
+  await expect(page.getByText('From Ana Duarte').first()).toBeVisible();
 });
 
 test('the report cannot be sent until category, title and text are all given', async ({ as }) => {
@@ -40,7 +40,7 @@ test('the organizer moves a report to Solved and then it is under Done', async (
   await ann.getByLabel('In a few words').fill(title);
   await ann.getByLabel('What happened?').fill('A chair in row four has a broken leg.');
   await ann.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(ann.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(ann.getByText('Sent', { exact: true }).first()).toBeVisible();
 
   const page = await as('org');
   await page.goto(`${path}/issues`);
@@ -64,7 +64,7 @@ test('a report can be closed, and the organizer can write back to the guest', as
   await ann.getByLabel('In a few words').fill(title);
   await ann.getByLabel('What happened?').fill('The hall is cold.');
   await ann.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(ann.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(ann.getByText('Sent', { exact: true }).first()).toBeVisible();
 
   const page = await as('org');
   await page.goto(`${path}/issues`);

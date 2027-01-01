@@ -12,7 +12,7 @@ test('an organizer adds a co-organizer by email, who can then edit the event', a
   await page.getByRole('tab', { name: 'Team' }).click();
   await page.locator('#co-email').fill('ines@example.com');
   await page.getByRole('button', { name: 'Add', exact: true }).nth(1).click();
-  await expect(page.getByText('Ines Kaya can now run this event')).toBeVisible();
+  await expect(page.getByText('Ines Kaya can now run this event').first()).toBeVisible();
   await page.reload();
   await expect(page.getByText('ines@example.com').first()).toBeVisible();
   const ines = await as('ines');
@@ -27,9 +27,9 @@ test('a helper added as volunteer with no boxes ticked can see the event but not
   await page.getByRole('tab', { name: 'Team' }).click();
   await page.locator('#staff-email').fill('leo@example.com');
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await expect(page.getByText('Added to the team')).toBeVisible();
+  await expect(page.getByText('Added to the team').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Volunteer. Only what is ticked')).toBeVisible();
+  await expect(page.getByText('Volunteer. Only what is ticked').first()).toBeVisible();
   const leo = await as('leo');
   await leo.goto(`${path}/edit`);
   await expect(leo.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
@@ -42,10 +42,10 @@ test('ticking Check people in gives a helper the check-in right, and it is kept 
   await page.getByRole('tab', { name: 'Team' }).click();
   await page.locator('#staff-email').fill('noor@example.com');
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await expect(page.getByText('Added to the team')).toBeVisible();
+  await expect(page.getByText('Added to the team').first()).toBeVisible();
   await page.reload();
   await page.getByRole('checkbox', { name: 'Check people in' }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved').first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole('checkbox', { name: 'Check people in' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Approve photos' })).not.toBeChecked();
@@ -60,7 +60,7 @@ test('a manager can change the event, and a helper can be removed again', async 
   await page.getByLabel('Role').click();
   await page.getByRole('option', { name: 'Manager' }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await expect(page.getByText('Added to the team')).toBeVisible();
+  await expect(page.getByText('Added to the team').first()).toBeVisible();
   const sam = await as('sam');
   await sam.goto(`${path}/edit`);
   await expect(sam.getByRole('button', { name: 'Save changes' })).toBeVisible();
@@ -68,7 +68,7 @@ test('a manager can change the event, and a helper can be removed again', async 
   await page.reload();
   await page.getByRole('button', { name: 'Remove' }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('Removed')).toBeVisible();
+  await expect(page.getByText('Removed').first()).toBeVisible();
   await page.reload();
   await expect(page.getByText('Manager. Runs the event')).toHaveCount(0);
   await sam.goto(`${path}/edit`);
@@ -82,10 +82,10 @@ test('an unknown email and an existing one as a second helper are refused with a
   await page.getByRole('tab', { name: 'Team' }).click();
   await page.locator('#staff-email').fill(`nobody-${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await expect(page.getByText('That did not work')).toBeVisible();
+  await expect(page.getByText('That did not work').first()).toBeVisible();
   await page.locator('#co-email').fill('nobody@example.com');
   await page.getByRole('button', { name: 'Add', exact: true }).nth(1).click();
-  await expect(page.getByText('No account with this email')).toBeVisible();
+  await expect(page.getByText('No account with this email').first()).toBeVisible();
 });
 
 test('guests: a CSV list is added, the guests show in the table and export', async ({ as }) => {
@@ -94,12 +94,12 @@ test('guests: a CSV list is added, the guests show in the table and export', asy
   const [a, b] = [guestMail('a'), guestMail('b')];
   await page.goto(path.replace('/events/', '/organizer/collab/'));
   await page.getByLabel('File').setInputFiles(csv('guests.csv', `name,email\nAlma Test,${a}\nBo Test,${b}\n`));
-  await expect(page.getByText(`Alma Test, ${a}`)).toBeVisible();
+  await expect(page.getByText(`Alma Test, ${a}`).first()).toBeVisible();
   await page.getByRole('button', { name: 'Add 2 guests' }).click();
-  await expect(page.getByText('2 guests added')).toBeVisible();
+  await expect(page.getByText('2 guests added').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Alma Test')).toBeVisible();
-  await expect(page.getByText('2 guests')).toBeVisible();
+  await expect(page.getByText('Alma Test').first()).toBeVisible();
+  await expect(page.getByText('2 guests').first()).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export' }).click();
   await page.getByRole('menuitem', { name: 'Export as CSV' }).click();
@@ -111,7 +111,7 @@ test('a broken guest file is explained and nothing is added', async ({ as }) => 
   const page = await as('org');
   await page.goto(path.replace('/events/', '/organizer/collab/'));
   await page.getByLabel('File').setInputFiles(csv('broken.csv', `name,mail\nAlma,alma@example.com\n`));
-  await expect(page.getByText('No email addresses found')).toBeVisible();
+  await expect(page.getByText('No email addresses found').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Add \d+ guests/ })).toHaveCount(0);
 });
 
@@ -122,7 +122,7 @@ test('the waitlist shows people waiting, and a seat can be offered', async ({ as
   const page = await as('org');
   await page.goto(path.replace('/events/', '/organizer/collab/'));
   await page.getByRole('tab', { name: 'Waitlist' }).click();
-  await expect(page.getByText('1 waiting, 0 free seats')).toBeVisible();
+  await expect(page.getByText('1 waiting, 0 free seats').first()).toBeVisible();
   await page.getByRole('button', { name: 'Offer a seat' }).click();
   await expect(page.getByText('Seat offered').first()).toBeVisible();
   await page.reload();

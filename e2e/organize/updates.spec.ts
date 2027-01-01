@@ -10,18 +10,18 @@ test('an organizer publishes an update without email, and it shows on the event 
   await page.goto(updatesPage(path));
   const title = `Doors moved ${Date.now()}`;
   await page.getByLabel('Title').fill(title);
-  await page.getByLabel('Kind').click();
+  await page.getByLabel('Kind', { exact: true }).click();
   await page.getByRole('option', { name: 'New place' }).click();
   await page.getByLabel('Text').fill('Doors now open at the side entrance.');
   await page.getByLabel('Also email everyone who registered').click();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Update is on the event page')).toBeVisible();
+  await expect(page.getByText('Update is on the event page').first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await expect(page.getByText('New place, ')).toBeVisible();
+  await expect(page.getByText('New place, ').first()).toBeVisible();
   const visitor = await as(null);
   await visitor.goto(path);
-  await expect(visitor.getByText(title)).toBeVisible();
+  await expect(visitor.getByText(title).first()).toBeVisible();
 });
 
 test('an update is emailed to the people who registered', async ({ as }) => {
@@ -33,7 +33,7 @@ test('an update is emailed to the people who registered', async ({ as }) => {
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Text').fill('We start fifteen minutes later.');
   await page.getByRole('button', { name: 'Publish and email' }).click();
-  await expect(page.getByText('Update sent by email')).toBeVisible();
+  await expect(page.getByText('Update sent by email').first()).toBeVisible();
   // The newest mail to Ana is the one just sent, so its text must carry the title.
   const mail = await latestEmail(emailOf('ann'));
   expect(mail.html).toContain(title);

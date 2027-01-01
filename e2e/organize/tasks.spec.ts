@@ -90,7 +90,7 @@ test('asking AI for tasks without an AI key says so in plain words', async ({ as
   const page = await as('org');
   await page.goto(`${path}/tasks`);
   await page.getByRole('button', { name: 'Suggest tasks with AI' }).click();
-  await expect(page.getByText('No tasks were added')).toBeVisible();
+  await expect(page.getByText('No tasks were added').first()).toBeVisible();
 });
 
 test('someone who is not on the team cannot see the task board', async ({ as }) => {

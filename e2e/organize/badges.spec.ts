@@ -8,7 +8,7 @@ test('an organizer picks an event and sees the badges of everyone registered', a
   await addTicket(id, 'vol');
   const page = await as('org');
   await page.goto('/organizer/badges');
-  await page.getByLabel('Event').click();
+  await page.getByLabel('Event', { exact: true }).click();
   await page.getByRole('option', { name: title }).click();
   await expect(page).toHaveURL(new RegExp(`eventId=${id}`));
   await expect(page.getByText('Ana Duarte').first()).toBeVisible();
@@ -26,7 +26,7 @@ test('search narrows the badges, and a name nobody has gives no badge', async ({
   await expect(page.getByText('Tom Okafor').first()).toBeVisible();
   await expect(page.getByText('Ana Duarte')).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Search people' }).fill('no such person');
-  await expect(page.getByText('Nobody matches.')).toBeVisible();
+  await expect(page.getByText('Nobody matches.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Print 0 badges' })).toBeDisabled();
 });
 
@@ -37,7 +37,7 @@ test('the role filter shows only people with that role', async ({ as }) => {
   await page.goto(`/organizer/badges?eventId=${id}`);
   await page.getByLabel('Role').click();
   await page.getByRole('option', { name: 'Speaker' }).click();
-  await expect(page.getByText('Nobody matches.')).toBeVisible();
+  await expect(page.getByText('Nobody matches.').first()).toBeVisible();
   await page.getByLabel('Role').click();
   await page.getByRole('option', { name: 'Guest' }).click();
   await expect(page.getByText('Ana Duarte').first()).toBeVisible();
@@ -60,7 +60,7 @@ test('an event with nobody registered says so', async ({ as }) => {
   const { id } = await makeEvent(`Badge Empty ${Date.now()}`);
   const page = await as('org');
   await page.goto(`/organizer/badges?eventId=${id}`);
-  await expect(page.getByText('Nobody is registered yet')).toBeVisible();
+  await expect(page.getByText('Nobody is registered yet').first()).toBeVisible();
 });
 
 test('someone who is not an organizer cannot open the badges', async ({ as }) => {

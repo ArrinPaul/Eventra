@@ -15,10 +15,10 @@ test('an organizer sees a guest photo waiting, and approving it removes it from 
   const photo = await pendingPhoto(id, 'ann', caption);
   const page = await as('org');
   await page.goto(`/organizer/media/${id}`);
-  await expect(page.getByText(caption)).toBeVisible();
-  await expect(page.getByText('From Ana Duarte')).toBeVisible();
+  await expect(page.getByText(caption).first()).toBeVisible();
+  await expect(page.getByText('From Ana Duarte').first()).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('Photo is on the event page')).toBeVisible();
+  await expect(page.getByText('Photo is on the event page').first()).toBeVisible();
   await expect(page.getByText(caption)).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(caption)).toHaveCount(0);
@@ -32,9 +32,9 @@ test('turning a photo down removes it and it is not approved', async ({ as }) =>
   const photo = await pendingPhoto(id, 'vol', caption);
   const page = await as('org');
   await page.goto(`/organizer/media/${id}`);
-  await expect(page.getByText(caption)).toBeVisible();
+  await expect(page.getByText(caption).first()).toBeVisible();
   await page.getByRole('button', { name: 'Turn down' }).click();
-  await expect(page.getByText('Photo turned down')).toBeVisible();
+  await expect(page.getByText('Photo turned down').first()).toBeVisible();
   await page.reload();
   await expect(page.getByText(caption)).toHaveCount(0);
   const [row] = await sql<{ is_approved: boolean }[]>`select is_approved from event_media where id = ${photo}`;
@@ -55,7 +55,7 @@ test('an event with no photos to check says so', async ({ as }) => {
   const { id } = await makeEvent(`Media Empty ${Date.now()}`);
   const page = await as('org');
   await page.goto(`/organizer/media/${id}`);
-  await expect(page.getByText('No photos to check')).toBeVisible();
+  await expect(page.getByText('No photos to check').first()).toBeVisible();
 });
 
 test('a student who is not on the team cannot open the photos', async ({ as }) => {

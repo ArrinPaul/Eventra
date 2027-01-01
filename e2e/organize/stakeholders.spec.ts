@@ -13,9 +13,9 @@ test('an organizer adds a speaker and the person is listed after a reload', asyn
   await page.getByLabel('Role').click();
   await page.getByRole('option', { name: 'Speaker' }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Grace Hopper Test')).toBeVisible();
+  await expect(page.getByText('Grace Hopper Test').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Grace Hopper Test')).toBeVisible();
+  await expect(page.getByText('Grace Hopper Test').first()).toBeVisible();
   await expect(page.getByRole('link', { name: email })).toBeVisible();
 });
 
@@ -26,7 +26,7 @@ test('a missing name or a broken email is not added', async ({ as }) => {
   await page.getByLabel('Email').fill('not-an-email');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page).toHaveURL(/stakeholders$/);
-  await expect(page.getByText('Nobody on the list yet')).toBeVisible();
+  await expect(page.getByText('Nobody on the list yet').first()).toBeVisible();
 });
 
 test('a person on the list can be edited, and the change is kept', async ({ as }) => {
@@ -36,12 +36,12 @@ test('a person on the list can be edited, and the change is kept', async ({ as }
   await page.getByLabel('Name').fill('Edit Me Test');
   await page.getByLabel('Email').fill(`edit-${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Edit Me Test')).toBeVisible();
+  await expect(page.getByText('Edit Me Test').first()).toBeVisible();
   await page.getByRole('button', { name: /edit/i }).first().click();
   await page.getByLabel('Name').fill('Edited Name Test');
   await page.getByRole('button', { name: /save/i }).click();
   await page.reload();
-  await expect(page.getByText('Edited Name Test')).toBeVisible();
+  await expect(page.getByText('Edited Name Test').first()).toBeVisible();
 });
 
 test('a CSV list is added and a bad row is counted, not silently dropped', async ({ as }) => {
@@ -52,10 +52,10 @@ test('a CSV list is added and a bad row is counted, not silently dropped', async
   await page.locator('input[type=file]').setInputFiles(csv(
     `name,email,role\nCsv One,one-${tag}@example.com,volunteer\nCsv Two,two-${tag}@example.com,attendee\nNo Mail,,speaker\n`,
   ));
-  await expect(page.getByText('2 of 2 people added')).toBeVisible();
+  await expect(page.getByText('2 of 2 people added').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Csv One')).toBeVisible();
-  await expect(page.getByText('Csv Two')).toBeVisible();
+  await expect(page.getByText('Csv One').first()).toBeVisible();
+  await expect(page.getByText('Csv Two').first()).toBeVisible();
 });
 
 test('the Show filter lists only people with that role', async ({ as }) => {
@@ -64,14 +64,14 @@ test('the Show filter lists only people with that role', async ({ as }) => {
   await page.goto(`${path}/stakeholders`);
   const tag = Date.now();
   await page.locator('input[type=file]').setInputFiles(csv(`name,email,role\nFilter Vol,vol-${tag}@example.com,volunteer\nFilter Guest,guest-${tag}@example.com,attendee\n`));
-  await expect(page.getByText('Filter Vol')).toBeVisible();
+  await expect(page.getByText('Filter Vol').first()).toBeVisible();
   await page.getByLabel('Show').click();
   await page.getByRole('option', { name: 'Volunteers' }).click();
-  await expect(page.getByText('Filter Vol')).toBeVisible();
+  await expect(page.getByText('Filter Vol').first()).toBeVisible();
   await expect(page.getByText('Filter Guest')).toHaveCount(0);
   await page.getByLabel('Show').click();
   await page.getByRole('option', { name: 'Organizers' }).click();
-  await expect(page.getByText('Nobody with this role.')).toBeVisible();
+  await expect(page.getByText('Nobody with this role.').first()).toBeVisible();
 });
 
 test('a message can be sent to everyone on the list', async ({ as }) => {
@@ -81,7 +81,7 @@ test('a message can be sent to everyone on the list', async ({ as }) => {
   await page.getByLabel('Name').fill('Message Target');
   await page.getByLabel('Email').fill(`msg-${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Message Target')).toBeVisible();
+  await expect(page.getByText('Message Target').first()).toBeVisible();
   await page.getByRole('button', { name: /message/i }).click();
   await page.getByLabel(/message/i).fill('Doors open at 9, see you there.');
   await page.getByRole('button', { name: /send/i }).click();
@@ -95,7 +95,7 @@ test('a person can be removed and does not come back', async ({ as }) => {
   await page.getByLabel('Name').fill('Remove Me Test');
   await page.getByLabel('Email').fill(`rm-${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText('Remove Me Test')).toBeVisible();
+  await expect(page.getByText('Remove Me Test').first()).toBeVisible();
   await page.getByRole('button', { name: 'Remove' }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await page.reload();

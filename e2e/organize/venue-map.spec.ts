@@ -13,7 +13,7 @@ async function mapEvent(title: string) {
 
 /** Clicks on the floor plan, at a share of its width and height. */
 async function clickPlan(page: Page, x: number, y: number) {
-  const plan = page.locator('svg[viewBox]');
+  const plan = page.getByRole('group', { name: 'Venue map' });
   const box = await plan.boundingBox();
   if (!box) throw new Error('The floor plan is not on the screen');
   await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
@@ -73,11 +73,11 @@ test('a way is drawn between two places and it is saved', async ({ as }) => {
   await page.getByRole('tab', { name: 'Draw ways' }).click();
   await clickPlan(page, 0.2, 0.6);
   await clickPlan(page, 0.8, 0.6);
-  await expect(page.getByText('Ways')).toBeVisible();
+  await expect(page.getByText('Ways').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save map' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Remove Hall A', exact: true })).toBeVisible();
-  await expect(page.locator('svg[viewBox] line')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Venue map' }).locator('line')).toHaveCount(1);
 });
 
 test('a place can be removed', async ({ as }) => {
@@ -117,6 +117,6 @@ test('the map fits a phone', async ({ as }) => {
   const { path } = await mapEvent(`Map Phone ${Date.now()}`);
   const guest = await as('ann', { phone: true });
   await guest.goto(`${path}/map`);
-  await expect(guest.locator('svg[viewBox]')).toBeVisible();
+  await expect(guest.getByRole('group', { name: 'Venue map' })).toBeVisible();
   await expectFitsScreen(guest);
 });

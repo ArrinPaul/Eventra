@@ -72,7 +72,7 @@ test('the row menu reaches tasks, updates and report for the event', async ({ as
 test('an organizer with no events sees the empty state and a way to create one', async ({ as }) => {
   const page = await as('rival');
   await page.goto('/organizer');
-  await expect(page.getByText('No events yet')).toBeVisible();
+  await expect(page.getByText('No events yet').first()).toBeVisible();
   await page.getByRole('link', { name: 'Create an event' }).first().click();
   await expect(page).toHaveURL(/\/events\/create$/);
 });

@@ -52,7 +52,7 @@ test('a missing title is refused with a message and nothing is saved', async ({ 
   await page.goto('/events/create');
   await page.getByLabel('Title').fill('Hi');
   await page.getByRole('button', { name: 'Create event' }).click();
-  await expect(page.getByText('Use at least 3 characters')).toBeVisible();
+  await expect(page.getByText('Use at least 3 characters').first()).toBeVisible();
   await expect(page).toHaveURL(/\/events\/create$/);
 });
 
@@ -63,7 +63,7 @@ test('an end before the start on another day is refused', async ({ as }) => {
   await page.getByLabel('Start date').fill('2027-06-12');
   await page.getByLabel('End date').fill('2027-06-10');
   await page.getByRole('button', { name: 'Create event' }).click();
-  await expect(page.getByText('The event must end after it starts')).toBeVisible();
+  await expect(page.getByText('The event must end after it starts').first()).toBeVisible();
   await expect(page).toHaveURL(/\/events\/create$/);
 });
 
@@ -107,7 +107,7 @@ test('a cover picture cannot be uploaded in the test setup and the app says so',
   const page = await as('org');
   await page.goto('/events/create');
   await page.locator('input[type=file]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
-  await expect(page.getByText('Image upload failed')).toBeVisible();
+  await expect(page.getByText('Image upload failed').first()).toBeVisible();
 });
 
 test('the create form fits a phone', async ({ as }) => {

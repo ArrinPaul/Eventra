@@ -21,7 +21,7 @@ test('an organizer designs a certificate, adds a field, and the design is kept',
   await expect(page.getByRole('button', { name: 'Keep editing' })).toBeVisible();
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await page.getByRole('button', { name: 'Save design' }).click();
-  await expect(page.getByText('Design saved')).toBeVisible();
+  await expect(page.getByText('Design saved').first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Save design' })).toBeVisible();
 });
@@ -33,15 +33,15 @@ test('a text line can be added to the design', async ({ as }) => {
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save design' })).toBeVisible();
   await page.getByRole('button', { name: 'Save design' }).click();
-  await expect(page.getByText('Design saved')).toBeVisible();
+  await expect(page.getByText('Design saved').first()).toBeVisible();
 });
 
 test('the checked-in people are listed and a certificate is emailed to one', async ({ as }) => {
   const { id } = await checkedInEvent(`Cert Send ${Date.now()}`);
   const page = await as('org');
   await page.goto(`/organizer/certificates?send=${id}`);
-  await expect(page.getByText('Ana Duarte')).toBeVisible();
-  await expect(page.getByText('Tom Okafor')).toBeVisible();
+  await expect(page.getByText('Ana Duarte').first()).toBeVisible();
+  await expect(page.getByText('Tom Okafor').first()).toBeVisible();
   await page.getByRole('button', { name: /Prepare \d+/ }).click();
   const ann = page.locator('li').filter({ hasText: 'Ana Duarte' });
   await ann.getByRole('button', { name: 'Send' }).click();
@@ -56,9 +56,9 @@ test('a whole list is sent, and the summary counts it', async ({ as }) => {
   await page.goto(`/organizer/certificates?send=${id}`);
   await page.getByRole('button', { name: /Prepare \d+/ }).click();
   await page.getByRole('button', { name: /Email \d+ (people|person)/ }).click();
-  await expect(page.getByText(/of \d+ sent\./)).toBeVisible();
+  await expect(page.getByText(/of \d+ sent\./).first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/checked in, \d+ sent/)).toBeVisible();
+  await expect(page.getByText(/checked in, \d+ sent/).first()).toBeVisible();
 });
 
 test('the ZIP of certificates is offered for download', async ({ as }) => {
@@ -75,7 +75,7 @@ test('an event with nobody checked in says so', async ({ as }) => {
   const { id } = await makeEvent(`Cert Empty ${Date.now()}`);
   const page = await as('org');
   await page.goto(`/organizer/certificates?send=${id}`);
-  await expect(page.getByText('Nobody has checked in yet')).toBeVisible();
+  await expect(page.getByText('Nobody has checked in yet').first()).toBeVisible();
 });
 
 test('someone who is not an organizer cannot send certificates', async ({ as }) => {

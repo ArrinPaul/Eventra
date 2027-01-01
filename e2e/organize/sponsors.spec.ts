@@ -18,10 +18,10 @@ test('an organizer adds a sponsor with level and booth, and it is listed after a
   await page.goto(sponsorsPage(id));
   const company = `Acme Test ${Date.now()}`;
   await addSponsor(page, company);
-  await expect(page.getByText('Sponsor added')).toBeVisible();
+  await expect(page.getByText('Sponsor added').first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: company })).toBeVisible();
-  await expect(page.getByText('Gold sponsor, booth B7')).toBeVisible();
+  await expect(page.getByText('Gold sponsor, booth B7').first()).toBeVisible();
 });
 
 test('a broken website address is refused and no sponsor is saved', async ({ as }) => {
@@ -50,9 +50,9 @@ test('a sponsor can be edited: level and booth change, and it is kept', async ({
   await page.getByRole('option', { name: 'Platinum sponsor' }).click();
   await page.getByLabel('Booth').fill('P2');
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Sponsor saved')).toBeVisible();
+  await expect(page.getByText('Sponsor saved').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Platinum sponsor, booth P2')).toBeVisible();
+  await expect(page.getByText('Platinum sponsor, booth P2').first()).toBeVisible();
 });
 
 test('a sponsor is shown on the event page to guests', async ({ as }) => {
@@ -79,7 +79,7 @@ test('a guest leaves their card at a booth and the organizer sees the contact', 
   await ann.goto(path);
   await ann.getByRole('button', { name: 'See more' }).click();
   await ann.getByRole('button', { name: 'Leave your card' }).click();
-  await expect(ann.getByText('Card left')).toBeVisible();
+  await expect(ann.getByText('Card left').first()).toBeVisible();
 
   await page.reload();
   await page.getByRole('button', { name: 'Contacts' }).first().click();
@@ -93,7 +93,7 @@ test('a sponsor with nobody interested says so, and the contacts export works', 
   await page.goto(sponsorsPage(id));
   await addSponsor(page, `No Leads ${Date.now()}`, 'Bronze sponsor', 'D4');
   await page.getByRole('button', { name: 'Contacts' }).first().click();
-  await expect(page.getByText('Nobody has left their contact yet.')).toBeVisible();
+  await expect(page.getByText('Nobody has left their contact yet.').first()).toBeVisible();
 });
 
 test('a sponsor can be removed and does not come back', async ({ as }) => {

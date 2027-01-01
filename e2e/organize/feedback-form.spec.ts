@@ -13,11 +13,11 @@ test('an organizer adds a star question from the list, saves it, and it is there
   await page.goto('/organizer/feedback');
   await page.getByRole('listitem').filter({ hasText: title }).getByRole('link', { name: 'Questions' }).click();
   await page.getByRole('button', { name: 'Stars', exact: true }).click();
-  await page.getByLabel('Question').fill('How comfortable was the seating?');
+  await page.getByLabel('Question', { exact: true }).fill('How comfortable was the seating?');
   await page.getByRole('button', { name: 'Save questions' }).click();
-  await expect(page.getByText('Questions saved')).toBeVisible();
+  await expect(page.getByText('Questions saved').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Question')).toHaveValue('How comfortable was the seating?');
+  await expect(page.getByLabel('Question', { exact: true })).toHaveValue('How comfortable was the seating?');
 });
 
 test('a choice question keeps its answers, and an answer can be added and removed', async ({ as }) => {
@@ -25,7 +25,7 @@ test('a choice question keeps its answers, and an answer can be added and remove
   const page = await as('org');
   await page.goto(questionsPage(id));
   await page.getByRole('button', { name: 'Choose one', exact: true }).click();
-  await page.getByLabel('Question').fill('Which day did you come?');
+  await page.getByLabel('Question', { exact: true }).fill('Which day did you come?');
   await page.getByRole('textbox', { name: 'Answer 1' }).fill('Friday');
   await page.getByRole('textbox', { name: 'Answer 2' }).fill('Saturday');
   await page.getByRole('button', { name: 'Add an answer' }).click();
@@ -33,7 +33,7 @@ test('a choice question keeps its answers, and an answer can be added and remove
   await page.getByRole('button', { name: 'Remove answer 3' }).click();
   await expect(page.getByRole('textbox', { name: 'Answer 3' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Save questions' }).click();
-  await expect(page.getByText('Questions saved')).toBeVisible();
+  await expect(page.getByText('Questions saved').first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Answer 2' })).toHaveValue('Saturday');
   await expect(page.getByRole('textbox', { name: 'Answer 3' })).toHaveCount(0);
@@ -45,16 +45,16 @@ test('questions can be moved up and down, removed, and marked as required', asyn
   await page.goto(questionsPage(id));
   await page.getByRole('button', { name: 'Yes or no', exact: true }).click();
   await page.getByRole('button', { name: 'Free text', exact: true }).click();
-  await page.getByLabel('Question').nth(0).fill('First yes or no');
-  await page.getByLabel('Question').nth(1).fill('Second free text');
+  await page.getByLabel('Question', { exact: true }).nth(0).fill('First yes or no');
+  await page.getByLabel('Question', { exact: true }).nth(1).fill('Second free text');
   await page.getByRole('checkbox', { name: 'People must answer this' }).nth(0).click();
   await page.getByRole('button', { name: 'Move down' }).nth(0).click();
   await page.getByRole('button', { name: 'Remove question' }).nth(1).click();
   await page.getByRole('button', { name: 'Save questions' }).click();
-  await expect(page.getByText('Questions saved')).toBeVisible();
+  await expect(page.getByText('Questions saved').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Question')).toHaveCount(1);
-  await expect(page.getByLabel('Question')).toHaveValue('Second free text');
+  await expect(page.getByLabel('Question', { exact: true })).toHaveCount(1);
+  await expect(page.getByLabel('Question', { exact: true })).toHaveValue('Second free text');
 });
 
 test('a question with no text is not saved', async ({ as }) => {
@@ -65,7 +65,7 @@ test('a question with no text is not saved', async ({ as }) => {
   await page.getByRole('button', { name: 'Save questions' }).click();
   await expect(page.getByText('Questions saved')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByLabel('Question')).toHaveCount(0);
+  await expect(page.getByLabel('Question', { exact: true })).toHaveCount(0);
 });
 
 test('the results show the average, the number of answers and the comments', async ({ as }) => {
@@ -74,16 +74,16 @@ test('the results show the average, the number of answers and the comments', asy
     (${id}, 'ann', 5, 'Clear and well timed.'), (${id}, 'vol', 4, 'The room was a little cold.')`;
   const page = await as('org');
   await page.goto(answersPage(id));
-  await expect(page.getByText('Average rating')).toBeVisible();
-  await expect(page.getByText('Clear and well timed.')).toBeVisible();
-  await expect(page.getByText('The room was a little cold.')).toBeVisible();
+  await expect(page.getByText('Average rating').first()).toBeVisible();
+  await expect(page.getByText('Clear and well timed.').first()).toBeVisible();
+  await expect(page.getByText('The room was a little cold.').first()).toBeVisible();
 });
 
 test('an event with no answers yet says so', async ({ as }) => {
   const { id } = await makeEvent(`Feedback Empty ${Date.now()}`);
   const page = await as('org');
   await page.goto(answersPage(id));
-  await expect(page.getByText('No answers yet')).toBeVisible();
+  await expect(page.getByText('No answers yet').first()).toBeVisible();
 });
 
 test('the organizer asks the people who checked in for feedback by email', async ({ as }) => {
