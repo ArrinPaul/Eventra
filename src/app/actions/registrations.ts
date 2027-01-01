@@ -209,7 +209,6 @@ export async function registerForEvent(eventId: string) {
     await awardXP(user.id, 100, `Registering for ${event.title}`);
 
     revalidatePath(`/events/${eventId}`);
-    revalidatePath('/tickets');
     
     return { success: true, ticketNumber };
   } catch (error: any) {
@@ -375,7 +374,6 @@ export async function claimWaitlistSpot(eventId: string) {
       return { success: true, ticketNumber };
     });
 
-    revalidatePath('/tickets');
     revalidatePath(`/events/${eventId}`);
     return result;
   } catch (error: any) {
@@ -433,7 +431,6 @@ export async function cancelRegistration(ticketId: string) {
       return { success: false, error: 'Only a confirmed ticket can be cancelled' };
     }
 
-    revalidatePath('/tickets');
     revalidatePath(`/events/${ticket.eventId}`);
     return { success: true };
   } catch (error: any) {

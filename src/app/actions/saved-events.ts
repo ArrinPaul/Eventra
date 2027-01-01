@@ -2,7 +2,6 @@
 
 import { and, desc, eq } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
-import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { events, savedEvents } from '@/lib/db/schema';
 import { canViewEvent, requireAuth, requireEventView } from '@/lib/auth-utils';
@@ -18,7 +17,6 @@ export async function toggleSavedEvent(eventId: string) {
     await requireEventView(eventId);
     await db.insert(savedEvents).values({ eventId, userId: user.id }).onConflictDoNothing();
   }
-  revalidatePath('/my-events');
   return { saved: removed.length === 0 };
 }
 

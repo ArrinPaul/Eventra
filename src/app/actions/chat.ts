@@ -61,6 +61,16 @@ export async function getChatRooms() {
   }
 }
 
+/** Leaves a group. A chat between two people has no exit, because the other one would write into nothing. */
+export async function leaveGroup(roomId: string): Promise<{ success: boolean }> {
+  const { userId } = await auth();
+  if (!userId) return { success: false };
+  const [room] = await db.select({ type: chatRooms.type }).from(chatRooms).where(eq(chatRooms.id, roomId));
+  if (!room || room.type === 'direct') return { success: false };
+  await db.delete(chatParticipants).where(and(eq(chatParticipants.roomId, roomId), eq(chatParticipants.userId, userId)));
+  return { success: true };
+}
+
 /**
  * Get messages for a specific room with security check
  */

@@ -3,7 +3,6 @@
 import { db } from '@/lib/db';
 import { networkingMeetings, users, events } from '@/lib/db/schema';
 import { eq, and, or, desc, inArray, ne, sql } from 'drizzle-orm';
-import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notify';
@@ -72,7 +71,6 @@ export async function requestMeeting(input: RequestMeetingInput) {
     }).returning();
 
     await notify({ userId: input.recipientId, title: `${user.name ?? 'Someone'} wants to meet you`, message: created.title, type: 'info', link: '/networking' });
-    revalidatePath('/networking');
     return { success: true, meeting: created };
   } catch (error: any) {
     logger.error('Failed to request meeting:', error);
@@ -111,7 +109,6 @@ export async function respondToMeeting(meetingId: string, action: 'accept' | 'de
     }).where(eq(networkingMeetings.id, meetingId as any));
 
     await notify({ userId: meeting.requesterId, title: `${user.name ?? 'They'} ${newStatus} your meeting`, message: meeting.title, type: 'info', link: '/networking' });
-    revalidatePath('/networking');
     return { success: true, status: newStatus };
   } catch (error: any) {
     logger.error('Failed to respond to meeting:', error);
@@ -143,7 +140,6 @@ export async function cancelMeeting(meetingId: string) {
       updatedAt: new Date(),
     }).where(eq(networkingMeetings.id, meetingId as any));
 
-    revalidatePath('/networking');
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
