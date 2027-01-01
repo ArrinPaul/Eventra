@@ -109,7 +109,8 @@ describe('check-in', () => {
 
   it('shows co-organizers their event, and strangers nothing', async () => {
     const event = await makeEvent({ coOrganizerIds: ['cat'] });
-    await expect(as('cat', () => updateEvent(event.id, { coOrganizerIds: ['cat', 'bob'] }))).rejects.toThrow('Only the event organizer');
+    expect(await as('cat', () => updateEvent(event.id, { coOrganizerIds: ['cat', 'bob'] }))).toMatchObject({ success: false });
+    expect(await as('cat', () => updateEvent(event.id, { title: 'New title' }))).toMatchObject({ success: true });
     expect(await as('cat', () => getScannerEvents())).toMatchObject([{ id: event.id }]);
     expect(await as('bob', () => getScannerEvents())).toEqual([]);
   });

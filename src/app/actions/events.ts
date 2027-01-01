@@ -275,7 +275,7 @@ export async function generateRecurringInstances(parentId: string, ruleString: s
  * Update event
  */
 export async function updateEvent(id: string, rawInput: any): Promise<ActionResponse<any>> {
-  await validateEventOwnership(id);
+  const user = await validateEventOwnership(id);
 
   const validated = eventSchema.partial().safeParse(rawInput);
   if (!validated.success) {
@@ -283,16 +283,18 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
   }
 
   const data = validated.data;
-  // Choosing the team is for the organizer alone, not for the co-organizers.
-  if (data.coOrganizerIds) await requireEventOwner(id);
 
   try {
     const [current] = await db
-      .select({ status: events.status, title: events.title, location: events.location, startDate: events.startDate, endDate: events.endDate, capacity: events.capacity, registeredCount: events.registeredCount, organizerRole: users.role })
+      .select({ organizerId: events.organizerId, status: events.status, title: events.title, location: events.location, startDate: events.startDate, endDate: events.endDate, capacity: events.capacity, registeredCount: events.registeredCount, organizerRole: users.role })
       .from(events)
       .innerJoin(users, eq(users.id, events.organizerId))
       .where(eq(events.id, id));
 
+    // Otherwise co-organizers could remove each other.
+    if (data.coOrganizerIds && current.organizerId !== user.id && !can(user.role, 'manage_platform')) {
+      return { success: false, error: 'Only the organizer chooses the co-organizers.' };
+    }
     if ((data.endDate ?? current.endDate) <= (data.startDate ?? current.startDate)) {
       return { success: false, error: END_BEFORE_START };
     }
