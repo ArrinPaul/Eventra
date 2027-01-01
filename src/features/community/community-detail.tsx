@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/hooks/use-refresh';
 import { joinCommunity, removeMember, respondToJoinRequest, type CommunityDetail, type CommunityMemberItem, type PostItem } from '@/app/actions/communities';
 import { PageHeader } from '@/components/layout/page-header';
 import { ConfirmButton } from '@/components/shared/confirm-button';
@@ -31,7 +31,7 @@ const Member = ({ person }: { person: CommunityMemberItem }) => (
 );
 
 export function CommunityDetailClient({ community, posts, members, requests, status }: CommunityDetailClientProps) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { user } = useAuth();
   const { toast } = useToast();
   const [busy, start] = useTransition();
@@ -42,7 +42,7 @@ export function CommunityDetailClient({ community, posts, members, requests, sta
   const run = (action: Promise<{ success: boolean; error?: unknown }>) => start(async () => {
     const result = await action.catch(() => null);
     if (!result?.success) toast({ title: 'That did not work', description: typeof result?.error === 'string' ? result.error : undefined, variant: 'destructive' });
-    router.refresh();
+    refresh();
   });
 
   return (
@@ -60,9 +60,9 @@ export function CommunityDetailClient({ community, posts, members, requests, sta
       </PageHeader>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="space-y-4">
-          {status === 'member' && <PostComposer communities={[community]} onPosted={() => router.refresh()} />}
+          {status === 'member' && <PostComposer communities={[community]} onPosted={() => refresh()} />}
           {posts.length === 0 && <EmptyState title={locked ? 'Only members can see the posts' : 'No posts yet'} description={status === 'member' ? 'Write the first one.' : undefined} />}
-          {posts.map((item) => <PostCard key={item.post.id} item={item} userId={user?.id} onDeleted={() => router.refresh()} />)}
+          {posts.map((item) => <PostCard key={item.post.id} item={item} userId={user?.id} onDeleted={() => refresh()} />)}
         </div>
         <aside className="space-y-8">
           {requests.length > 0 && (

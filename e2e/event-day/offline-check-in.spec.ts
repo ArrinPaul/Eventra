@@ -20,7 +20,7 @@ test('a guest checked in offline is saved exactly once when the device is back o
   await expect(page.getByText('1 check-ins are waiting to be sent.').first()).toBeVisible();
   expect((await ticketStatus(ev.tickets.ann.ticketNumber))?.status).toBe('confirmed');
 
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
   await page.context().setOffline(false);
   await expectToast(page, 'Offline check-ins saved');
   await expect(page.getByText('1 check-ins are waiting to be sent.')).toHaveCount(0);

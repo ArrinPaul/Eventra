@@ -1,4 +1,5 @@
 import { expect, expectFitsScreen, test } from '../test';
+import { sql } from '../seed';
 import { eventId } from './fixtures';
 
 const stageUrl = `/events/${eventId(5)}/stage`;
@@ -68,6 +69,7 @@ test('a chat message from the host is seen by the audience, and the reply comes 
 });
 
 test('Send stays off until something is written', async ({ as }) => {
+  await sql`delete from stage_messages where event_id = ${eventId(5)}`;
   const page = await as('ann');
   await page.goto(stageUrl);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();

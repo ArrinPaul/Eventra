@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useRefresh } from '@/hooks/use-refresh';
 import { format } from 'date-fns';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -46,7 +47,7 @@ function printTicket({ ticket, event }: Registration, holder: string) {
 }
 
 export default function MyTicketsClient({ registrations }: { registrations: Registration[] }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { user } = useAuth();
   const { toast } = useToast();
   const wanted = useSearchParams().get('event');
@@ -61,7 +62,7 @@ export default function MyTicketsClient({ registrations }: { registrations: Regi
     const result = await cancelRegistration(ticket.id).catch(() => null);
     if (result?.success) {
       toast({ title: 'Ticket cancelled', description: 'Your seat is free for someone else.' });
-      router.refresh();
+      refresh();
     } else {
       toast({ title: 'The ticket was not cancelled', variant: 'destructive' });
     }

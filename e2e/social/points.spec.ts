@@ -8,7 +8,7 @@ const pointsOf = async (page: Page) => {
 };
 
 const challenge = (page: Page, title: string) =>
-  page.locator('div').filter({ has: page.getByText(title, { exact: true }) }).filter({ has: page.getByRole('button', { name: 'Join', exact: true }) }).last();
+  page.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Join', exact: true });
 
 test('a post adds to the points, and the history says why', async ({ as }) => {
   const page = await as('ann');
@@ -43,7 +43,7 @@ test('a challenge is joined and stays joined after a reload', async ({ as }) => 
   await page.goto('/gamification');
   await page.getByRole('tab', { name: 'Challenges' }).click();
   await expect(page.getByText('Register for 3 events in one month.').first()).toBeVisible();
-  await challenge(page, 'Write 5 posts.').getByRole('button', { name: 'Join', exact: true }).click();
+  await challenge(page, 'Write 5 posts.').click();
   await expect(challenge(page, 'Write 5 posts.')).toHaveCount(0);
   await page.reload();
   await page.getByRole('tab', { name: 'Challenges' }).click();

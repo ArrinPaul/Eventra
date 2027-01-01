@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/hooks/use-refresh';
 import { InterestPicker } from '@/components/shared/interest-picker';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -15,7 +15,7 @@ import { reasonOf } from '@/lib/reason';
 export interface EditableProfile { name: string | null; bio: string | null; phone: string | null; interests: string | null }
 
 export function EditProfileDialog({ profile }: { profile: EditableProfile }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { updateUser } = useAuth();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export function EditProfileDialog({ profile }: { profile: EditableProfile }) {
     try {
       await updateUser({ name: text('name'), bio: text('bio'), phone: text('phone'), interests: interests.join(', ') } as any);
       setOpen(false);
-      router.refresh();
+      refresh();
     } catch (error) {
       toast({ title: 'Your profile was not saved', description: reasonOf(error), variant: 'destructive' });
     } finally {
