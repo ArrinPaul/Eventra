@@ -20,6 +20,11 @@ export const test = base.extend<{ as: OpenAs }>({
       const context = await browser.newContext({ baseURL, storageState: who ? stateOf(who) : undefined, acceptDownloads: true, ...(phone ? PHONE : {}) });
       contexts.push(context);
       const page = await context.newPage();
+      // Like a person, wait until the page is complete. A click in the first quarter of a second is saved,
+      // but Next.js can lose the redraw while it is still fetching the pages behind the menu links.
+      const { goto, reload } = page;
+      page.goto = (url, options) => goto.call(page, url, { waitUntil: 'networkidle', ...options });
+      page.reload = (options) => reload.call(page, { waitUntil: 'networkidle', ...options });
       page.on('pageerror', (e) => problems.push(`script error on ${page.url()}: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && !EXPECTED.test(m.text()) && problems.push(`console error on ${page.url()}: ${m.text().slice(0, 300)}`));
       page.on('response', async (r) => {

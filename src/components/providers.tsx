@@ -34,18 +34,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     window.addEventListener('unhandledrejection', handleUnhandledRejection);
     
     if ('serviceWorker' in navigator && window.location.hostname !== 'localhost') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').then(
-          (registration) => {
-            if (process.env.NODE_ENV === 'development') {
-              console.log('SW registered: ', registration);
-            }
-          },
-          (err) => {
-            console.warn('SW registration failed: ', err);
-          }
-        );
-      });
+      // Not on the page's 'load' event: that has often passed by the time this runs.
+      navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('SW registration failed: ', err));
     }
 
     return () => {
