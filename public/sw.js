@@ -1,7 +1,15 @@
 // Eventra Service Worker - Web Push Notifications & Background Sync
 
+const NO_INTERNET = '/offline';
+
 self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open('offline-v1').then((cache) => cache.add(NO_INTERNET)));
   self.skipWaiting();
+});
+
+// Only steps in when a page cannot be loaded at all. Nothing personal is kept on the device.
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode === 'navigate') event.respondWith(fetch(event.request).catch(() => caches.match(NO_INTERNET)));
 });
 
 self.addEventListener('activate', (event) => {
