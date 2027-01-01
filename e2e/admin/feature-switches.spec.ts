@@ -27,7 +27,10 @@ for (const { label, menu, pages } of SWITCHES) {
 
       await person.goto('/home');
       for (const name of menu) await expect(person.getByRole('link', { name, exact: true })).toHaveCount(0);
-      for (const path of pages) expect((await person.goto(path))?.status()).toBe(404);
+      for (const path of pages) {
+        await person.goto(path);
+        await expect(person.getByRole('heading', { name: 'Wrong door' })).toBeVisible();
+      }
 
       await setSwitch(admin, label, true);
       await person.goto('/home');

@@ -21,7 +21,7 @@ test('an admin closes Eventra: visitors and attendees see "Back soon", admins st
     await expectToast(page, 'Saved');
     await expect(page.getByText('Eventra is closed', { exact: true })).toBeVisible();
 
-    await visitor.goto('/home');
+    await visitor.goto('/explore');
     await expect(visitor).toHaveURL(/\/maintenance$/);
     await expect(visitor.getByRole('heading', { name: 'Back soon' })).toBeVisible();
     await expect(visitor.getByText('Your events and tickets are safe.')).toBeVisible();
