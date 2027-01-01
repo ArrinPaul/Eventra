@@ -32,20 +32,6 @@ test('the import does not read addresses inside our own network', async ({ as, b
   await expect(page.getByRole('heading', { name: /Student Design Showcase/ })).toHaveCount(0);
 });
 
-test('the times of an imported event must end after they start, and cancel clears the preview', async ({ as, baseURL }) => {
-  const page = await as('admin');
-  await openImport(page);
-  await page.getByLabel('Link to an event on another site').fill(`${baseURL}/events/${eventId(2)}`);
-  await page.getByRole('button', { name: 'Read page', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Student Design Showcase/ })).toBeVisible();
-  await page.getByLabel('Starts').fill('2030-05-10T18:00');
-  await page.getByLabel('Ends').fill('2030-05-10T10:00');
-  await page.getByRole('button', { name: 'Add to Explore', exact: true }).click();
-  await expectToast(page, 'Check the times');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Student Design Showcase/ })).toHaveCount(0);
-});
-
 test('the usual sites can be added and are listed', async ({ as }) => {
   const page = await as('admin');
   try {

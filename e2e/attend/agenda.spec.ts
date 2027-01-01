@@ -15,7 +15,8 @@ test('a session can be added to the plan, and it stays there after a reload', as
   const page = await as('ann');
   await page.goto('/agenda');
   const row = page.locator('li').filter({ hasText: 'Opening and team forming' });
-  await row.getByRole('button', { name: 'Add to plan' }).click();
+  // The button changes at once, so wait for the server too before reloading.
+  await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST'), row.getByRole('button', { name: 'Add to plan' }).click()]);
   await expect(row.getByRole('button', { name: 'In my plan' })).toBeVisible();
   await page.reload();
   await expect(page.locator('li').filter({ hasText: 'Opening and team forming' }).getByRole('button', { name: 'In my plan' })).toBeVisible();

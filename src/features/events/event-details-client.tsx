@@ -63,7 +63,8 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
     if (!user?.id) return;
     isEventSaved(eventId).then(setSaved).catch(() => {});
     getRegistrationStatus(eventId).then((ticket) => setRegistered(Boolean(ticket)), () => setRegistered(false));
-    getMyWaitlistStatus(eventId).then(setWaiting).catch(() => {});
+    // Someone may have joined while this was on its way.
+    getMyWaitlistStatus(eventId).then((status) => setWaiting((now) => now ?? status)).catch(() => {});
   }, [eventId, user?.id]);
 
   const toLogin = () => router.push(`/login?redirect_url=/events/${eventId}`);

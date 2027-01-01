@@ -79,6 +79,8 @@ describe('event visibility', () => {
     // `%` and `_` are text to look for, not wildcards.
     expect(await as('stranger', () => getEvents({ search: '_' }))).toEqual([]);
     expect((await as('stranger', () => globalSearch('%%'))).events).toEqual([]);
+    // Finding someone by email would show that the address has an account.
+    expect((await as('stranger', () => globalSearch('@x.test'))).users).toEqual([]);
   });
 
   it('does not let a stranger register for or read a private event', async () => {

@@ -3,7 +3,7 @@
 import { db } from '@/lib/db';
 import { contains } from '@/lib/db/contains';
 import { users } from '@/lib/db/schema';
-import { and, eq, desc, not, inArray, or } from 'drizzle-orm';
+import { and, eq, desc, not, inArray } from 'drizzle-orm';
 import { auth } from '@/lib/auth';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
@@ -48,10 +48,7 @@ export async function searchUsers(query: string) {
       .from(users)
       .where(and(
         wants('publicProfile'),
-        or(
-          contains(users.name, query),
-          contains(users.email, query)
-        )
+        contains(users.name, query)
       ))
       .limit(10);
     return results;

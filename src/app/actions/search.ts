@@ -47,10 +47,7 @@ export async function globalSearch(query: string) {
       .where(
         and(
           wants('publicProfile'),
-          or(
-            contains(users.name, query),
-            contains(users.email, query)
-          )
+          contains(users.name, query)
         )
       )
       .limit(5),
