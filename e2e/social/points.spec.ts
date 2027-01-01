@@ -25,7 +25,7 @@ test('a post adds to the points, and the history says why', async ({ as }) => {
     expect(await pointsOf(page)).toBe(before + 20);
   }).toPass({ timeout: 20_000 });
   await page.getByRole('tab', { name: 'History' }).click();
-  await expect(page.getByText(/\+\d+ (points|XP!)/).first()).toBeVisible();
+  await expect(page.getByText('Posting to the community').first()).toBeVisible();
 });
 
 test('the badges tab lists every badge and marks the ones not yet earned', async ({ as }) => {
@@ -42,13 +42,13 @@ test('a challenge is joined and stays joined after a reload', async ({ as }) => 
   const page = await as('noor');
   await page.goto('/gamification');
   await page.getByRole('tab', { name: 'Challenges' }).click();
-  await expect(page.getByText('Momentum Builder').first()).toBeVisible();
-  await challenge(page, 'Community Voice').getByRole('button', { name: 'Join', exact: true }).click();
-  await expect(challenge(page, 'Community Voice')).toHaveCount(0);
+  await expect(page.getByText('Register for 3 events in one month.').first()).toBeVisible();
+  await challenge(page, 'Write 5 posts.').getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(challenge(page, 'Write 5 posts.')).toHaveCount(0);
   await page.reload();
   await page.getByRole('tab', { name: 'Challenges' }).click();
-  await expect(challenge(page, 'Community Voice')).toHaveCount(0);
-  await expect(challenge(page, 'Momentum Builder')).toBeVisible();
+  await expect(challenge(page, 'Write 5 posts.')).toHaveCount(0);
+  await expect(challenge(page, 'Register for 3 events in one month.')).toBeVisible();
 });
 
 test('the leaderboard lists people by points and leaves out organisers and admins', async ({ as }) => {
