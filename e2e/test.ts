@@ -5,8 +5,8 @@ import { stateOf, type Person } from './people';
 export type OpenAs = (who: Person | null, options?: { phone?: boolean }) => Promise<Page>;
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-// The server answers on purpose with these, so the browser notes them without anything being wrong.
-const EXPECTED = /status of (400|401|403|404|409|429)|net::ERR_(ABORTED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|FAILED)/;
+// The browser notes every refused request here. Those that matter, 5xx, are caught with their address below.
+const EXPECTED = /status of \d+|net::ERR_(ABORTED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|FAILED)/;
 
 /**
  * `as` opens pages for people. Every page it opens is watched: a script error, or a 5xx answer
@@ -22,7 +22,11 @@ export const test = base.extend<{ as: OpenAs }>({
       const page = await context.newPage();
       page.on('pageerror', (e) => problems.push(`script error on ${page.url()}: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && !EXPECTED.test(m.text()) && problems.push(`console error on ${page.url()}: ${m.text().slice(0, 300)}`));
-      page.on('response', (r) => r.status() >= 500 && r.url().startsWith(baseURL!) && problems.push(`${r.status()} from ${r.request().method()} ${r.url()}`));
+      page.on('response', async (r) => {
+        if (r.status() < 500 || !r.url().startsWith(baseURL!)) return;
+        // A refusal with a reason for the person (src/lib/reason.ts) also travels as a 500.
+        if (!(await r.text().catch(() => '')).includes('"digest":"say:')) problems.push(`${r.status()} from ${r.request().method()} ${r.url()}`);
+      });
       return page;
     });
     await Promise.all(contexts.map((c) => c.close()));

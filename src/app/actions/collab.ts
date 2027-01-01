@@ -5,6 +5,7 @@ import { eventStaff, users, events } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import { requireEventOwner, validateEventOwnership } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
+import { reason } from '@/lib/reason';
 
 function sanitizeCollabError(error: any, fallback: string): never {
   const message = error?.message || '';
@@ -18,7 +19,7 @@ function sanitizeCollabError(error: any, fallback: string): never {
   if (isBusinessError) {
     throw error;
   }
-  throw new Error(fallback);
+  throw reason(fallback);
 }
 
 /**
@@ -34,7 +35,7 @@ export async function addEventStaff(eventId: string, email: string, role: string
     });
 
     if (!user) {
-      throw new Error('User not found with this email.');
+      throw reason('User not found with this email.');
     }
 
     // 2. Check if already staff
@@ -46,7 +47,7 @@ export async function addEventStaff(eventId: string, email: string, role: string
     });
 
     if (existing) {
-      throw new Error('User is already part of the staff for this event.');
+      throw reason('User is already part of the staff for this event.');
     }
 
     // 3. Add to staff
@@ -78,7 +79,7 @@ export async function updateEventStaff(staffId: string, data: { role?: string, p
       where: eq(eventStaff.id, staffId)
     });
 
-    if (!staff) throw new Error('Staff record not found');
+    if (!staff) throw reason('Staff record not found');
     await requireEventOwner(staff.eventId);
 
     const [updated] = await db
@@ -107,7 +108,7 @@ export async function removeEventStaff(staffId: string) {
       where: eq(eventStaff.id, staffId)
     });
 
-    if (!staff) throw new Error('Staff record not found');
+    if (!staff) throw reason('Staff record not found');
     
     await requireEventOwner(staff.eventId);
 
@@ -151,6 +152,6 @@ export async function getEventStaff(eventId: string) {
     return result;
   } catch (error) {
     console.error('getEventStaff Error:', error);
-    throw new Error('Could not load the list');
+    throw reason('Could not load the list');
   }
 }

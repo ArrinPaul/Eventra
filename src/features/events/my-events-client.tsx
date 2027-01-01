@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { X } from 'lucide-react';
 import { toggleSavedEvent } from '@/app/actions/saved-events';
@@ -25,8 +24,8 @@ interface MyEventsClientProps {
 const startOf = (event: EventraEvent) => new Date(event.startDate).getTime();
 const endOf = (event: EventraEvent) => new Date(event.endDate).getTime();
 
-export default function MyEventsClient({ registered, saved }: MyEventsClientProps) {
-  const router = useRouter();
+export default function MyEventsClient({ registered, saved: savedAtFirst }: MyEventsClientProps) {
+  const [saved, setSaved] = useState(savedAtFirst);
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const now = Date.now();
@@ -40,7 +39,7 @@ export default function MyEventsClient({ registered, saved }: MyEventsClientProp
   const remove = async (eventId: string) => {
     try {
       await toggleSavedEvent(eventId);
-      router.refresh();
+      setSaved((all) => all.filter((event) => event.id !== eventId));
     } catch {
       toast({ title: 'The event was not removed', variant: 'destructive' });
     }

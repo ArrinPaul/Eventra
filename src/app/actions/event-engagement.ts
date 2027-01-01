@@ -14,12 +14,14 @@ export type DiscussionMessage = {
   isQuestion: boolean;
   isAnswered: boolean;
   likes: number;
+  likedByMe: boolean;
   createdAt: Date;
 };
 
 export async function getEventDiscussion(eventId: string): Promise<DiscussionMessage[]> {
   try {
     await requireEventView(eventId);
+    const { userId } = await auth();
     const rows = await db
       .select({ row: activityFeed, author: { id: users.id, name: users.name, image: users.image } })
       .from(activityFeed)
@@ -29,7 +31,7 @@ export async function getEventDiscussion(eventId: string): Promise<DiscussionMes
       .limit(200);
 
     return rows.map(({ row, author }) => {
-      const meta = (row.metadata ?? {}) as { isQuestion?: boolean; isAnswered?: boolean; likes?: number };
+      const meta = (row.metadata ?? {}) as { isQuestion?: boolean; isAnswered?: boolean; likedBy?: string[] };
       return {
         id: row.id,
         eventId: row.targetId || eventId,
@@ -37,7 +39,8 @@ export async function getEventDiscussion(eventId: string): Promise<DiscussionMes
         content: row.content || '',
         isQuestion: !!meta.isQuestion,
         isAnswered: !!meta.isAnswered,
-        likes: Number(meta.likes || 0),
+        likes: meta.likedBy?.length ?? 0,
+        likedByMe: !!userId && !!meta.likedBy?.includes(userId),
         createdAt: row.createdAt,
       };
     });
@@ -60,7 +63,7 @@ export async function createDiscussionMessage(input: { eventId: string; content:
         type: 'event_discussion',
         targetId: input.eventId,
         content: input.content,
-        metadata: { isQuestion: input.isQuestion, isAnswered: false, likes: 0 },
+        metadata: { isQuestion: input.isQuestion, isAnswered: false, likedBy: [] },
       })
       .returning();
 
@@ -72,17 +75,20 @@ export async function createDiscussionMessage(input: { eventId: string; content:
 }
 
 export async function likeDiscussionMessage(id: string) {
-  await requireAuth();
+  const user = await requireAuth();
 
   try {
     const row = await db.query.activityFeed.findFirst({ where: eq(activityFeed.id, id) });
     if (!row || row.type !== 'event_discussion' || !row.targetId) return { success: false };
     await requireEventView(row.targetId);
 
+    // One vote per person, checked in the same statement that adds it.
+    const votes = sql`coalesce(${activityFeed.metadata}->'likedBy', '[]')`;
+    const mine = sql`${JSON.stringify([user.id])}::jsonb`;
     await db
       .update(activityFeed)
-      .set({ metadata: sql`jsonb_set(coalesce(${activityFeed.metadata}, '{}'), '{likes}', to_jsonb(coalesce((${activityFeed.metadata}->>'likes')::int, 0) + 1))` })
-      .where(eq(activityFeed.id, id));
+      .set({ metadata: sql`jsonb_set(coalesce(${activityFeed.metadata}, '{}'), '{likedBy}', ${votes} || ${mine})` })
+      .where(and(eq(activityFeed.id, id), sql`not ${votes} @> ${mine}`));
 
     return { success: true };
   } catch (error) {

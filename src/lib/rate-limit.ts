@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { db } from '@/lib/db';
 import { rateLimits } from '@/lib/db/schema';
 import { sql } from 'drizzle-orm';
+import { reason } from '@/lib/reason';
 
 const DEFAULT_LIMIT = 120;
 const DEFAULT_WINDOW_MS = 60_000;
@@ -59,6 +60,6 @@ export async function enforceRateLimit(options?: {
     });
 
   if (row?.count && row.count > limit) {
-    throw new Error('Rate limit exceeded. Please slow down and try again.');
+    throw reason('Rate limit exceeded. Please slow down and try again.');
   }
 }

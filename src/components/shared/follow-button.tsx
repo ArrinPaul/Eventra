@@ -4,6 +4,7 @@ import { UserPlus, UserMinus, Loader2 } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { getFollowStatus, sendConnectionRequest, removeConnection } from '@/app/actions/networking';
+import { reasonOf } from '@/lib/reason';
 
 interface FollowButtonProps {
   userId: string;
@@ -49,7 +50,7 @@ export function FollowButton({ userId, className }: FollowButtonProps) {
         }
       }
     } catch (error: any) {
-      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setLoading(false);
     }

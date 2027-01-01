@@ -16,7 +16,7 @@ export default defineConfig({
     baseURL: process.env.NEXT_PUBLIC_APP_URL,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
-    permissions: ['camera', 'microphone'],
+    permissions: ['camera', 'microphone', 'clipboard-read', 'clipboard-write'],
     launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
   },
   webServer: {

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { FEATURE_OFF, isEnabled } from '@/lib/settings';
 import { alias } from 'drizzle-orm/pg-core';
 import { aiChatbotFlow } from '@/lib/ai';
+import { reason } from '@/lib/reason';
 
 const sendMessageSchema = z.object({
   roomId: z.string().uuid(),
@@ -60,6 +61,16 @@ export async function getChatRooms() {
   }
 }
 
+/** Leaves a group. A chat between two people has no exit, because the other one would write into nothing. */
+export async function leaveGroup(roomId: string): Promise<{ success: boolean }> {
+  const { userId } = await auth();
+  if (!userId) return { success: false };
+  const [room] = await db.select({ type: chatRooms.type }).from(chatRooms).where(eq(chatRooms.id, roomId));
+  if (!room || room.type === 'direct') return { success: false };
+  await db.delete(chatParticipants).where(and(eq(chatParticipants.roomId, roomId), eq(chatParticipants.userId, userId)));
+  return { success: true };
+}
+
 /**
  * Get messages for a specific room with security check
  */
@@ -75,7 +86,7 @@ export async function getChatMessages(roomId: string, limit: number = 50) {
       .where(and(eq(chatParticipants.roomId, roomId), eq(chatParticipants.userId, userId)))
       .limit(1);
 
-    if (isParticipant.length === 0) throw new Error('Not a participant');
+    if (isParticipant.length === 0) throw reason('Not a participant');
 
     const messages = await db
       .select({
@@ -104,7 +115,7 @@ export async function getChatMessages(roomId: string, limit: number = 50) {
  */
 export async function sendMessage(rawInput: any) {
   const { userId } = await auth();
-  if (!userId) throw new Error('Authentication required');
+  if (!userId) throw reason('Authentication required');
 
   if (!(await isEnabled('chatEnabled'))) return { success: false, error: FEATURE_OFF };
   const validated = sendMessageSchema.safeParse(rawInput);
@@ -120,7 +131,7 @@ export async function sendMessage(rawInput: any) {
       .where(and(eq(chatParticipants.roomId, roomId), eq(chatParticipants.userId, userId)))
       .limit(1);
 
-    if (isParticipant.length === 0) throw new Error('Not a participant');
+    if (isParticipant.length === 0) throw reason('Not a participant');
 
     const newMessage = await db.insert(chatMessages).values({
       roomId,
@@ -186,17 +197,17 @@ export async function getAISuggestedReplies(roomId: string) {
  */
 export async function createChatRoom(rawInput: any) {
   const { userId } = await auth();
-  if (!userId) throw new Error('Authentication required');
+  if (!userId) throw reason('Authentication required');
 
   const validated = createRoomSchema.safeParse(rawInput);
-  if (!validated.success) throw new Error('Invalid room data');
+  if (!validated.success) throw reason('Invalid room data');
 
-  if (!(await isEnabled('chatEnabled'))) throw new Error(FEATURE_OFF);
+  if (!(await isEnabled('chatEnabled'))) throw reason(FEATURE_OFF);
   const { name, type, eventId, participantIds } = validated.data;
 
   if (type === 'direct') {
     const otherId = participantIds?.find((id) => id !== userId);
-    if (!otherId) throw new Error('Invalid room data');
+    if (!otherId) throw reason('Invalid room data');
     const other = alias(chatParticipants, 'other');
     const [existing] = await db
       .select({ room: chatRooms })
@@ -243,6 +254,6 @@ export async function createChatRoom(rawInput: any) {
     return result;
   } catch (error) {
     console.error('createChatRoom Error:', error);
-    throw new Error('Failed to create room');
+    throw reason('Failed to create room');
   }
 }

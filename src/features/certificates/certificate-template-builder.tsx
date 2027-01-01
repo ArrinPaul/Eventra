@@ -16,6 +16,7 @@ import {
 import { cn } from '@/core/utils/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useStorage } from '@/lib/storage';
+import { reasonOf } from '@/lib/reason';
 
 const field = (id: string, value: string, y: number, fontSize: number, fontWeight = 'normal'): CertificateField => {
   const variable = value.startsWith('{') ? (value.slice(1, -1) as CertificateVariable) : undefined;
@@ -89,7 +90,7 @@ export function CertificateTemplateBuilder({ eventId, eventTitle, template }: Bu
       const url = await uploadFile(file);
       setLayout((old) => ({ ...old, backgroundUrl: url }));
     } catch (error) {
-      toast({ title: 'The picture was not added', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'The picture was not added', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setBusy(false);
     }

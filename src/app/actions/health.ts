@@ -31,7 +31,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   const health: SystemHealth = {
     database: { status: 'down', latency: 0 },
     ai: { status: 'unconfigured', model: 'gemini-flash-latest' },
-    email: { status: 'unconfigured', provider: 'Resend' },
+    email: { status: 'unconfigured', provider: process.env.SMTP_URL ? 'Mail server' : process.env.GMAIL_USER ? 'Gmail' : 'Resend' },
     storage: { status: process.env.BLOB_READ_WRITE_TOKEN ? 'operational' : 'unconfigured' },
   };
 
@@ -46,14 +46,15 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   }
 
   // 2. Check AI (Google API Key)
-  if (process.env.GOOGLE_API_KEY) {
+  if (process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY) {
     health.ai.status = 'operational';
   } else {
     health.ai.status = 'unconfigured';
   }
 
-  // 3. Check Email (Resend API Key)
-  if (process.env.RESEND_API_KEY) {
+  // 3. Check Email
+  const { SMTP_URL, GMAIL_USER, GMAIL_APP_PASSWORD, RESEND_API_KEY } = process.env;
+  if (SMTP_URL || (GMAIL_USER && GMAIL_APP_PASSWORD) || RESEND_API_KEY) {
     health.email.status = 'operational';
   } else {
     health.email.status = 'unconfigured';

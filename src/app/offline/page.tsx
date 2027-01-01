@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'No internet' };
 export default function OfflinePage() {
   return (
     <MessagePage title="No internet" actions={<><Button asChild><a href="/">Try again</a></Button><Button asChild variant="outline"><a href="/tickets">Your tickets</a></Button></>}>
-      <p>Pages you opened before may still work.</p>
+      <p>Your entry code is also in the email we sent when you registered.</p>
     </MessagePage>
   );
 }

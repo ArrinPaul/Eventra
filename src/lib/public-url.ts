@@ -2,6 +2,7 @@ import 'server-only';
 
 import { lookup } from 'dns/promises';
 import { BlockList, isIP } from 'net';
+import { reason } from '@/lib/reason';
 
 const internal = new BlockList();
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) {
@@ -26,14 +27,14 @@ export function isInternalAddress(address: string): boolean {
 export async function fetchPublicPage(link: string, init: RequestInit = {}): Promise<Response> {
   let url = new URL(link);
   for (let hop = 0; hop < 4; hop++) {
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Only web links are allowed');
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw reason('Only web links are allowed');
     const addresses = await lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
-    if (addresses.some((a) => isInternalAddress(a.address))) throw new Error('This link is not allowed');
+    if (addresses.some((a) => isInternalAddress(a.address))) throw reason('This link is not allowed');
 
     const response = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
     const next = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
     if (!next) return response;
     url = new URL(next, url);
   }
-  throw new Error('Too many redirects');
+  throw reason('Too many redirects');
 }

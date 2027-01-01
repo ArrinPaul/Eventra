@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { format, isToday } from 'date-fns';
 import { ArrowLeft, Paperclip, X } from 'lucide-react';
-import { createChatRoom, getChatMessages, getChatRooms, sendMessage } from '@/app/actions/chat';
+import { createChatRoom, getChatMessages, getChatRooms, leaveGroup, sendMessage } from '@/app/actions/chat';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ConfirmButton } from '@/components/shared/confirm-button';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ import { usePolling } from '@/hooks/use-polling';
 import { useToast } from '@/hooks/use-toast';
 import { useStorage } from '@/lib/storage';
 import { UserPicker } from './user-picker';
+import { reasonOf } from '@/lib/reason';
 
 type Room = Awaited<ReturnType<typeof getChatRooms>>[number];
 type Message = Awaited<ReturnType<typeof getChatMessages>>[number];
@@ -112,7 +114,7 @@ export function ChatClient({ me, initialRooms, initialRoomId }: ChatClientProps)
     try {
       setFile({ url: await uploadFile(picked, 'any'), name: picked.name });
     } catch (error) {
-      toast({ title: 'The file was not added', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'The file was not added', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setUploading(false);
     }
@@ -136,6 +138,13 @@ export function ChatClient({ me, initialRooms, initialRoomId }: ChatClientProps)
   };
 
   const room = rooms.find((r) => r.id === roomId);
+
+  const leave = async () => {
+    const result = await leaveGroup(roomId!).catch(() => null);
+    if (!result?.success) return toast({ title: 'You are still in the group', description: 'Try again in a moment.', variant: 'destructive' });
+    setRooms((all) => all.filter((r) => r.id !== roomId));
+    setRoomId(null);
+  };
 
   return (
     <div className="flex h-[calc(100dvh-6.5rem)] overflow-hidden rounded-xl border border-border bg-card md:h-[calc(100dvh-4rem)]">
@@ -164,7 +173,8 @@ export function ChatClient({ me, initialRooms, initialRoomId }: ChatClientProps)
         <section aria-label={room?.name ?? 'Conversation'} className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-14 items-center gap-2 border-b border-border px-4">
             <Button size="icon" variant="ghost" className="-ml-2 h-8 w-8 md:hidden" onClick={() => setRoomId(null)} aria-label="Back to conversations"><ArrowLeft /></Button>
-            <h2 className="truncate text-title text-notion-ink">{room?.name || 'Chat'}</h2>
+            <h2 className="min-w-0 flex-1 truncate text-title text-notion-ink">{room?.name || 'Chat'}</h2>
+            {room && room.type !== 'direct' && <ConfirmButton size="sm" variant="ghost" title={`Leave ${room.name || 'this group'}?`} description="You no longer see its messages. What you wrote stays." action="Leave" onConfirm={leave}>Leave</ConfirmButton>}
           </div>
           <div ref={list} className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Messages">
             {!messages && <p role="status" className="text-body-sm text-notion-ink-muted">Loading messages</p>}

@@ -6,6 +6,7 @@ import { eq, and, desc, sql } from 'drizzle-orm';
 import { requireEventView, validateStaffPermission } from '@/lib/auth-utils';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
+import { reason } from '@/lib/reason';
 
 function sanitizeMediaError(error: any, fallback: string): never {
   const message = error?.message || '';
@@ -18,7 +19,7 @@ function sanitizeMediaError(error: any, fallback: string): never {
   if (isBusinessError) {
     throw error;
   }
-  throw new Error(fallback);
+  throw reason(fallback);
 }
 
 function isSafeMediaUrl(url: string): boolean {
@@ -41,12 +42,12 @@ export async function uploadEventMedia(data: {
   metadata?: any;
 }) {
   const { userId } = await auth();
-  if (!userId) throw new Error('Authentication required');
+  if (!userId) throw reason('Authentication required');
 
   // The URL is rendered as an <img> src and handed back to every gallery
   // viewer, so only http(s) is accepted here.
   if (!isSafeMediaUrl(data.url)) {
-    throw new Error('Media URL must be an http(s) URL');
+    throw reason('Media URL must be an http(s) URL');
   }
 
   try {
@@ -55,7 +56,7 @@ export async function uploadEventMedia(data: {
     const event = await db.query.events.findFirst({
       where: eq(events.id, data.eventId)
     });
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     const isStaff = event.organizerId === userId || event.coOrganizerIds?.includes(userId);
     
@@ -78,7 +79,7 @@ export async function uploadEventMedia(data: {
     return media;
   } catch (error: any) {
     console.error('uploadEventMedia Error:', error);
-    throw new Error('Failed to upload media');
+    throw reason('Failed to upload media');
   }
 }
 
@@ -159,7 +160,7 @@ export async function moderateMedia(mediaId: string, action: 'approve' | 'reject
     const media = await db.query.eventMedia.findFirst({
       where: eq(eventMedia.id, mediaId)
     });
-    if (!media) throw new Error('Media not found');
+    if (!media) throw reason('Media not found');
 
     await validateStaffPermission(media.eventId, 'manage_content');
 
@@ -190,7 +191,7 @@ export async function toggleMediaVisibility(mediaId: string, visibility: 'public
     const media = await db.query.eventMedia.findFirst({
       where: eq(eventMedia.id, mediaId)
     });
-    if (!media) throw new Error('Media not found');
+    if (!media) throw reason('Media not found');
 
     await validateStaffPermission(media.eventId, 'manage_content');
 

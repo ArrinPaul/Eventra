@@ -10,6 +10,7 @@ import { auth } from '@/lib/auth';
 import { sendBulkEmail, constructFeedbackEmail } from '@/core/services/email';
 import { calculateNps } from '@/core/utils/nps-analytics';
 import { logger } from '@/lib/logger';
+import { reason } from '@/lib/reason';
 
 /**
  * Upsert a feedback template
@@ -33,7 +34,7 @@ export async function upsertFeedbackTemplate(data: {
     const existing = await db.query.feedbackTemplates.findFirst({
       where: eq(feedbackTemplates.id, data.id),
     });
-    if (!existing) throw new Error('Feedback template not found');
+    if (!existing) throw reason('Feedback template not found');
     if (existing.eventId) {
       await validateEventOwnership(existing.eventId);
     } else {
@@ -81,7 +82,7 @@ export async function upsertFeedbackTemplate(data: {
     }
   } catch (error) {
     console.error('upsertFeedbackTemplate Error:', error);
-    throw new Error('Failed to save feedback template');
+    throw reason('Failed to save feedback template');
   }
 }
 
@@ -126,13 +127,13 @@ export async function submitEventFeedback(data: {
   allowTestimonial?: boolean;
 }) {
   const { userId } = await auth();
-  if (!userId) throw new Error('Authentication required');
+  if (!userId) throw reason('Authentication required');
 
   // The analytics (NPS, averages) assume a 1-5 domain — an out-of-range or
   // non-integer rating silently corrupts them, so reject it here rather than
   // relying on every caller to validate before this is reached.
   if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) {
-    throw new Error('Rating must be a whole number between 1 and 5.');
+    throw reason('Rating must be a whole number between 1 and 5.');
   }
   // Questions left empty stay empty, so they do not count as an answer.
   const score = (value: number | null | undefined, min: number, max: number) =>
@@ -147,7 +148,7 @@ export async function submitEventFeedback(data: {
   });
 
   if (!ticket) {
-    throw new Error('You can only leave feedback for events you have attended.');
+    throw reason('You can only leave feedback for events you have attended.');
   }
 
   // Verify the user hasn't already submitted feedback
@@ -159,7 +160,7 @@ export async function submitEventFeedback(data: {
   });
 
   if (existingFeedback) {
-    throw new Error('You have already submitted feedback for this event.');
+    throw reason('You have already submitted feedback for this event.');
   }
 
   try {
@@ -183,7 +184,7 @@ export async function submitEventFeedback(data: {
     return feedback;
   } catch (error) {
     console.error('submitEventFeedback Error:', error);
-    throw new Error('Failed to submit feedback');
+    throw reason('Failed to submit feedback');
   }
 }
 
@@ -220,7 +221,7 @@ export async function getEventFeedbackAnalytics(eventId: string) {
     };
   } catch (error) {
     console.error('getEventFeedbackAnalytics Error:', error);
-    throw new Error('Failed to load analytics');
+    throw reason('Failed to load analytics');
   }
 }
 
@@ -233,7 +234,7 @@ export async function sendFeedbackEmails(eventId: string) {
 
   try {
     const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
-    if (!event) throw new Error('Event not found');
+    if (!event) throw reason('Event not found');
 
     const attendees = await db
       .select({ name: users.name, email: users.email })
@@ -252,6 +253,6 @@ export async function sendFeedbackEmails(eventId: string) {
     return { success: true, sent, failed };
   } catch (error) {
     logger.error('Failed to send feedback emails', error);
-    throw new Error('Failed to send feedback emails');
+    throw reason('Failed to send feedback emails');
   }
 }
