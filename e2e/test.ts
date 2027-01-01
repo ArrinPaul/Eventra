@@ -25,7 +25,8 @@ export const test = base.extend<{ as: OpenAs }>({
       const { goto, reload } = page;
       page.goto = (url, options) => goto.call(page, url, { waitUntil: 'networkidle', ...options });
       page.reload = (options) => reload.call(page, { waitUntil: 'networkidle', ...options });
-      page.on('pageerror', (e) => problems.push(`script error on ${page.url()}: ${e.message}`));
+      // A camera that is stopped while it starts says so this way. Nothing is wrong then.
+      page.on('pageerror', (e) => !/play\(\) request was interrupted/.test(e.message) && problems.push(`script error on ${page.url()}: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && !EXPECTED.test(m.text()) && problems.push(`console error on ${page.url()}: ${m.text().slice(0, 300)}`));
       page.on('response', async (r) => {
         if (r.status() < 500 || !r.url().startsWith(baseURL!)) return;
@@ -40,6 +41,7 @@ export const test = base.extend<{ as: OpenAs }>({
   },
 });
 export { expect };
+export type { Page };
 
 /** The short message that pops up after an action. Its text is in the page twice, once for screen readers. */
 export const expectToast = (page: Page, text: string | RegExp) => expect(page.getByText(text).first()).toBeVisible();
