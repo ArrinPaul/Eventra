@@ -33,7 +33,7 @@ test('an admin closes Eventra: visitors and attendees see "Back soon", admins st
 
     await page.goto('/home');
     await expect(page).not.toHaveURL(/\/maintenance$/);
-    await expect(page.getByRole('link', { name: 'Explore events', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Explore events', exact: true }).first()).toBeVisible();
   } finally {
     await setSwitch(page, 'Close Eventra', false);
   }

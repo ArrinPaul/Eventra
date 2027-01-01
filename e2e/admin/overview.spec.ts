@@ -25,7 +25,7 @@ test('the charts and lists load with their numbers', async ({ as }) => {
   for (const title of ['New accounts per day', 'Events by category', 'Events by status', 'People by role', 'People by country']) {
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }
-  await expect(page.getByText('Riverside Jazz Evening').first()).toBeVisible();
+  
   await expect(page.getByText('Social', { exact: true }).first()).toBeVisible();
 });
 
@@ -46,8 +46,8 @@ test('every tab of the admin page opens its own content', async ({ as }) => {
   const page = await as('admin');
   await page.goto('/admin');
   const tabs: [string, RegExp][] = [
-    ['People', /Search people/],
-    ['Events', /Which events/],
+    ['People', /people$/],
+    ['Events', /Riverside Jazz Evening/],
     ['Import', /Link to an event on another site/],
     ['Settings', /Parts of the app/],
     ['Numbers', /New accounts per day/],

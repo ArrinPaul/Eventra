@@ -31,7 +31,7 @@ test('the API answers 401 or 403 to people who are not signed in', async ({ requ
     '/api/event-updates', '/api/stakeholders', '/api/tickets/verify', '/api/ai/chat',
   ];
   for (const route of routes) {
-    const answer = await request.post(route, { data: {} });
+    const answer = await request.post(route, { data: route === '/api/reports' ? { eventId: '00000000-0000-4000-8000-000000000000' } : {} });
     expect([401, 403], `${route} answered ${answer.status()}`).toContain(answer.status());
   }
 });

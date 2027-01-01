@@ -60,7 +60,7 @@ test('the services check runs again and shows each service', async ({ as }) => {
   await openSettings(page);
   await page.getByRole('button', { name: 'Check again', exact: true }).click();
   for (const name of ['Database', 'Email', 'Pictures and files', 'AI']) {
-    await expect(page.getByRole('term').filter({ hasText: name })).toBeVisible();
+    await expect(page.getByRole('term').filter({ hasText: new RegExp('^' + name) })).toBeVisible();
   }
 });
 

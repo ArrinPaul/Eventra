@@ -22,7 +22,7 @@ const bannedState = async (id: 'noor' | 'admin') => {
 test('an admin bans a person with a reason, and the person is blocked in an open tab', async ({ as }) => {
   const person = await as('noor');
   await person.goto('/home');
-  await expect(person.getByRole('link', { name: 'Explore events', exact: true })).toBeVisible();
+  await expect(person.getByRole('link', { name: 'Explore events', exact: true }).first()).toBeVisible();
   try {
     const page = await as('admin');
     await openPeople(page);
@@ -45,7 +45,7 @@ test('an admin bans a person with a reason, and the person is blocked in an open
     await person.goto('/home');
     await expect(person.getByRole('heading', { name: 'Your account is blocked' })).toBeVisible();
     await expect(person.getByText(`Reason: ${REASON}`)).toBeVisible();
-    await expect(person.getByRole('link', { name: 'Explore events', exact: true })).toHaveCount(0);
+    await expect(person.getByRole('link', { name: 'Explore events', exact: true }).first()).toHaveCount(0);
     await person.goto('/tickets');
     await expect(person.getByRole('heading', { name: 'Your account is blocked' })).toBeVisible();
   } finally {
@@ -91,7 +91,7 @@ test('an admin lifts a ban, and the person can use the app again', async ({ as }
     await expectToast(page, 'They can sign in again');
     await expect(bannedState('noor')).resolves.toMatchObject({ status: 'active', reason: null });
     await person.goto('/home');
-    await expect(person.getByRole('link', { name: 'Explore events', exact: true })).toBeVisible();
+    await expect(person.getByRole('link', { name: 'Explore events', exact: true }).first()).toBeVisible();
   } finally {
     await db.update(s.users).set({ status: 'active', banReason: null }).where(eq(s.users.id, 'noor'));
   }

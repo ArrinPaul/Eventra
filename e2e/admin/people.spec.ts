@@ -19,7 +19,7 @@ test('search finds people by name or email, and the role filter narrows them', a
   await expect(row(page, 'Ana Duarte')).toBeVisible();
   await expect(row(page, 'Tom Okafor')).toHaveCount(0);
 
-  await page.getByLabel('Search people').fill('tom@example.com');
+  await page.getByLabel('Search people').fill('vol@example.com');
   await expect(row(page, 'Tom Okafor')).toBeVisible();
   await expect(row(page, 'Ana Duarte')).toHaveCount(0);
 
