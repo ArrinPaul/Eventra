@@ -1,8 +1,9 @@
 'use server';
 
 import { db } from '@/lib/db';
+import { contains } from '@/lib/db/contains';
 import { tags, eventTags } from '@/lib/db/schema';
-import { eq, desc, sql, ilike, and } from 'drizzle-orm';
+import { eq, desc, sql, and } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
@@ -51,7 +52,7 @@ export async function getTags(search?: string, limit: number = 50) {
       return await db
         .select()
         .from(tags)
-        .where(ilike(tags.name, `%${search}%`))
+        .where(contains(tags.name, search))
         .orderBy(desc(tags.eventCount))
         .limit(take);
     }

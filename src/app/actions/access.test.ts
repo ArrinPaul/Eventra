@@ -76,6 +76,9 @@ describe('event visibility', () => {
   it('keeps private events and drafts out of lists and search', async () => {
     expect((await as('stranger', () => getEvents())).map((e) => e.id)).toEqual([ids.open]);
     expect((await as('stranger', () => globalSearch('event'))).events.map((e) => e.id)).toEqual([ids.open]);
+    // `%` and `_` are text to look for, not wildcards.
+    expect(await as('stranger', () => getEvents({ search: '_' }))).toEqual([]);
+    expect((await as('stranger', () => globalSearch('%%'))).events).toEqual([]);
   });
 
   it('does not let a stranger register for or read a private event', async () => {
