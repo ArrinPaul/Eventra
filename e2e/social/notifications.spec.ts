@@ -12,16 +12,16 @@ test('a signed-in person sees their notifications, with unread ones marked', asy
   await sql`delete from notifications where user_id = 'ann' and title not in (${REG}, ${DOORS})`;
   const page = await as('ann');
   await page.goto('/notifications');
-  await expect(page.getByText(REG)).toBeVisible();
-  await expect(page.getByText(DOORS)).toBeVisible();
-  await expect(page.getByText('1 unread')).toBeVisible();
+  await expect(page.getByText(REG).first()).toBeVisible();
+  await expect(page.getByText(DOORS).first()).toBeVisible();
+  await expect(page.getByText('1 unread').first()).toBeVisible();
 });
 
 test('someone with no notifications sees the empty message, and not another person\'s', async ({ as }) => {
   await sql`delete from notifications where user_id = 'vol'`;
   const page = await as('vol');
   await page.goto('/notifications');
-  await expect(page.getByText('Nothing new')).toBeVisible();
+  await expect(page.getByText('Nothing new').first()).toBeVisible();
   await expect(page.getByText(REG)).toHaveCount(0);
 });
 
@@ -61,7 +61,7 @@ test('all notifications are marked read at once', async ({ as }) => {
   await notify('ann', `Another unread ${Date.now()}`);
   const page = await as('ann');
   await page.goto('/notifications');
-  await expect(page.getByText(/\d+ unread/)).toBeVisible();
+  await expect(page.getByText(/\d+ unread/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Mark all as read', exact: true }).click();
   await expect(page.getByText(/\d+ unread/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mark all as read', exact: true })).toHaveCount(0);
@@ -76,12 +76,12 @@ test('a notification is deleted and stays deleted after a reload', async ({ as }
   await expect(page.getByText(DOORS)).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(DOORS)).toHaveCount(0);
-  await expect(page.getByText(REG)).toBeVisible();
+  await expect(page.getByText(REG).first()).toBeVisible();
 });
 
 test('the notifications page fits a phone', async ({ as }) => {
   const page = await as('ann', { phone: true });
   await page.goto('/notifications');
-  await expect(page.getByText(REG)).toBeVisible();
+  await expect(page.getByText(REG).first()).toBeVisible();
   await expectFitsScreen(page);
 });

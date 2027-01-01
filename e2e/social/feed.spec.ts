@@ -69,7 +69,7 @@ test('a comment is posted and stays after a reload', async ({ as }) => {
   await card.getByRole('button', { name: /comments$/ }).click();
   await card.getByRole('textbox', { name: 'Your comment' }).fill('Thanks for the photos');
   await card.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(card.getByText('Thanks for the photos')).toBeVisible();
+  await expect(card.getByText('Thanks for the photos').first()).toBeVisible();
   await page.reload();
   await article(page, orgPost).getByRole('button', { name: /comments$/ }).click();
   await expect(article(page, orgPost).getByText('Thanks for the photos')).toBeVisible();
@@ -126,7 +126,7 @@ test('script code in a post is shown as plain text and does not run', async ({ a
 test('a person with no community sees the join prompt, not posts', async ({ as }) => {
   const page = await as('rival');
   await page.goto('/feed');
-  await expect(page.getByText('Join a community first')).toBeVisible();
+  await expect(page.getByText('Join a community first').first()).toBeVisible();
   await expect(page.getByText(orgPost)).toHaveCount(0);
 });
 

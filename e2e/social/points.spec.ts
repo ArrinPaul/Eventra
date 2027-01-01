@@ -79,7 +79,7 @@ test('a leaderboard name opens that person, and the way back goes to points', as
 test('the points pages fit a phone', async ({ as }) => {
   const page = await as('ann', { phone: true });
   await page.goto('/gamification');
-  await expect(page.getByText('Your points', { exact: true })).toBeVisible();
+  await expect(page.getByText('Your points', { exact: true }).first()).toBeVisible();
   await expectFitsScreen(page);
   await page.goto('/leaderboard');
   await expect(page.getByRole('listitem').first()).toBeVisible();

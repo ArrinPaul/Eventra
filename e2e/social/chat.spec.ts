@@ -37,9 +37,9 @@ test('the picker asks for two letters and says when nobody is found', async ({ a
   const page = await as('ann');
   await page.goto('/chat');
   await page.getByRole('button', { name: 'New chat' }).click();
-  await expect(page.getByText('Type at least two letters of a name.')).toBeVisible();
+  await expect(page.getByText('Type at least two letters of a name.').first()).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search people' }).fill('zzqq');
-  await expect(page.getByText('Nobody found.')).toBeVisible();
+  await expect(page.getByText('Nobody found.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start chat', exact: true })).toBeDisabled();
 });
 

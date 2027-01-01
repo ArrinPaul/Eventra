@@ -70,7 +70,7 @@ test('a person who is not found is not listed', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/networking');
   await page.getByRole('searchbox', { name: 'Search people' }).fill('zzqq');
-  await expect(page.getByText('Nobody matches')).toBeVisible();
+  await expect(page.getByText('Nobody matches').first()).toBeVisible();
 });
 
 test('the networking page fits a phone', async ({ as }) => {

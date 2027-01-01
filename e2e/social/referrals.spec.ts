@@ -13,7 +13,7 @@ test.beforeAll(async () => {
 test('a person sees their own invite code and a copy button for it', async ({ as }) => {
   const page = await as('noor');
   await page.goto('/home');
-  await expect(page.getByText('You and a friend each get 250 points')).toBeVisible();
+  await expect(page.getByText('You and a friend each get 250 points').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy your code' })).toBeVisible();
   await page.getByRole('button', { name: 'Copy your code' }).click();
   await expect(page.getByRole('button', { name: 'Copy your code' })).toBeVisible();

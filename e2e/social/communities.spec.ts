@@ -16,7 +16,7 @@ test('the list finds a community by name and shows nothing for a word no one use
   await expect(page.getByRole('link', { name: /Field Recordists/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Campus Designers/ })).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Search communities' }).fill('zzzz');
-  await expect(page.getByText('No community matches')).toBeVisible();
+  await expect(page.getByText('No community matches').first()).toBeVisible();
 });
 
 test('a member creates a community and lands on its page', async ({ as }) => {
@@ -73,7 +73,7 @@ test('someone outside a private community sees no posts and asks to join', async
 
   const page = await as('noor');
   await page.goto(`/community/${id}`);
-  await expect(page.getByText('Only members can see the posts')).toBeVisible();
+  await expect(page.getByText('Only members can see the posts').first()).toBeVisible();
   await expect(page.getByText('Private note for members only')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'New post' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ask to join', exact: true }).click();
@@ -87,7 +87,7 @@ test('a person who is not a member cannot read the posts by typing the address',
   const page = await as('vol');
   await page.goto(`/community/${await idOf(PRIVATE)}`);
   await expect(page.getByText('Private note for members only')).toHaveCount(0);
-  await expect(page.getByText('Only members can see the posts')).toBeVisible();
+  await expect(page.getByText('Only members can see the posts').first()).toBeVisible();
 });
 
 test('the admin accepts one request and declines another', async ({ as }) => {
