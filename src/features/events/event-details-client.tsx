@@ -16,6 +16,7 @@ import { AddToCalendarButton } from '@/components/shared/add-to-calendar-button'
 import { EventCover } from '@/components/shared/event-cover';
 import { SocialShareButton } from '@/components/shared/social-share-button';
 import { Badge } from '@/components/ui/badge';
+import { ReportButton } from '@/components/shared/report-button';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -161,7 +162,7 @@ export default function EventDetailsClient({ eventId, initialEvent }: { eventId:
               )}
               <EventNews eventId={eventId} />
               <EventReactions eventId={eventId} />
-              {user && !canManage && <p className="text-caption text-notion-ink-muted">Something wrong? <Link href={`/events/${eventId}/issues`} className="underline underline-offset-4 hover:text-notion-ink">Tell the organizer</Link></p>}
+              {user && !canManage && <p className="text-caption text-notion-ink-muted">Something wrong? <Link href={`/events/${eventId}/issues`} className="underline underline-offset-4 hover:text-notion-ink">Tell the organizer</Link>, or <ReportButton kind="event" targetId={eventId} variant="link" className="h-auto p-0 text-caption underline">report it to Eventra</ReportButton></p>}
             </TabsContent>
             <TabsContent value="agenda"><MultiTrackAgenda eventId={eventId} eventTitle={event.title} /></TabsContent>
             <TabsContent value="discussion"><EventDiscussionBoard eventId={eventId} canManage={canManage} /></TabsContent>

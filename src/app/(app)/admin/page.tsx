@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { PageHeader } from '@/components/layout/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AdminNumbers } from '@/features/admin/admin-numbers';
+import { ContentReports } from '@/features/admin/content-reports';
 import { EventModeration } from '@/features/admin/event-moderation';
 import { EventScraperTool } from '@/features/admin/event-scraper-tool';
 import { SystemSettings } from '@/features/admin/system-settings';
@@ -20,12 +21,14 @@ export default async function AdminPage() {
           <TabsTrigger value="numbers">Numbers</TabsTrigger>
           <TabsTrigger value="people">People</TabsTrigger>
           <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
           <TabsTrigger value="import">Import</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
         <TabsContent value="numbers"><AdminNumbers /></TabsContent>
         <TabsContent value="people"><UserManagement /></TabsContent>
         <TabsContent value="events"><EventModeration /></TabsContent>
+        <TabsContent value="reports"><ContentReports /></TabsContent>
         <TabsContent value="import"><EventScraperTool /></TabsContent>
         <TabsContent value="settings"><SystemSettings /></TabsContent>
       </Tabs>
