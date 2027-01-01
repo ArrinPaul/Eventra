@@ -18,10 +18,10 @@ test('a visitor sees live events, and never drafts or finished ones', async ({ a
 test('the Calendar link is only offered to people who are signed in', async ({ as }) => {
   const visitor = await as(null);
   await visitor.goto('/explore');
-  await expect(visitor.getByRole('link', { name: 'Calendar' })).toHaveCount(0);
+  await expect(visitor.getByRole('link', { name: 'Calendar', exact: true })).toHaveCount(0);
   const ann = await as('ann');
   await ann.goto('/explore');
-  await ann.getByRole('link', { name: 'Calendar' }).click();
+  await ann.getByRole('link', { name: 'Calendar', exact: true }).click();
   await expect(ann).toHaveURL(/\/calendar/);
 });
 
