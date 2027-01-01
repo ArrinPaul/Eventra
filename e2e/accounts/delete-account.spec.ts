@@ -34,7 +34,7 @@ test('the last admin is refused and keeps the account', async ({ as }) => {
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete it' }).click();
-    await expect(page.getByText('You are the only admin. Make someone else admin first.')).toBeVisible();
+    await expect(page.getByText('You are the only admin. Make someone else admin first.').first()).toBeVisible();
     await page.goto('/home');
     await expect(page).toHaveURL(/\/home$/);
   } finally {

@@ -33,7 +33,7 @@ test('logging in before confirming is refused, and a new link is sent', async ({
 
   const visitor = await as(null);
   await logIn(visitor, email, PASS);
-  await expect(visitor.getByText('Confirm your email first. We just sent you a new link.')).toBeVisible();
+  await expect(visitor.getByText('Confirm your email first. We just sent you a new link.').first()).toBeVisible();
   await expect(async () => expect(await mailCount(email)).toBeGreaterThan(before)).toPass({ timeout: 15_000 });
   const newest = (await latestEmail(email)).links.find((l) => l.includes('/api/auth/verify-email'));
   expect(newest).toBeTruthy();

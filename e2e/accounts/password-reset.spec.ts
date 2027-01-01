@@ -11,7 +11,7 @@ test('ask for a link, open it, choose a new password, and log in with it', async
   await visitor.goto('/forgot-password');
   await visitor.getByLabel('Email').fill(email);
   await visitor.getByRole('button', { name: 'Send me a link' }).click();
-  await expect(visitor.getByText(SENT)).toBeVisible();
+  await expect(visitor.getByText(SENT).first()).toBeVisible();
 
   const { links } = await latestEmail(email);
   const link = links.find((l) => /reset-password/.test(l))!;
@@ -19,7 +19,7 @@ test('ask for a link, open it, choose a new password, and log in with it', async
   await expect(visitor).toHaveURL(/reset-password\?token=/);
   await visitor.getByLabel('New password').fill(NEW);
   await visitor.getByRole('button', { name: 'Save' }).click();
-  await expect(visitor.getByText(/new password is saved/i)).toBeVisible();
+  await expect(visitor.getByText(/new password is saved/i).first()).toBeVisible();
 
   // The reset signs out the devices that were signed in before it.
   await page.goto('/home');
@@ -34,12 +34,12 @@ test('the old password stops working after the reset', async ({ as }) => {
   await visitor.goto('/forgot-password');
   await visitor.getByLabel('Email').fill(email);
   await visitor.getByRole('button', { name: 'Send me a link' }).click();
-  await expect(visitor.getByText(SENT)).toBeVisible();
+  await expect(visitor.getByText(SENT).first()).toBeVisible();
   const { links } = await latestEmail(email);
   await visitor.goto(links.find((l) => /reset-password/.test(l))!);
   await visitor.getByLabel('New password').fill(NEW);
   await visitor.getByRole('button', { name: 'Save' }).click();
-  await expect(visitor.getByText(/new password is saved/i)).toBeVisible();
+  await expect(visitor.getByText(/new password is saved/i).first()).toBeVisible();
 
   const old = await as(null);
   await logIn(old, email, PASS);
@@ -52,18 +52,18 @@ test('a reset link works once, then says so', async ({ as }) => {
   await first.goto('/forgot-password');
   await first.getByLabel('Email').fill(email);
   await first.getByRole('button', { name: 'Send me a link' }).click();
-  await expect(first.getByText(SENT)).toBeVisible();
+  await expect(first.getByText(SENT).first()).toBeVisible();
   const { links } = await latestEmail(email);
   const link = links.find((l) => /reset-password/.test(l))!;
   await first.goto(link);
   await first.getByLabel('New password').fill(NEW);
   await first.getByRole('button', { name: 'Save' }).click();
-  await expect(first.getByText(/new password is saved/i)).toBeVisible();
+  await expect(first.getByText(/new password is saved/i).first()).toBeVisible();
 
   const again = await as(null);
   await again.goto(link);
   await expect(again).toHaveURL(/error=/);
-  await expect(again.getByText(BROKEN)).toBeVisible();
+  await expect(again.getByText(BROKEN).first()).toBeVisible();
 });
 
 test('a made-up reset link says so when a password is chosen', async ({ as }) => {
@@ -86,7 +86,7 @@ test('an address with no account gets the same answer', async ({ as }) => {
   await page.goto('/forgot-password');
   await page.getByLabel('Email').fill('nobody-at-all-here@example.com');
   await page.getByRole('button', { name: 'Send me a link' }).click();
-  await expect(page.getByText(SENT)).toBeVisible();
+  await expect(page.getByText(SENT).first()).toBeVisible();
 });
 
 test('a new password that is too short is not sent', async ({ as }) => {
