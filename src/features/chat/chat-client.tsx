@@ -15,6 +15,7 @@ import { usePolling } from '@/hooks/use-polling';
 import { useToast } from '@/hooks/use-toast';
 import { useStorage } from '@/lib/storage';
 import { UserPicker } from './user-picker';
+import { reasonOf } from '@/lib/reason';
 
 type Room = Awaited<ReturnType<typeof getChatRooms>>[number];
 type Message = Awaited<ReturnType<typeof getChatMessages>>[number];
@@ -112,7 +113,7 @@ export function ChatClient({ me, initialRooms, initialRoomId }: ChatClientProps)
     try {
       setFile({ url: await uploadFile(picked, 'any'), name: picked.name });
     } catch (error) {
-      toast({ title: 'The file was not added', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'The file was not added', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setUploading(false);
     }

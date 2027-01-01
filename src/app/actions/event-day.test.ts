@@ -22,6 +22,7 @@ vi.mock('@/core/services/email', () => ({
 
 import * as dbModule from '@/lib/db';
 import { events, networkingMeetings, notifications, pushSubscriptions, stageMessages, tickets, users } from '@/lib/db/schema';
+import { closeContentReport, listContentReports, reportContent } from './content-reports';
 import { anonymizeUser } from '@/lib/anonymize-user';
 import { runEventLifecycleSync } from '@/lib/event-lifecycle';
 import { awardXP } from '@/lib/gamification/awards';
@@ -184,7 +185,7 @@ describe('deleting', () => {
     await db.insert(users).values({ id: 'gone', email: 'gone@x.test', name: 'Gone', phone: '1', role: 'organizer' });
     const event = await makeEvent({ organizerId: 'gone' });
     await db.insert(notifications).values({ userId: 'gone', title: 't', message: 'm', type: 'info' });
-    await db.insert(pushSubscriptions).values({ userId: 'gone', endpoint: 'https://push.test/gone', keys: { p256dh: 'a', auth: 'b' } } as any);
+    await db.insert(pushSubscriptions).values({ userId: 'gone', endpoint: 'https://push.test/gone', p256dh: 'a', auth: 'b' });
     await anonymizeUser('gone');
     expect(await db.query.users.findFirst({ where: eq(users.id, 'gone') })).toMatchObject({ name: 'Deleted user', phone: null, role: 'attendee' });
     expect((await db.query.users.findFirst({ where: eq(users.id, 'gone') }))!.email).not.toContain('x.test');
@@ -225,5 +226,19 @@ describe('people', () => {
     const before = (await db.query.users.findFirst({ where: eq(users.id, 'cat') }))!.xp;
     await Promise.all([awardXP('cat', 10, 'a'), awardXP('cat', 10, 'b')]);
     expect((await db.query.users.findFirst({ where: eq(users.id, 'cat') }))!.xp).toBe(before + 20);
+  });
+
+  it('keeps one open report per person and thing, and only admins see it', async () => {
+    const event = await makeEvent();
+    for (let i = 0; i < 2; i++) expect(await as('ann', () => reportContent('event', event.id, 'This is a scam'))).toMatchObject({ success: true });
+    expect(await as('ann', () => reportContent('post', event.id, 'Not a post'))).toMatchObject({ success: false });
+    await expect(as('ann', () => listContentReports())).rejects.toThrow('Unauthorized');
+
+    await db.insert(users).values({ id: 'boss', email: 'boss@x.test', name: 'Boss', role: 'admin' }).onConflictDoNothing();
+    const [report, ...more] = await as('boss', () => listContentReports());
+    expect(more).toEqual([]);
+    expect(report).toMatchObject({ kind: 'event', targetId: event.id, label: event.title, text: 'This is a scam' });
+    await as('boss', () => closeContentReport(report.id));
+    expect(await as('boss', () => listContentReports())).toEqual([]);
   });
 });

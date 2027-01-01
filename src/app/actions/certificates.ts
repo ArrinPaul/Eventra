@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { sendEmail, constructCertificateEmail } from '@/core/services/email';
 import { notify } from '@/lib/notify';
+import { reason } from '@/lib/reason';
 
 /**
  * Create or update a certificate template
@@ -35,7 +36,7 @@ export async function upsertCertificateTemplate(data: {
     const existing = await db.query.certificateTemplates.findFirst({
       where: eq(certificateTemplates.id, data.id),
     });
-    if (!existing) throw new Error('Certificate template not found');
+    if (!existing) throw reason('Certificate template not found');
     if (existing.eventId) {
       await validateEventOwnership(existing.eventId);
     } else {
@@ -81,7 +82,7 @@ export async function upsertCertificateTemplate(data: {
     }
   } catch (error) {
     console.error('upsertCertificateTemplate Error:', error);
-    throw new Error('Failed to save certificate template');
+    throw reason('Failed to save certificate template');
   }
 }
 
@@ -145,7 +146,7 @@ export async function getCheckedInAttendees(eventId: string) {
     }));
   } catch (error) {
     console.error('getCheckedInAttendees Error:', error);
-    throw new Error('Could not load the guests');
+    throw reason('Could not load the guests');
   }
 }
 
@@ -165,13 +166,13 @@ export async function issueCertificate(ticketId: string) {
     .where(eq(tickets.id, ticketId))
     .limit(1);
 
-  if (ticketData.length === 0) throw new Error('Ticket not found');
+  if (ticketData.length === 0) throw reason('Ticket not found');
   
   const { ticket, event, user } = ticketData[0];
   await validateEventOwnership(event.id);
 
   if (ticket.status !== 'checked-in') {
-    throw new Error('Attendee must be checked in to receive a certificate');
+    throw reason('Attendee must be checked in to receive a certificate');
   }
 
   const message = await writeCertificate(ticket.id, user, event.title);
@@ -212,13 +213,13 @@ export async function sendCertificateEmail(ticketId: string) {
     .where(eq(tickets.id, ticketId))
     .limit(1);
 
-  if (ticketData.length === 0) throw new Error('Ticket not found');
+  if (ticketData.length === 0) throw reason('Ticket not found');
   const { ticket, event, user } = ticketData[0];
 
   await validateEventOwnership(event.id);
 
   if (!ticket.personalizedMessage) {
-    throw new Error('Certificate not yet issued. Issue it first to generate the message.');
+    throw reason('Certificate not yet issued. Issue it first to generate the message.');
   }
 
   try {
@@ -230,7 +231,7 @@ export async function sendCertificateEmail(ticketId: string) {
         subject: emailContent.subject,
         html: emailContent.html,
       });
-      if (!success) throw new Error('The email service refused the message');
+      if (!success) throw reason('The email service refused the message');
     }
 
     // Create notification
@@ -244,7 +245,7 @@ export async function sendCertificateEmail(ticketId: string) {
     return { success: true };
   } catch (error) {
     console.error('Send Certificate Email Error:', error);
-    throw new Error('Failed to send certificate email');
+    throw reason('Failed to send certificate email');
   }
 }
 

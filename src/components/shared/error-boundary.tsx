@@ -3,6 +3,7 @@
 import React, { Component, type ReactNode } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { reasonOf } from '@/lib/reason';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -49,7 +50,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <div>
               <h3 className="font-semibold text-lg">Something went wrong</h3>
               <p className="text-sm text-muted-foreground mt-1">
-                {this.state.error?.message || 'An unexpected error occurred'}
+                {reasonOf(this.state.error) ?? 'Please try again.'}
               </p>
             </div>
             <Button

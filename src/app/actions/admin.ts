@@ -7,6 +7,7 @@ import { requirePermission } from '@/lib/auth-utils';
 import { LIVE_STATUSES } from '@/lib/event-options';
 import { getSettings, settingsSchema, type SystemSettings } from '@/lib/settings';
 import { z } from 'zod';
+import { reason } from '@/lib/reason';
 
 export type ActionResponse<T> = {
   success: boolean;
@@ -219,7 +220,7 @@ export async function listModerationEvents(filters?: {
       .offset(offset);
   } catch (error) {
     console.error('listModerationEvents Error:', error);
-    throw new Error('Could not load the events');
+    throw reason('Could not load the events');
   }
 }
 

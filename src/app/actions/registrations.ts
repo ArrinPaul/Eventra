@@ -19,6 +19,7 @@ import { generateQrPayload, generateEntryCode } from '@/core/utils/crypto';
 import { sendEmail, constructConfirmationEmail } from '@/core/services/email';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notify';
+import { reason } from '@/lib/reason';
 
 function getErrorText(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) {
@@ -61,7 +62,7 @@ async function issueTicket(
     .select({ id: tickets.id, status: tickets.status })
     .from(tickets)
     .where(and(eq(tickets.eventId, event.id), eq(tickets.userId, userId)));
-  if (existing.some((ticket) => ticket.status !== 'cancelled')) throw new Error('Already registered');
+  if (existing.some((ticket) => ticket.status !== 'cancelled')) throw reason('Already registered');
 
   const ticketNumber = `${prefix}-${randomBytes(4).toString('hex').toUpperCase()}`;
   const entryCode = generateEntryCode();
@@ -144,7 +145,7 @@ export async function registerForEvent(eventId: string) {
         .returning();
 
       if (!updatedEvent) {
-        throw new Error('Event is full');
+        throw reason('Event is full');
       }
 
       const ticket = await issueTicket(tx, event, user.id);
@@ -269,7 +270,7 @@ async function joinWaitlist(eventId: string, userId: string) {
 export async function processWaitlistReservations(eventId: string) {
   const { userId } = await auth();
   if (!userId) {
-    throw new Error('Authentication required');
+    throw reason('Authentication required');
   }
 
   try {
@@ -282,7 +283,7 @@ export async function processWaitlistReservations(eventId: string) {
       .where(and(
         eq(waitlist.eventId, eventId),
         eq(waitlist.status, 'reserved'),
-        sql`${waitlist.expiresAt} < ${now}`
+        lt(waitlist.expiresAt, now)
       ));
 
     if (expiredEntries.length === 0) return { processed: 0 };
@@ -341,9 +342,9 @@ export async function claimWaitlistSpot(eventId: string) {
         )
       });
 
-      if (!entry) throw new Error('No active reservation found');
+      if (!entry) throw reason('No active reservation found');
       if (entry.expiresAt && entry.expiresAt < new Date()) {
-        throw new Error('Your reservation has expired');
+        throw reason('Your reservation has expired');
       }
 
       // 3. Mark waitlist as promoted (fulfilled)
@@ -365,9 +366,9 @@ export async function claimWaitlistSpot(eventId: string) {
         .returning();
 
       if (!updatedEvent) {
-        throw new Error('Event is full');
+        throw reason('Event is full');
       }
-      if (!isOpen(updatedEvent)) throw new Error('Registration is closed');
+      if (!isOpen(updatedEvent)) throw reason('Registration is closed');
 
       const { ticketNumber } = await issueTicket(tx, updatedEvent, userId, 'TKT-WAIT');
 
@@ -560,6 +561,6 @@ export async function importAttendees(eventId: string, guestList: { email: strin
     return results;
   } catch (error: any) {
     logger.error('importAttendees Error', error);
-    throw new Error('Failed to process guest list');
+    throw reason('Failed to process guest list');
   }
 }

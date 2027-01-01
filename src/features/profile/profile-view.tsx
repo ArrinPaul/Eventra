@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { getUserBadges, getUserStats } from '@/app/actions/gamification';
 import { BadgeIcon } from '@/components/shared/badge-icon';
 import { FollowButton } from '@/components/shared/follow-button';
+import { ReportButton } from '@/components/shared/report-button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { isEnabled } from '@/lib/settings';
@@ -38,7 +39,10 @@ export async function ProfileView({ person, own }: { person: Person; own?: Edita
               <EditProfileDialog profile={own} />
             </>
           ) : (
-            <FollowButton userId={person.id} />
+            <>
+              <FollowButton userId={person.id} />
+              <ReportButton kind="person" targetId={person.id} size="default" />
+            </>
           )}
         </div>
       </header>

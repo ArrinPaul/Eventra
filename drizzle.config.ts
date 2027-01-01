@@ -48,6 +48,7 @@ export default defineConfig({
     'user_badges',
     'notifications',
     'push_subscriptions',
+    'content_reports',
     'follows',
     'chat_rooms',
     'chat_participants',
