@@ -19,9 +19,10 @@ test('a person follows someone from their profile, and it stays after a reload',
 test('a person can be reported from their profile', async ({ as }) => {
   const page = await as('vol');
   await page.goto('/profile/sam');
-  // BUG social-7: a profile has no report control.
-  await page.getByRole('button', { name: /report/i }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Report', exact: true }).click();
+  await page.getByLabel('What is wrong?').fill('Pretends to be someone else');
+  await page.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByText('Thank you, we will look at it').first()).toBeVisible();
 });
 
 test('the profile with its follow control fits a phone', async ({ as }) => {

@@ -34,14 +34,15 @@ test('an empty post cannot be sent', async ({ as }) => {
 test('the author can edit a post, and cancel leaves it as it was', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/feed');
-  const card = article(page, 'Ann test post: bring a chair').first();
-  await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await card.getByRole('textbox', { name: 'Edit your post' }).fill('Ann edited: bring two chairs');
-  await card.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // While it is edited, the card shows a form and no longer the text, so the form is found on the page.
+  const edit = () => article(page, 'Ann test post: bring a chair').first().getByRole('button', { name: 'Edit', exact: true }).click();
+  await edit();
+  await page.getByRole('textbox', { name: 'Edit your post' }).fill('Ann edited: bring two chairs');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Ann edited: bring two chairs')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await card.getByRole('textbox', { name: 'Edit your post' }).fill('Ann edited: bring two chairs');
-  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await edit();
+  await page.getByRole('textbox', { name: 'Edit your post' }).fill('Ann edited: bring two chairs');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Ann edited: bring two chairs').first()).toBeVisible();
   await page.reload();
   await expect(article(page, 'Ann edited: bring two chairs').first()).toBeVisible();
@@ -103,9 +104,10 @@ test('someone cannot edit or delete another person\'s post', async ({ as }) => {
 test('a post can be reported', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/feed');
-  // BUG social-1: the server has flagPost, but no post has a control to report it.
-  await article(page, orgPost).getByRole('button', { name: /report/i }).click();
-  await expect(page.getByText(/thank you|report (was )?(sent|received)/i).first()).toBeVisible();
+  await article(page, orgPost).getByRole('button', { name: 'Report', exact: true }).click();
+  await page.getByLabel('What is wrong?').fill('Shows people without asking them');
+  await page.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByText('Thank you, we will look at it').first()).toBeVisible();
 });
 
 test('script code in a post is shown as plain text and does not run', async ({ as }) => {
@@ -122,7 +124,7 @@ test('script code in a post is shown as plain text and does not run', async ({ a
 });
 
 test('a person with no community sees the join prompt, not posts', async ({ as }) => {
-  const page = await as('vol');
+  const page = await as('rival');
   await page.goto('/feed');
   await expect(page.getByText('Join a community first')).toBeVisible();
   await expect(page.getByText(orgPost)).toHaveCount(0);

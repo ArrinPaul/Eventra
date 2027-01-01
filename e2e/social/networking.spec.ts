@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, expectFitsScreen, test } from '../test';
 
-const row = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) }).first();
+const row = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) }).filter({ has: page.getByRole('button') }).first();
 
 async function openTab(page: Page, name: RegExp) {
   await page.goto('/networking');

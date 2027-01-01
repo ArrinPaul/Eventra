@@ -58,8 +58,8 @@ test('a visitor joins an open community and it shows as joined after a reload', 
 test('a member can leave a community', async ({ as }) => {
   const page = await as('vol');
   await page.goto(`/community/${await idOf(PUBLIC)}`);
-  // BUG social-2: there is no way to leave a community in the app.
-  await page.getByRole('button', { name: /leave/i }).click();
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeVisible();
 });
 
@@ -124,9 +124,9 @@ test('someone who is not the admin does not see the requests', async ({ as }) =>
 test('the admin removes a member', async ({ as }) => {
   const page = await as('ann');
   await page.goto(`/community/${await idOf(PRIVATE)}`);
-  // BUG social-3: the admin has no control to remove a member.
-  await page.getByRole('link', { name: 'Noor Haddad' }).hover();
-  await page.locator('div').filter({ has: page.getByRole('link', { name: 'Noor Haddad' }) }).getByRole('button', { name: /remove/i }).last().click();
+  await expect(page.getByRole('button', { name: 'Leave', exact: true }), 'who runs it has to stay').toHaveCount(0);
+  await page.locator('div').filter({ has: page.getByRole('link', { name: 'Noor Haddad' }) }).getByRole('button', { name: 'Remove', exact: true }).last().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Noor Haddad' })).toHaveCount(0);
 });
 

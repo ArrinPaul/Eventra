@@ -8,7 +8,7 @@ const pointsOf = async (page: Page) => {
 };
 
 const challenge = (page: Page, title: string) =>
-  page.locator('div').filter({ has: page.getByRole('heading', { name: title }) }).filter({ has: page.getByRole('button', { name: 'Join', exact: true }) }).last();
+  page.locator('div').filter({ has: page.getByText(title, { exact: true }) }).filter({ has: page.getByRole('button', { name: 'Join', exact: true }) }).last();
 
 test('a post adds to the points, and the history says why', async ({ as }) => {
   const page = await as('ann');
@@ -20,8 +20,10 @@ test('a post adds to the points, and the history says why', async ({ as }) => {
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Points check post').first()).toBeVisible();
 
-  await page.goto('/gamification');
-  await expect(page.getByText(String(before + 20), { exact: true })).toBeVisible();
+  await expect(async () => {
+    await page.goto('/gamification');
+    expect(await pointsOf(page)).toBe(before + 20);
+  }).toPass({ timeout: 20_000 });
   await page.getByRole('tab', { name: 'History' }).click();
   await expect(page.getByText(/\+\d+ (points|XP!)/).first()).toBeVisible();
 });
@@ -40,7 +42,7 @@ test('a challenge is joined and stays joined after a reload', async ({ as }) => 
   const page = await as('noor');
   await page.goto('/gamification');
   await page.getByRole('tab', { name: 'Challenges' }).click();
-  await expect(page.getByRole('heading', { name: 'Momentum Builder' })).toBeVisible();
+  await expect(page.getByText('Momentum Builder').first()).toBeVisible();
   await challenge(page, 'Community Voice').getByRole('button', { name: 'Join', exact: true }).click();
   await expect(challenge(page, 'Community Voice')).toHaveCount(0);
   await page.reload();
@@ -55,7 +57,7 @@ test('the leaderboard lists people by points and leaves out organisers and admin
   const board = page.getByRole('list').filter({ has: page.getByText('(you)') });
   const rows = board.getByRole('listitem');
   await expect(rows.first()).toBeVisible();
-  const values = await rows.evaluateAll((els) => els.map((el) => Number((el.textContent ?? '').trim().split(/\s+/).pop()!.replace(/,/g, ''))));
+  const values = await rows.evaluateAll((els) => els.map((el) => Number((el.textContent ?? '').match(/[\d,]+(?=\D*$)/)![0].replace(/,/g, ''))));
   expect(values.length).toBeGreaterThan(1);
   for (let i = 1; i < values.length; i++) expect(values[i], `row ${i + 1} is above row ${i}`).toBeLessThanOrEqual(values[i - 1]);
   await expect(board.getByRole('listitem').filter({ hasText: '(you)' })).toContainText('Ana Duarte');
@@ -70,7 +72,7 @@ test('a leaderboard name opens that person, and the way back goes to points', as
   await page.getByRole('link', { name: /Tom Okafor/ }).click();
   await expect(page).toHaveURL(/\/profile\//);
   await page.goto('/leaderboard');
-  await page.getByRole('link', { name: 'Points and badges' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Points and badges' }).click();
   await expect(page).toHaveURL(/\/gamification$/);
 });
 
