@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { z } from 'zod';
+import { reason } from '@/lib/reason';
 
 const taskSchema = z.object({
   id: z.string(),
@@ -33,7 +34,7 @@ export async function getEventTasks(eventId: string) {
   } catch (error) {
     logger.error('Failed to fetch tasks', error);
     // Not an empty list: the board would show nothing, and the next save would delete everything.
-    throw new Error('Could not load the tasks');
+    throw reason('Could not load the tasks');
   }
 }
 

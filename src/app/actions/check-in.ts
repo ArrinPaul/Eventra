@@ -14,6 +14,7 @@ import { logger } from '@/lib/logger';
 import { formatDistanceToNow } from 'date-fns';
 import { sendWebhooks } from '@/lib/webhooks';
 import { notify } from '@/lib/notify';
+import { reason } from '@/lib/reason';
 
 /**
  * Events this person may scan tickets for: their own, ones they co-organize, and
@@ -54,7 +55,7 @@ export async function getScannerEvents() {
       .orderBy(desc(events.startDate));
   } catch (error) {
     logger.error('getScannerEvents Error', error);
-    throw new Error('Could not load your events');
+    throw reason('Could not load your events');
   }
 }
 
@@ -171,7 +172,7 @@ export async function finalizeEvent(eventId: string) {
     return { success: true, expiredCount: result.length };
   } catch (error: any) {
     logger.error('Finalize Event Error', error);
-    throw new Error('Failed to finalize event');
+    throw reason('Failed to finalize event');
   }
 }
 

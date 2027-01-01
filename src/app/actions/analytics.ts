@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { events, tickets, users, chatMessages, userBadges, eventFeedback } from '@/lib/db/schema';
 import { and, desc, eq, gte, lt, ne, sql, or, arrayContains } from 'drizzle-orm';
 import { ai } from '@/lib/ai';
+import { reason } from '@/lib/reason';
 
 export interface PlatformAnalytics {
   stats: {
@@ -115,7 +116,7 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalytics> {
     };
   } catch (error) {
     console.error('getPlatformAnalytics Error:', error);
-    throw new Error('Failed to fetch platform analytics');
+    throw reason('Failed to fetch platform analytics');
   }
 }
 

@@ -78,7 +78,7 @@ export function EventDiscussionBoard({ eventId, canManage }: { eventId: string; 
                 </div>
                 <p className="mt-1 whitespace-pre-wrap break-words text-body-sm text-notion-ink-secondary">{msg.content}</p>
                 <div className="-ml-2 mt-1 flex items-center gap-1">
-                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => like(msg.id)} disabled={!user || liked.includes(msg.id)}>
+                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => like(msg.id)} disabled={!user || msg.likedByMe || liked.includes(msg.id)}>
                     <ThumbsUp strokeWidth={1.5} /> {msg.likes || 'Helpful'}
                   </Button>
                   {canManage && msg.isQuestion && !msg.isAnswered && (

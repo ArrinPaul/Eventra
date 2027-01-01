@@ -9,6 +9,7 @@ import { requireEventView, validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
 import { wants } from '@/lib/preferences';
 import { sendBulkEmail, constructAnnouncementEmail } from '@/core/services/email';
+import { reason } from '@/lib/reason';
 
 export async function createEventUpdate(data: {
   eventId: string;
@@ -82,7 +83,7 @@ export async function getEventUpdates(eventId: string) {
     return result;
   } catch (error) {
     logger.error('Failed to fetch event updates', error);
-    throw new Error('Could not load the updates');
+    throw reason('Could not load the updates');
   }
 }
 

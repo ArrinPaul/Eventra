@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { getPredictiveAttendance } from '@/app/actions/event-insights';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 export function AttendancePredictor({ eventId }: { eventId: string }) {
   const { toast } = useToast();
@@ -15,7 +16,7 @@ export function AttendancePredictor({ eventId }: { eventId: string }) {
     try {
       setResult(await getPredictiveAttendance(eventId));
     } catch (error: any) {
-      toast({ title: 'That did not work', description: error.message, variant: 'destructive' });
+      toast({ title: 'That did not work', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(false);
   };

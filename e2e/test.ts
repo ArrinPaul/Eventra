@@ -31,6 +31,9 @@ export const test = base.extend<{ as: OpenAs }>({
 });
 export { expect };
 
+/** The short message that pops up after an action. Its text is in the page twice, once for screen readers. */
+export const expectToast = (page: Page, text: string | RegExp) => expect(page.getByText(text).first()).toBeVisible();
+
 /** Nothing may stick out sideways on a phone. */
 export async function expectFitsScreen(page: Page) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -5,6 +5,7 @@ import { notifications } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { reason } from '@/lib/reason';
 
 /**
  * Get notifications for the current user
@@ -33,7 +34,7 @@ export async function getNotifications(limit = 20) {
  */
 export async function markNotificationRead(id: string) {
   const { userId } = await auth();
-  if (!userId) throw new Error('Auth required');
+  if (!userId) throw reason('Auth required');
 
   try {
     await db
@@ -44,7 +45,7 @@ export async function markNotificationRead(id: string) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    throw new Error('Failed to update notification');
+    throw reason('Failed to update notification');
   }
 }
 
@@ -53,7 +54,7 @@ export async function markNotificationRead(id: string) {
  */
 export async function markAllNotificationsRead() {
   const { userId } = await auth();
-  if (!userId) throw new Error('Auth required');
+  if (!userId) throw reason('Auth required');
 
   try {
     await db
@@ -64,7 +65,7 @@ export async function markAllNotificationsRead() {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    throw new Error('Failed to update notifications');
+    throw reason('Failed to update notifications');
   }
 }
 
@@ -73,7 +74,7 @@ export async function markAllNotificationsRead() {
  */
 export async function deleteNotification(id: string) {
   const { userId } = await auth();
-  if (!userId) throw new Error('Auth required');
+  if (!userId) throw reason('Auth required');
 
   try {
     await db
@@ -83,6 +84,6 @@ export async function deleteNotification(id: string) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    throw new Error('Failed to delete notification');
+    throw reason('Failed to delete notification');
   }
 }
