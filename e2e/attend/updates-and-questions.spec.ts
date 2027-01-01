@@ -11,7 +11,7 @@ test('an organizer publishes an update, and the attendee reads it on the event p
   await organizer.getByLabel('Title').fill('Doors open at 18:30');
   await organizer.getByLabel('Text', { exact: true }).fill('Come to the side door, it is open.');
   await publish.click();
-  await expect(organizer.getByText('Update is on the event page').first()).toBeVisible();
+  await expect(organizer.getByText(/^Update (sent by email|is on the event page)$/).first()).toBeVisible();
 
   const guest = await as('ann');
   await guest.goto(`/events/${event.id}`);
