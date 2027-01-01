@@ -6,7 +6,7 @@ test('an organizer publishes an update, and the attendee reads it on the event p
   await giveTicket(event.id, 'ann');
   const organizer = await as('org');
   await organizer.goto(`/events/${event.id}/updates`);
-  const publish = organizer.getByRole('button', { name: 'Publish', exact: true });
+  const publish = organizer.getByRole('button', { name: /^Publish/ });
   await expect(publish).toBeDisabled(); // nothing written yet
   await organizer.getByLabel('Title').fill('Doors open at 18:30');
   await organizer.getByLabel('Text', { exact: true }).fill('Come to the side door, it is open.');
@@ -20,9 +20,9 @@ test('an organizer publishes an update, and the attendee reads it on the event p
   await expect(guest.getByText('Come to the side door, it is open.').first()).toBeVisible();
 
   // The person who is not in charge does not get the tool page.
-  await expect(guest.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
+  await expect(guest.getByRole('button', { name: /^Publish/ })).toHaveCount(0);
   await guest.goto(`/events/${event.id}/updates`);
-  await expect(guest.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
+  await expect(guest.getByRole('button', { name: /^Publish/ })).toHaveCount(0);
   await expect(guest.getByText('Doors open at 18:30')).toHaveCount(0);
 });
 
