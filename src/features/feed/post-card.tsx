@@ -7,6 +7,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Heart, MessageSquare } from 'lucide-react';
 import { deletePost, likePost, updatePost, type PostItem } from '@/app/actions/communities';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ReportButton } from '@/components/shared/report-button';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
@@ -54,6 +55,7 @@ export function PostCard({ item: { post, author, community, commentCount }, user
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => deletePost(post.id), 'The post was not deleted', () => onDeleted(post.id))}>Delete</Button>
           </div>
         )}
+        {userId && userId !== author.id && <ReportButton kind="post" targetId={post.id} />}
       </header>
 
       {draft === null ? (
