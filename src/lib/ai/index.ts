@@ -836,12 +836,7 @@ export const aiReportGenerationFlow = ai.defineFlow(
       },
     });
 
-    return (result?.output as any) || {
-      executiveSummary: 'Report generation is temporarily unavailable.',
-      performanceAnalysis: '',
-      feedbackAnalysis: '',
-      keyAchievements: '',
-      recommendations: '',
-    };
+    if (!result?.output) throw new Error('The AI wrote nothing'); // never save an empty report
+    return result.output as any;
   }
 );
