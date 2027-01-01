@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { authAccounts, authSessions, events, follows, notifications, users } from '@/lib/db/schema';
+import { aiChatSessions, aiRecommendationCache, authAccounts, authSessions, events, follows, notifications, pushSubscriptions, users } from '@/lib/db/schema';
 import { LIVE_STATUSES } from '@/lib/event-options';
 
 /**
@@ -25,6 +25,9 @@ export async function anonymizeUser(id: string) {
       .where(eq(users.id, id));
     await tx.delete(authSessions).where(eq(authSessions.userId, id));
     await tx.delete(authAccounts).where(eq(authAccounts.userId, id));
+    await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
+    await tx.delete(aiChatSessions).where(eq(aiChatSessions.userId, id));
+    await tx.delete(aiRecommendationCache).where(eq(aiRecommendationCache.userId, id));
     await tx.delete(notifications).where(eq(notifications.userId, id));
     await tx.delete(follows).where(or(eq(follows.followerId, id), eq(follows.followingId, id)));
     await tx

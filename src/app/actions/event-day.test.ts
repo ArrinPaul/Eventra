@@ -21,7 +21,7 @@ vi.mock('@/core/services/email', () => ({
 }));
 
 import * as dbModule from '@/lib/db';
-import { events, networkingMeetings, notifications, stageMessages, tickets, users } from '@/lib/db/schema';
+import { events, networkingMeetings, notifications, pushSubscriptions, stageMessages, tickets, users } from '@/lib/db/schema';
 import { anonymizeUser } from '@/lib/anonymize-user';
 import { runEventLifecycleSync } from '@/lib/event-lifecycle';
 import { awardXP } from '@/lib/gamification/awards';
@@ -184,11 +184,13 @@ describe('deleting', () => {
     await db.insert(users).values({ id: 'gone', email: 'gone@x.test', name: 'Gone', phone: '1', role: 'organizer' });
     const event = await makeEvent({ organizerId: 'gone' });
     await db.insert(notifications).values({ userId: 'gone', title: 't', message: 'm', type: 'info' });
+    await db.insert(pushSubscriptions).values({ userId: 'gone', endpoint: 'https://push.test/gone', keys: { p256dh: 'a', auth: 'b' } } as any);
     await anonymizeUser('gone');
     expect(await db.query.users.findFirst({ where: eq(users.id, 'gone') })).toMatchObject({ name: 'Deleted user', phone: null, role: 'attendee' });
     expect((await db.query.users.findFirst({ where: eq(users.id, 'gone') }))!.email).not.toContain('x.test');
     expect(await eventStatus(event.id)).toBe('draft');
     expect(await db.select().from(notifications).where(eq(notifications.userId, 'gone'))).toEqual([]);
+    expect(await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, 'gone'))).toEqual([]);
   });
 });
 

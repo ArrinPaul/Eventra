@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { authServer } from '@/lib/better-auth';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
+import { TERMS_VERSION } from '@/lib/legal';
 import { can } from '@/lib/permissions';
 import { getSettings } from '@/lib/settings';
 
@@ -21,6 +22,12 @@ export const getViewer = cache(async () => {
   const blocked = user?.status === 'banned' ? 'banned' : maintenanceMode && !can(user?.role, 'manage_platform') ? 'maintenance' : null;
   return { userId, blocked, banReason: user?.banReason ?? null } as const;
 });
+
+/** Whether someone agreed to the current terms. */
+export async function hasAgreed(userId: string): Promise<boolean> {
+  const [user] = await db.select({ version: users.termsVersion }).from(users).where(eq(users.id, userId));
+  return user?.version === TERMS_VERSION;
+}
 
 /** The signed-in person. Someone who is banned, or locked out by maintenance, counts as signed out. */
 export async function auth(): Promise<{ userId: string | null }> {

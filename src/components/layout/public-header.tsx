@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
+import { LEGAL_TITLES } from '@/lib/legal';
 
 /** The bar for people who are not signed in: front page, events, certificate check. */
 export function PublicHeader() {
@@ -33,6 +34,9 @@ export function PublicFooter({ children }: { children?: React.ReactNode }) {
       </nav>
       {children}
       </div>
+      <nav aria-label="Legal" className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-notion-ink-secondary">
+        {Object.entries(LEGAL_TITLES).map(([slug, title]) => <Link key={slug} href={`/legal/${slug}`} className="underline-offset-4 hover:underline">{title}</Link>)}
+      </nav>
     </footer>
   );
 }

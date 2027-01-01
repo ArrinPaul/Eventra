@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
 import { SignOutButton } from '@/components/shared/sign-out-button';
-import { getViewer } from '@/lib/auth';
+import { getViewer, hasAgreed } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
   if (viewer.blocked === 'maintenance' || (maintenanceMode && !viewer.userId)) redirect('/maintenance');
+  if (viewer.userId && !(await hasAgreed(viewer.userId))) redirect('/agree');
 
   return <AppShell features={features}>{children}</AppShell>;
 }

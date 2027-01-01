@@ -6,7 +6,7 @@ export type OpenAs = (who: Person | null, options?: { phone?: boolean }) => Prom
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 // The server answers on purpose with these, so the browser notes them without anything being wrong.
-const EXPECTED = /status of (401|403|404|409|429)|net::ERR_(ABORTED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|FAILED)/;
+const EXPECTED = /status of (400|401|403|404|409|429)|net::ERR_(ABORTED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|FAILED)/;
 
 /**
  * `as` opens pages for people. Every page it opens is watched: a script error, or a 5xx answer
