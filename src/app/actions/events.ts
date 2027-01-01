@@ -5,6 +5,7 @@ import { contains } from '@/lib/db/contains';
 import { events, tickets, users, waitlist } from '@/lib/db/schema';
 import { eq, desc, and, or, inArray, sql, getTableColumns, asc, gte, arrayContains } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { can } from '@/lib/permissions';
 import { canViewEvent, requireEventOwner, validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { auth } from '@/lib/auth';
 import { generateEmbedding } from '@/lib/ai';
