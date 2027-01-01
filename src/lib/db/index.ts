@@ -33,7 +33,8 @@ const globalForDb = globalThis as unknown as {
 
 const conn = globalForDb.conn ?? postgres(connectionString, { 
   prepare: false, // The pooler shares connections between requests
-  ssl: 'verify-full',
+  // A database on this computer has no certificate. Anything further away must prove who it is.
+  ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString) ? false : 'verify-full',
   connect_timeout: 30, // Increase to 30 seconds
   idle_timeout: 20,
   max_lifetime: 60 * 30,

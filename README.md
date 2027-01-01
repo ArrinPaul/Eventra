@@ -7,7 +7,7 @@
 _Plan, sell tickets, check people in, and understand how it went, with AI where it helps._
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![CI](https://github.com/ArrinPaul/Eventra/actions/workflows/ci.yml/badge.svg)](https://github.com/ArrinPaul/Eventra/actions/workflows/ci.yml)
+[![CI](https://github.com/ArrinPaul/Eventra/actions/workflows/pipeline.yml/badge.svg)](https://github.com/ArrinPaul/Eventra/actions/workflows/pipeline.yml)
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -383,7 +383,7 @@ The unit tests cover ticket signing, offline verification, the registration race
 
 Smoke tests need a real database: `npm run test:smoke` seeds data, `npm run test:verify` checks the results and `npm run test:smoke:clean` removes it.
 
-CI (`.github/workflows/ci.yml`) runs install, lint, typecheck, tests and a production build on every push and pull request to `main`, `master` and `develop`.
+`.github/workflows/pipeline.yml` runs lint, types, tests, a package check, a secret scan, a production build and browser tests for every feature group on each pull request and every night. `main` accepts a change only when its "CI gate" passes. After a merge Vercel updates the database and deploys, and the pipeline tests the live site. How the browser tests work: `e2e/README.md`.
 
 ## Scripts
 
@@ -432,8 +432,8 @@ Eventra is a standard Next.js app and needs Node.js hosting, a PostgreSQL databa
 2. Run `npm run env:check:staging` to validate values and connectivity.
 3. Run `npm run db:migrate` against the production database.
 4. Run `npm run build`, deploy, and check that `/api/health` returns `200`.
-5. **Schedule the lifecycle job.** `.github/workflows/scheduled-jobs.yml` calls it twice an hour. Add two repository secrets on GitHub: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as on the host). Without them events never become active or completed, and no reminders or feedback emails are sent.
-6. **Turn on backups.** `.github/workflows/backup.yml` saves an encrypted copy of the database every Monday and keeps it for 60 days. Add two repository secrets: `DATABASE_URL_UNPOOLED` and `BACKUP_PASSPHRASE` (long and random). Keep the passphrase somewhere outside GitHub as well, because a backup cannot be opened without it. To restore, download the artifact and run:
+5. **Schedule the lifecycle job.** `.github/workflows/scheduled.yml` calls it twice an hour. Add two repository secrets on GitHub: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as on the host). Without them events never become active or completed, and no reminders or feedback emails are sent.
+6. **Turn on backups.** `.github/workflows/scheduled.yml` also saves an encrypted copy of the database every Monday and keeps it for 60 days. Add two repository secrets: `DATABASE_URL_UNPOOLED` and `BACKUP_PASSPHRASE` (long and random). Keep the passphrase somewhere outside GitHub as well, because a backup cannot be opened without it. To restore, download the artifact and run:
 
    ```bash
    gpg --decrypt eventra.dump.gpg > eventra.dump
