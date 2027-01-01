@@ -14,7 +14,7 @@ test('Change sends a link, and the link sets a new password', async ({ as }) => 
   await visitor.goto(links.find((l) => /reset-password/.test(l))!);
   await visitor.getByLabel('New password').fill(NEW);
   await visitor.getByRole('button', { name: 'Save' }).click();
-  await expect(visitor.getByText(/new password is saved/i)).toBeVisible();
+  await expect(visitor.getByText(/new password is saved/i).first()).toBeVisible();
 
   const again = await as(null);
   await logIn(again, email, NEW);

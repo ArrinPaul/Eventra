@@ -282,16 +282,22 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
   }
 
   const data = validated.data;
+  // Choosing the team is for the organizer alone, not for the co-organizers.
+  if (data.coOrganizerIds) await requireEventOwner(id);
 
   try {
     const [current] = await db
-      .select({ status: events.status, startDate: events.startDate, endDate: events.endDate, capacity: events.capacity, organizerRole: users.role })
+      .select({ status: events.status, title: events.title, location: events.location, startDate: events.startDate, endDate: events.endDate, capacity: events.capacity, registeredCount: events.registeredCount, organizerRole: users.role })
       .from(events)
       .innerJoin(users, eq(users.id, events.organizerId))
       .where(eq(events.id, id));
 
     if ((data.endDate ?? current.endDate) <= (data.startDate ?? current.startDate)) {
       return { success: false, error: END_BEFORE_START };
+    }
+    // -1 means no limit.
+    if (data.capacity !== undefined && data.capacity !== current.capacity && data.capacity >= 0 && data.capacity < current.registeredCount) {
+      return { success: false, error: `${current.registeredCount} people are already registered, so the capacity cannot be lower than that.` };
     }
     if (data.status && data.status !== current.status) {
       // Cancelled, suspended, running and finished events do not go back to draft or published here.
@@ -318,6 +324,12 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
 
     if (data.capacity !== undefined && data.capacity !== current.capacity) await fillFreeSeats(id);
 
+    const venue = (location: unknown) => (location as { venue?: string } | null)?.venue;
+    const moved = (data.startDate && data.startDate.getTime() !== current.startDate.getTime())
+      || (data.endDate && data.endDate.getTime() !== current.endDate.getTime())
+      || (data.location !== undefined && venue(data.location) !== venue(current.location));
+    if (moved && LIVE_STATUSES.includes(current.status)) runLater(() => tellGuestsOfChange(id, data.title ?? current.title));
+
     if (data.title || data.description) {
       runLater(() => updateEventEmbedding(id));
     }
@@ -331,6 +343,21 @@ export async function updateEvent(id: string, rawInput: any): Promise<ActionResp
     console.error('updateEvent Error:', error);
     return { success: false, error: 'Database operation failed' };
   }
+}
+
+async function tellGuestsOfChange(id: string, title: string) {
+  const guests = await db
+    .select({ userId: users.id, name: users.name, email: users.email })
+    .from(tickets)
+    .innerJoin(users, eq(tickets.userId, users.id))
+    .where(and(eq(tickets.eventId, id), inArray(tickets.status, ['confirmed', 'checked-in'])));
+  if (guests.length === 0) return;
+  const message = `The time or place of ${title} changed. Open the event to see the new details.`;
+  await notify(guests.map(({ userId }) => ({ userId, title: 'Event changed', message, type: 'alert', link: `/events/${id}` })));
+  await sendBulkEmail(guests.map(({ name, email }) => {
+    const mail = constructAnnouncementEmail(name || 'Attendee', title, message, 'general');
+    return { to: email, ...mail, subject: `Time or place changed: ${mail.subject}` };
+  }));
 }
 
 /**

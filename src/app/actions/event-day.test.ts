@@ -32,7 +32,7 @@ import { bulkIssueCertificates } from './certificates';
 import { addEventStaff } from './collab';
 import { createPost, likePost } from './communities';
 import { createEventUpdate } from './event-updates';
-import { deleteEvent } from './events';
+import { deleteEvent, updateEvent } from './events';
 import { enterReferralCode, getReferral } from './referrals';
 import { requestMeeting, respondToMeeting, cancelMeeting } from './meetings';
 import { getNetworkingSnapshot, respondToConnectionRequest, sendConnectionRequest } from './networking';
@@ -109,6 +109,7 @@ describe('check-in', () => {
 
   it('shows co-organizers their event, and strangers nothing', async () => {
     const event = await makeEvent({ coOrganizerIds: ['cat'] });
+    await expect(as('cat', () => updateEvent(event.id, { coOrganizerIds: ['cat', 'bob'] }))).rejects.toThrow('Only the event organizer');
     expect(await as('cat', () => getScannerEvents())).toMatchObject([{ id: event.id }]);
     expect(await as('bob', () => getScannerEvents())).toEqual([]);
   });

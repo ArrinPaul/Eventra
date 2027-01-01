@@ -533,7 +533,7 @@ export async function importAttendees(eventId: string, guestList: { email: strin
 
         if (!targetUser) {
           results.failed++;
-          results.errors.push(`User not found: ${guest.email}`);
+          results.errors.push(`${guest.email}: no Eventra account with this email`);
           continue;
         }
 

@@ -96,7 +96,7 @@ export function GuestListManagerClient({ eventId, eventTitle }: { eventId: strin
       <section className="h-fit space-y-4 rounded-xl border border-border bg-card p-5">
         <div>
           <h2 className="text-title text-notion-ink">Add a list</h2>
-          <p className="mt-1 text-caption text-notion-ink-muted">A CSV file, as saved from Excel or Google Sheets, with an email column and a name column.</p>
+          <p className="mt-1 text-caption text-notion-ink-muted">A CSV file, as saved from Excel or Google Sheets, with an email column and a name column. Only people who already have an Eventra account are added.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="guest-file">File</Label>

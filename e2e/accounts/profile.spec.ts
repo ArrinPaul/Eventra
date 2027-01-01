@@ -17,7 +17,7 @@ test('the edit dialog saves every field, and they stay after a reload', async ({
   await expect(dialog).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Qa Renamed' })).toBeVisible();
-  await expect(page.getByText('A bio written by a test.')).toBeVisible();
+  await expect(page.getByText('A bio written by a test.').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit profile' }).click();
   await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue('Qa Renamed');
@@ -94,7 +94,7 @@ test('the Settings button on your profile opens settings', async ({ as }) => {
 test('an unknown person says so', async ({ as }) => {
   const page = await as('ann');
   await page.goto('/profile/no-such-person');
-  await expect(page.getByText('Person not found')).toBeVisible();
+  await expect(page.getByText('Person not found').first()).toBeVisible();
 });
 
 test('the profile fits a phone', async ({ as }) => {
