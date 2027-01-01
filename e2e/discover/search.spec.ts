@@ -51,7 +51,8 @@ test('special characters are searched as plain text, and nothing runs', async ({
   let dialogs = 0;
   page.on('dialog', (d) => { dialogs++; void d.dismiss(); });
   await page.goto('/search');
-  for (const term of ['%%', '__', "'", '"', '<script>alert(1)</script>']) {
+  // Two of each, because one letter is not searched.
+  for (const term of ['%%', '__', "''", '""', '<script>alert(1)</script>']) {
     await box(page).fill(term);
     await expect(page.getByText(`Nothing found for "${term}"`), `search for ${term}`).toBeVisible();
   }
