@@ -7,6 +7,7 @@ import { stageMessages, stagePresence, users } from '@/lib/db/schema';
 import { getStageRole, requireAuth } from '@/lib/auth-utils';
 import { guardExpensiveAction } from '@/lib/rate-limit-guard';
 import { MAX_STAGE_BATCH, stageMessageSchema, type IncomingStageMessage, type StageMessage } from '@/lib/stage';
+import { reason } from '@/lib/reason';
 
 const HOST_ONLY = ['stage_active', 'stage_ended', 'answer'];
 const isPresent = gt(stagePresence.lastSeen, sql`now() - interval '15 seconds'`);
@@ -18,7 +19,7 @@ const isPresent = gt(stagePresence.lastSeen, sql`now() - interval '15 seconds'`)
 export async function syncStage(eventId: string, after: number | null, outgoing: StageMessage[] = []) {
   const user = await requireAuth();
   const role = await getStageRole(user.id, eventId);
-  if (!role) throw new Error('Unauthorized: You need a ticket for this event');
+  if (!role) throw reason('Unauthorized: You need a ticket for this event');
   const isHost = role === 'host';
   z.number().int().nullable().parse(after);
 

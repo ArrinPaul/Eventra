@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 type Guests = Awaited<ReturnType<typeof getAttendeeExport>>;
 type Row = { email: string; name?: string };
@@ -57,7 +58,7 @@ export function GuestListManagerClient({ eventId, eventTitle }: { eventId: strin
       setRows([]);
       load();
     } catch (error: any) {
-      toast({ title: 'No guests were added', description: error.message, variant: 'destructive' });
+      toast({ title: 'No guests were added', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(false);
   };

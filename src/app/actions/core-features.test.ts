@@ -21,6 +21,8 @@ import { createEvent, getEventById, getEvents, updateEvent } from './events';
 import { getEventTasks, saveEventTasks } from './kanban-tasks';
 import { cancelRegistration, getRegistrationStatus, registerForEvent } from './registrations';
 import { updateUserDetails } from './users';
+import { getMyWaitlistStatus, leaveWaitlist } from './waitlist';
+import { createDiscussionMessage, getEventDiscussion, likeDiscussionMessage } from './event-engagement';
 
 const { db } = dbModule as unknown as Awaited<ReturnType<typeof import('@/test/db').createTestDb>>;
 const as = <T>(userId: string | null, run: () => Promise<T>) => {
@@ -155,12 +157,32 @@ describe('registration', () => {
     expect(await as('bob', () => registerForEvent(event.id))).toMatchObject({ success: true, message: 'Added to waitlist' });
   });
 
+  it('passes a held seat on when someone leaves the waitlist', async () => {
+    const event = await makeEvent({ capacity: 1, waitlistEnabled: true });
+    for (const who of ['ann', 'bob', 'cat']) await as(who, () => registerForEvent(event.id));
+    await as('ann', async () => cancelRegistration((await getRegistrationStatus(event.id))!.id));
+    expect(await as('bob', () => getMyWaitlistStatus(event.id))).toBe('reserved');
+    await as('bob', () => leaveWaitlist(event.id));
+    expect(await as('bob', () => getMyWaitlistStatus(event.id))).toBeNull();
+    expect(await as('cat', () => getMyWaitlistStatus(event.id))).toBe('reserved');
+  });
+
   it('offers new seats to the waitlist when the organizer adds capacity', async () => {
     const event = await makeEvent({ capacity: 1, waitlistEnabled: true });
     await as('ann', () => registerForEvent(event.id));
     await as('bob', () => registerForEvent(event.id));
     await as('org', () => updateEvent(event.id, { capacity: 5 }));
     expect(await db.query.waitlist.findFirst({ where: eq(waitlist.userId, 'bob') })).toMatchObject({ status: 'reserved' });
+  });
+});
+
+describe('questions', () => {
+  it('counts one helpful vote per person', async () => {
+    const event = await makeEvent();
+    const { id } = await as('ann', () => createDiscussionMessage({ eventId: event.id, content: 'Recording?', isQuestion: true }));
+    for (const who of ['bob', 'bob', 'cat']) await as(who, () => likeDiscussionMessage(id!));
+    expect(await as('bob', () => getEventDiscussion(event.id))).toMatchObject([{ likes: 2, likedByMe: true }]);
+    expect(await as('ann', () => getEventDiscussion(event.id))).toMatchObject([{ likes: 2, likedByMe: false }]);
   });
 });
 

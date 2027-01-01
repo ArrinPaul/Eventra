@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
+import { reasonOf } from '@/lib/reason';
 
 export interface EditableProfile { name: string | null; bio: string | null; phone: string | null; interests: string | null }
 
@@ -31,7 +32,7 @@ export function EditProfileDialog({ profile }: { profile: EditableProfile }) {
       setOpen(false);
       router.refresh();
     } catch (error) {
-      toast({ title: 'Your profile was not saved', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: 'Your profile was not saved', description: reasonOf(error), variant: 'destructive' });
     } finally {
       setSaving(false);
     }

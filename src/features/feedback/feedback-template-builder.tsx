@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import type { FeedbackQuestion } from './feedback-form';
+import { reasonOf } from '@/lib/reason';
 
 const TYPES: Record<string, string> = { rating: 'Stars', text: 'Free text', choice: 'Choose one', boolean: 'Yes or no' };
 
@@ -34,7 +35,7 @@ export function FeedbackTemplateBuilder({ eventId, template }: { eventId: string
       setId(saved.id);
       toast({ title: 'Questions saved' });
     } catch (error: any) {
-      toast({ title: 'The questions were not saved', description: error.message, variant: 'destructive' });
+      toast({ title: 'The questions were not saved', description: reasonOf(error), variant: 'destructive' });
     }
     setBusy(false);
   };

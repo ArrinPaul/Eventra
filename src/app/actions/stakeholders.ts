@@ -7,6 +7,7 @@ import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { validateEventOwnership } from '@/lib/auth-utils';
 import { logger } from '@/lib/logger';
+import { reason } from '@/lib/reason';
 
 export async function createStakeholder(data: {
   eventId: string;
@@ -79,7 +80,7 @@ export async function getEventStakeholders(eventId: string, filters?: {
     return result;
   } catch (error) {
     logger.error('Failed to fetch stakeholders', error);
-    throw new Error('Could not load the list');
+    throw reason('Could not load the list');
   }
 }
 
