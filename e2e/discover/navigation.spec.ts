@@ -16,9 +16,8 @@ async function everyLinkOpens(page: import('@playwright/test').Page) {
 test('a visitor sees only the public entries', async ({ as }) => {
   const page = await as(null);
   await page.goto('/explore');
-  await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible();
-  await expect(menu(page).getByRole('link', { name: 'Explore events' })).toBeVisible();
-  await expect(menu(page).getByRole('link', { name: 'Search' })).toBeVisible();
+  // Visitors get the bar of the front page instead of the side menu.
+  for (const name of ['Events', 'Log in', 'Sign up']) await expect(menu(page).getByRole('link', { name }), name).toBeVisible();
   await expect(menu(page).getByRole('link', { name: 'Tickets' })).toHaveCount(0);
   await expect(menu(page).getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
   await expect(menu(page).getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);

@@ -12,11 +12,11 @@ test('an attendee sees their next event, and its buttons lead where they say', a
   await expect(page.getByRole('heading', { name: 'Your next event' })).toBeVisible();
   await expect(page.getByText(/tickets for \d+ upcoming events/).first()).toBeVisible();
   await page.getByRole('link', { name: 'Open tickets' }).click();
-  await expect(page).toHaveURL(/\/tickets/);
+  await expect(page.getByRole('heading', { name: 'Tickets', exact: true })).toBeVisible();
   await page.goBack();
   await page.getByRole('link', { name: 'Plan your sessions' }).click();
   await expect(page).toHaveURL(/\/agenda/);
-  await page.goBack();
+  await page.goto('/home');
   await page.getByRole('link', { name: 'Explore events' }).first().click();
   await expect(page).toHaveURL(/\/explore/);
 });
@@ -27,7 +27,7 @@ test('the section links lead where they say', async ({ as }) => {
   await page.getByRole('link', { name: 'See all' }).click();
   await expect(page).toHaveURL(/\/explore/);
   await page.goto('/home');
-  await page.getByRole('link', { name: 'Networking' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Networking' }).click();
   await expect(page).toHaveURL(/\/networking/);
   await page.goto('/home');
   await page.getByRole('link', { name: 'Details' }).click();

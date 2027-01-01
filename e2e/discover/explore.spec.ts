@@ -87,16 +87,23 @@ test('the day choices show only events in that time', async ({ as }) => {
     await page.getByRole('button', { name: label, exact: true }).click();
     await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
   };
+  // Events made by other tests fill the first page, so each one is looked for by name.
+  const shows = async (title: string, count: 0 | 1) => {
+    await page.getByRole('searchbox', { name: 'Search events' }).fill(title);
+    const link = page.getByRole('link', { name: new RegExp(title) });
+    if (count) await expect(link.first()).toBeVisible();
+    else await expect(page.getByText('No events match').first()).toBeVisible();
+  };
   await pick('Next 24 hours');
-  await expect(page.getByRole('link', { name: new RegExp(soon.title) })).toBeVisible();
-  await expect(page.getByRole('link', { name: new RegExp(RUST) })).toHaveCount(0);
+  await shows(soon.title, 1);
+  await shows(RUST, 0);
   await pick('Next 7 days');
-  await expect(page.getByRole('link', { name: new RegExp(RUST) })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Campus Hackathon/ })).toHaveCount(0);
+  await shows(RUST, 1);
+  await shows('Campus Hackathon', 0);
   await pick('Next month');
-  await expect(page.getByRole('link', { name: /Campus Hackathon/ })).toBeVisible();
+  await shows('Campus Hackathon', 1);
   await pick('Any day');
-  await expect(page.getByRole('link', { name: /Campus Hackathon/ })).toBeVisible();
+  await shows('Campus Hackathon', 1);
 });
 
 test('a long list loads in pages with Show more', async ({ as }) => {
@@ -105,9 +112,12 @@ test('a long list loads in pages with Show more', async ({ as }) => {
   await page.goto('/explore');
   const more = page.getByRole('button', { name: 'Show more' });
   await expect(more).toBeVisible();
-  await more.click();
+  // Events from other tests make more than two pages, so press until the list ends.
+  await expect(async () => {
+    if (await more.isVisible()) await more.click();
+    await expect(page.getByRole('button', { name: /^(Show more|Loading)$/ })).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByRole('link', { name: /QA later 12/ })).toBeVisible();
-  await expect(more).toHaveCount(0);
 });
 
 test('drafts, private events and finished events are never found by search', async ({ as }) => {

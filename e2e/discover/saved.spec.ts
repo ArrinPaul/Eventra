@@ -28,6 +28,7 @@ test('a saved event can be removed from My events', async ({ as }) => {
   const page = await as('ann');
   await page.goto(`/events/${event.id}`);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.goto('/my-events');
   await page.getByRole('tab', { name: 'Saved' }).click();
   await page.getByRole('button', { name: 'Remove QA remove from saved' }).click();
@@ -48,6 +49,7 @@ test('unsaving on the event page brings the button back, and another person does
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   const other = await as('vol');
   await other.goto(`/events/${event.id}`);
   await expect(other.getByRole('button', { name: 'Save', exact: true })).toBeVisible();

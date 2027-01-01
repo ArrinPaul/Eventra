@@ -2,11 +2,10 @@ import { expect, expectFitsScreen, test } from '../test';
 
 // /map is not a page of its own: maps belong to events, so the address sends people to Explore.
 
-test('a visitor who opens /map is sent to Explore', async ({ as }) => {
+test('a visitor who opens /map is sent to log in', async ({ as }) => {
   const page = await as(null);
   await page.goto('/map');
-  await expect(page).toHaveURL(/\/explore/);
-  await expect(page.getByRole('heading', { name: /What.s on/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
 });
 
 test('a signed-in person who opens /map is sent to Explore', async ({ as }) => {

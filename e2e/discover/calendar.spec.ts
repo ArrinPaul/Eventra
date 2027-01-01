@@ -13,8 +13,14 @@ function dayAhead(days: number) {
   return d;
 }
 
-test('the calendar opens on this month, with today selected', async ({ as }) => {
+test('a visitor who opens the calendar is sent to log in', async ({ as }) => {
   const page = await as(null);
+  await page.goto('/calendar');
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test('the calendar opens on this month, with today selected', async ({ as }) => {
+  const page = await as('ann');
   await page.goto('/calendar');
   const now = new Date();
   await expect(page.getByRole('heading', { name: monthHeading(now) })).toBeVisible();
@@ -53,7 +59,7 @@ test('drafts and private events are not on the calendar', async ({ as }) => {
   await newEvent({ title: 'QA calendar shown', startDate: when, endDate: end });
   await newEvent({ title: 'QA calendar draft', startDate: when, endDate: end, status: 'draft' });
   await newEvent({ title: 'QA calendar private', startDate: when, endDate: end, visibility: 'private' });
-  const page = await as(null);
+  const page = await as('ann');
   await page.goto('/calendar');
   if (when.getMonth() !== new Date().getMonth()) await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('button', { name: new RegExp(`^${when.getDate()} ${monthLong(when)},`) }).click();
@@ -63,7 +69,7 @@ test('drafts and private events are not on the calendar', async ({ as }) => {
 });
 
 test('an empty day says so', async ({ as }) => {
-  const page = await as(null);
+  const page = await as('ann');
   await page.goto('/calendar');
   for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('button', { name: /, 0 events$/ }).first().click();

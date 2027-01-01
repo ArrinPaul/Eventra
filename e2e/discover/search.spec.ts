@@ -58,18 +58,19 @@ test('special characters are searched as plain text, and nothing runs', async ({
   expect(dialogs).toBe(0);
 });
 
-test('a visitor can search the public events', async ({ as }) => {
+test('a visitor who opens search is sent to log in', async ({ as }) => {
   const page = await as(null);
   await page.goto('/search');
-  await box(page).fill('Rust');
-  await expect(page.getByRole('link', { name: /Rust for Backend Teams/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
 });
 
-test('a private community is not listed to people outside it', async ({ as }) => {
+// Private communities are listed by name so that people can ask to join. What is inside stays closed.
+test('a private community can be found, but only opens after approval', async ({ as }) => {
   const page = await as('org');
   await page.goto('/search');
   await box(page).fill('Late Night Coders');
-  await expect(page.getByText('Nothing found for "Late Night Coders"').first()).toBeVisible();
+  await page.getByRole('link', { name: /Late Night Coders/ }).click();
+  await expect(page.getByRole('button', { name: 'Ask to join' })).toBeVisible();
 });
 
 test('drafts are not found', async ({ as }) => {

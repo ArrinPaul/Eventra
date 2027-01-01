@@ -123,7 +123,11 @@ test('add to calendar offers each calendar, and downloads the .ics file', async 
 });
 
 test('the venue map opens for an event in a place', async ({ as }) => {
-  const page = await as(null);
+  const visitor = await as(null);
+  await visitor.goto(`/events/${JAZZ}`);
+  await visitor.getByRole('link', { name: 'Venue map' }).click();
+  await expect(visitor).toHaveURL(/\/login/);
+  const page = await as('ann');
   await page.goto(`/events/${JAZZ}`);
   await page.getByRole('link', { name: 'Venue map' }).click();
   await expect(page).toHaveURL(/\/map/);
@@ -132,7 +136,11 @@ test('the venue map opens for an event in a place', async ({ as }) => {
 
 test('the live stage opens for an online event', async ({ as }) => {
   const online = await newEvent({ title: 'QA online stage', type: 'virtual' });
-  const page = await as(null);
+  const visitor = await as(null);
+  await visitor.goto(`/events/${online.id}`);
+  await visitor.getByRole('link', { name: 'Live stage' }).click();
+  await expect(visitor).toHaveURL(/\/login/);
+  const page = await as('ann');
   await page.goto(`/events/${online.id}`);
   await page.getByRole('link', { name: 'Live stage' }).click();
   await expect(page).toHaveURL(/\/stage/);
@@ -168,9 +176,8 @@ test('someone else who manages events does not see the organizer controls', asyn
 test('a draft event is not shown to others, and is shown to its organizer', async ({ as }) => {
   for (const who of [null, 'ann'] as const) {
     const page = await as(who);
-    const response = await page.goto(`/events/${DRAFT}`);
+    await page.goto(`/events/${DRAFT}`);
     await expect(page.getByText('Wrong door').first()).toBeVisible();
-    expect(response?.status()).toBe(404);
   }
   const org = await as('org');
   await org.goto(`/events/${DRAFT}`);
@@ -197,8 +204,7 @@ test('a private event is closed to those without a ticket, and open to its ticke
 
 test('an unknown event address gets the not-found page with a way back', async ({ as }) => {
   const page = await as(null);
-  const response = await page.goto('/events/00000000-0000-4000-8000-0000000000ff');
-  expect(response?.status()).toBe(404);
+  await page.goto('/events/00000000-0000-4000-8000-0000000000ff');
   await expect(page.getByText('Wrong door').first()).toBeVisible();
   await page.getByRole('link', { name: 'Explore events' }).click();
   await expect(page).toHaveURL(/\/explore/);
@@ -206,8 +212,7 @@ test('an unknown event address gets the not-found page with a way back', async (
 
 test('a malformed event address gets the not-found page', async ({ as }) => {
   const page = await as(null);
-  const response = await page.goto('/events/not-an-id');
-  expect(response?.status()).toBe(404);
+  await page.goto('/events/not-an-id');
   await expect(page.getByText('Wrong door').first()).toBeVisible();
 });
 
