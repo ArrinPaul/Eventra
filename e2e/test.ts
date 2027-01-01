@@ -1,5 +1,6 @@
 import { test as base, expect, type Browser, type Page } from '@playwright/test';
 import { stateOf, type Person } from './people';
+import { sql } from './seed';
 
 /** A page signed in as a sample person. Pass null for a visitor, and phone: true for a small screen. */
 export type OpenAs = (who: Person | null, options?: { phone?: boolean }) => Promise<Page>;
@@ -14,17 +15,14 @@ const EXPECTED = /status of \d+|net::ERR_(ABORTED|INTERNET_DISCONNECTED|NAME_NOT
  */
 export const test = base.extend<{ as: OpenAs }>({
   as: async ({ browser, baseURL }: { browser: Browser; baseURL?: string }, use) => {
+    // The tests are faster than people, so what one test did must not use up the limits of the next.
+    await sql`delete from rate_limits`;
     const problems: string[] = [];
     const contexts: { close: () => Promise<void> }[] = [];
     await use(async (who, { phone } = {}) => {
       const context = await browser.newContext({ baseURL, storageState: who ? stateOf(who) : undefined, acceptDownloads: true, ...(phone ? PHONE : {}) });
       contexts.push(context);
       const page = await context.newPage();
-      // Like a person, wait until the page is complete. A click in the first quarter of a second is saved,
-      // but Next.js can lose the redraw while it is still fetching the pages behind the menu links.
-      const { goto, reload } = page;
-      page.goto = (url, options) => goto.call(page, url, { waitUntil: 'networkidle', ...options });
-      page.reload = (options) => reload.call(page, { waitUntil: 'networkidle', ...options });
       // A camera that is stopped while it starts says so this way. Nothing is wrong then.
       page.on('pageerror', (e) => !/play\(\) request was interrupted/.test(e.message) && problems.push(`script error on ${page.url()}: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && !EXPECTED.test(m.text()) && problems.push(`console error on ${page.url()}: ${m.text().slice(0, 300)}`));
