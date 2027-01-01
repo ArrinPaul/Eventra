@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 import { contains } from '@/lib/db/contains';
 import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
-import { eq, and, desc, ne, sql, lt } from 'drizzle-orm';
+import { eq, and, desc, ne, sql, lt, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/auth-utils';
 import { z } from 'zod';
