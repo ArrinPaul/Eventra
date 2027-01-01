@@ -1,8 +1,9 @@
 'use server';
 
 import { db } from '@/lib/db';
+import { contains } from '@/lib/db/contains';
 import { events, tickets, users, waitlist } from '@/lib/db/schema';
-import { eq, desc, and, or, ilike, inArray, sql, getTableColumns, asc, gte, arrayContains } from 'drizzle-orm';
+import { eq, desc, and, or, inArray, sql, getTableColumns, asc, gte, arrayContains } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { canViewEvent, requireEventOwner, validateEventOwnership, requirePermission } from '@/lib/auth-utils';
 import { auth } from '@/lib/auth';
@@ -100,8 +101,8 @@ export async function getEvents(filters?: {
     if (filters?.search) {
       conditions.push(
         or(
-          ilike(events.title, `%${filters.search}%`),
-          ilike(events.description, `%${filters.search}%`)
+          contains(events.title, filters.search),
+          contains(events.description, filters.search)
         )
       );
     }

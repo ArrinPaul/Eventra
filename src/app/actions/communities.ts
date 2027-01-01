@@ -2,9 +2,10 @@
 
 import { can } from '@/lib/permissions';
 import { db } from '@/lib/db';
+import { contains } from '@/lib/db/contains';
 import { communities, communityMembers, posts, postLikes, comments, users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
-import { eq, and, desc, ne, sql, lt } from 'drizzle-orm';
+import { eq, and, desc, ne, sql, lt, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { requireAuth } from '@/lib/auth-utils';
 import { z } from 'zod';
@@ -439,7 +440,7 @@ export type CommunityListItem = {
 export async function getCommunities(search?: string): Promise<CommunityListItem[]> {
   try {
     const whereCondition = search
-      ? sql`${communities.name} ILIKE ${`%${search}%`} OR ${communities.description} ILIKE ${`%${search}%`}`
+      ? or(contains(communities.name, search), contains(communities.description, search))
       : undefined;
 
     const rows = await db

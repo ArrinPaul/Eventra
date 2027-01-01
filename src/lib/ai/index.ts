@@ -164,7 +164,8 @@ export const eventSummarizerFlow = ai.defineFlow(
     `;
 
     const result = await safeGenerate('eventSummarizerFlow', { prompt });
-    return { summary: result?.text || "Summary generation failed due to temporary AI limits." };
+    // Empty when there is no AI: a made-up sentence must not pass as a summary.
+    return { summary: result?.text ?? '' };
   }
 );
 

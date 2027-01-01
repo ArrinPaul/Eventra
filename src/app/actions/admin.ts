@@ -1,8 +1,9 @@
 'use server';
 
 import { db } from '@/lib/db';
+import { contains } from '@/lib/db/contains';
 import { users, events, activityFeed } from '@/lib/db/schema';
-import { and, desc, eq, ilike, or, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, or, inArray, sql } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth-utils';
 import { LIVE_STATUSES } from '@/lib/event-options';
 import { getSettings, settingsSchema, type SystemSettings } from '@/lib/settings';
@@ -42,7 +43,7 @@ export async function listAdminUsers(filters?: {
   try {
     const conditions = [];
     if (filters?.search) {
-      conditions.push(or(ilike(users.name, `%${filters.search}%`), ilike(users.email, `%${filters.search}%`)));
+      conditions.push(or(contains(users.name, filters.search), contains(users.email, filters.search)));
     }
     if (filters?.role && filters.role !== 'all') {
       conditions.push(eq(users.role, filters.role));
